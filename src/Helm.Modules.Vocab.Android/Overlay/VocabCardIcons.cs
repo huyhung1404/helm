@@ -14,7 +14,6 @@ internal enum CardIcon
     Open,
     No,
     Yes,
-    Close,
 }
 
 internal enum IconStyle
@@ -155,7 +154,7 @@ internal sealed class IconButton : AndroidView
                 canvas.DrawLine(19.5f, 4.5f, 11, 13, pen);
                 canvas.DrawPath(Poly(false, 17, 14, 17, 19.5f, 4.5f, 19.5f, 4.5f, 7, 10, 7), pen);
                 break;
-            case CardIcon.No or CardIcon.Close:
+            case CardIcon.No:
                 canvas.DrawLine(6, 6, 18, 18, pen);
                 canvas.DrawLine(18, 6, 6, 18, pen);
                 break;

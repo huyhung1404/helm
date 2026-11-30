@@ -20,8 +20,6 @@ public sealed class VocabPopupCardTests
     {
         public List<string> Calls { get; } = [];
 
-        public void Close() => Calls.Add("close");
-
         public void OpenWord(string id) => Calls.Add("open " + id);
 
         public void TakeKeyboard() => Calls.Add("take");
@@ -53,6 +51,19 @@ public sealed class VocabPopupCardTests
 
     private static void Click(Button button) => button.Command?.Execute(button.CommandParameter);
 
+    // Master 30/11: the card goes only with an answer: no Close button, and "Open in Helm" leaves it up.
+    [AvaloniaFact]
+    public void The_card_has_no_way_to_go_without_an_answer()
+    {
+        var (window, card, vm, host) = Show(VocabStage.CardWord, 1);
+        Assert.DoesNotContain(card.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Close");
+
+        Named<Button>(card, "OpenButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["open " + vm.WordId], host.Calls);
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void The_card_is_see_through_at_rest_and_solid_in_full()
     {
@@ -61,9 +72,8 @@ public sealed class VocabPopupCardTests
         Assert.True(Named<TextBlock>(card, "TapHint").IsVisible);
         Assert.False(Named<StackPanel>(card, "TypePanel").IsVisible);
         Assert.False(Named<Border>(card, "Bar").IsVisible);
-        Assert.True(card.CanGoAway);
 
-        // A click on the word shows the answer and the row of icons; it no longer goes away by itself.
+        // A click on the word shows the answer and the row of icons.
         Named<Button>(card, "WordButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.True(vm.IsRevealed);
@@ -71,7 +81,6 @@ public sealed class VocabPopupCardTests
         Assert.False(Named<TextBlock>(card, "TapHint").IsVisible);
         Assert.False(Named<TextBlock>(card, "AnswersCaption").IsVisible);
         Assert.Equal("Remembered", AutomationProperties.GetName(Named<Button>(card, "RememberedButton")));
-        Assert.False(card.CanGoAway);
 
         // Full details is read: solid, taller, with "To remember it" first; closed again, see-through.
         card.ToggleFull();
@@ -95,12 +104,12 @@ public sealed class VocabPopupCardTests
     }
 
     [AvaloniaFact]
-    public void Open_in_Helm_opens_the_word_and_closes_and_an_answer_is_saved()
+    public void Open_in_Helm_opens_the_word_and_an_answer_is_saved()
     {
         var (window, card, vm, host) = Show(VocabStage.CardAnswer, 1);
         var id = vm.WordId!;
         Named<Button>(card, "OpenButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(["open " + id, "close"], host.Calls);
+        Assert.Equal(["open " + id], host.Calls);
         var answered = false;
         vm.Answered += (_, _) => answered = true;
         Click(Named<Button>(card, "RememberedButton"));

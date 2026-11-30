@@ -97,7 +97,6 @@ internal sealed partial class VocabCardOverlay
         _kind.Gravity = GravityFlags.CenterVertical;
         _kind.SetPadding(Dp(7), 0, Dp(7), 0);
         header.AddView(_kind, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, Dp(20)));
-        header.AddView(new IconButton(context, CardIcon.Close, IconStyle.Plain, _c, "Close", () => _close(), iconDp: 18), new LinearLayout.LayoutParams(Dp(44), Dp(44)));
 
         // The front: the word, centred; a tap shows the answer, or on a pinyin card opens the box.
         _front = new LinearLayout(context) { Orientation = Orientation.Vertical };
@@ -229,9 +228,6 @@ internal sealed partial class VocabCardOverlay
 
     public AndroidView View { get; }
 
-    /// <summary>Being typed in or read: the card waits for an answer or ✕ instead of going away by itself.</summary>
-    public bool IsBusy => _card.IsRevealed || _typing || _card.Typed.Length > 0;
-
     /// <summary>The most the card may grow before it scrolls (screen pixels).</summary>
     public int MaxHeight
     {
@@ -303,8 +299,8 @@ internal sealed partial class VocabCardOverlay
 
     private void Open()
     {
+        // The card stays up: it goes only with an answer (Master 30/11).
         if (_card.WordId is { } id) _open(id);
-        _close();
     }
 
     private void ToggleFull()

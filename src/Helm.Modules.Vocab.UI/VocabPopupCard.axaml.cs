@@ -12,9 +12,6 @@ namespace Helm.Modules.Vocab.Ui;
 /// <summary>What only the window around the corner card can do (Windows: VocabPopupWindow).</summary>
 public interface IVocabPopupHost
 {
-    /// <summary>Close (no answer), or the card was answered.</summary>
-    void Close();
-
     /// <summary>"Open in Helm": the word with its whole tree on Vocabulary's Words tab.</summary>
     void OpenWord(string id);
 
@@ -63,11 +60,10 @@ public partial class VocabPopupCard : UserControl
         _host = host;
         DataContext = card;
         InitializeComponent();
-        CloseButton.Click += (_, _) => _host.Close();
+        // The card stays up: it goes only with an answer (Master 30/11).
         OpenButton.Click += (_, _) =>
         {
             if (_card.WordId is { } id) _host.OpenWord(id);
-            _host.Close();
         };
         FullButton.Click += (_, _) => ToggleFull();
         WordButton.Click += (_, _) =>
@@ -93,9 +89,6 @@ public partial class VocabPopupCard : UserControl
 
     /// <summary>The pinyin box has the keyboard.</summary>
     public bool IsTyping => _typing;
-
-    /// <summary>The card may go away by itself: untouched, unread and nothing typed.</summary>
-    public bool CanGoAway => !Card.IsPointerOver && !_typing && !_card.IsRevealed && _card.Typed.Length == 0;
 
     /// <summary>How solid the card is now (see-through at rest).</summary>
     public double CardOpacity => Card.Opacity;
@@ -204,7 +197,6 @@ public partial class VocabPopupCard : UserControl
 
     private sealed class NoHost : IVocabPopupHost
     {
-        public void Close() { }
         public void OpenWord(string id) { }
         public void TakeKeyboard() { }
         public void ReturnKeyboard() { }

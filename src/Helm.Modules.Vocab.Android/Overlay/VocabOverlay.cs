@@ -36,7 +36,6 @@ public enum VocabShowResult
 /// </summary>
 public sealed class VocabOverlay
 {
-    private static readonly TimeSpan Linger = TimeSpan.FromSeconds(90);
     private const long PollMs = 2000;
 
     // The notification and channel of the lock-screen word (gone): cleared from phones that had it.
@@ -55,7 +54,6 @@ public sealed class VocabOverlay
     private IWindowManager? _windows;
     private VocabBubble? _bubble;
     private VocabCardOverlay? _card;
-    private Action? _lingerTimeout;
     private ScreenReceiver? _screen;
     private TurnWatcher? _turns;
     private bool _started, _polling, _dismissedUntilUnlock;
@@ -233,12 +231,7 @@ public sealed class VocabOverlay
             };
             windows.AddView(view.View, p);
             _card = view;
-            // Unread, it goes away by itself; being typed in or read, it waits for an answer or ✕.
-            _lingerTimeout = () =>
-            {
-                if (_card is { IsBusy: false }) CloseCard();
-            };
-            _main.PostDelayed(_lingerTimeout, (long)Linger.TotalMilliseconds);
+            // It waits for an answer (Master 30/11); only the screen going off or turning sideways takes it away.
             return true;
         }
         catch (Exception ex)
@@ -265,8 +258,6 @@ public sealed class VocabOverlay
 
     private void CloseCard()
     {
-        if (_lingerTimeout is not null) _main.RemoveCallbacks(_lingerTimeout);
-        _lingerTimeout = null;
         if (_card is not { } card) return;
         _card = null;
         card.Detach();
