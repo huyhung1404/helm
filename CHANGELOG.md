@@ -12,6 +12,10 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 ### Changed
 - **Vocabulary: new words keep coming.** While new words wait, one card in three is a new word, even with words due.
   A word forgotten more than three times in a day no longer comes back every 10 minutes: it waits until tomorrow.
+### Changed
+- **Vocabulary: the pop-up card goes only with an answer.** No Close button on the PC or the phone, and the card no
+  longer goes away by itself after 90 seconds. "Open in Helm" opens the word and leaves the card up. The phone still
+  takes it away when the screen goes off or turns sideways.
 
 ## [0.96.0] - 2026-11-27
 

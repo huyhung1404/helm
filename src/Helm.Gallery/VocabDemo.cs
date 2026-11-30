@@ -201,8 +201,6 @@ internal static class VocabDemo
 
     private sealed class PopupHost : IVocabPopupHost
     {
-        public void Close() { }
-
         public void OpenWord(string id) { }
 
         public void TakeKeyboard() { }

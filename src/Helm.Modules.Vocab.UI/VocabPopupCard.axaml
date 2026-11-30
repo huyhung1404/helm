@@ -67,16 +67,12 @@
     <Border x:Name="Card" Classes="sheet" CornerRadius="16" ClipToBounds="True"
             ToolTip.Tip="Drag to move it; double-click to put it back in the corner" ToolTip.ShowDelay="1500">
         <DockPanel>
-            <!-- The question, what the card asks, close -->
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="14,8,8,0" MinHeight="40">
+            <!-- The question, what the card asks (no Close: the card goes with an answer, Master 30/11) -->
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="14,8,8,0" MinHeight="40">
                 <Image Width="18" Height="18" Source="{x:Static ui:VocabIcon.Image}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Margin="8,0,8,0" Classes="muted" FontSize="13" Text="Do you remember this word?" VerticalAlignment="Center"
                            TextWrapping="Wrap" />
                 <Border Grid.Column="2" Classes="tag acc" VerticalAlignment="Center" Margin="0,0,6,0"><TextBlock Text="{Binding KindText}" /></Border>
-                <Button x:Name="CloseButton" Grid.Column="3" Classes="chip" Width="32" Height="32" Padding="0" VerticalAlignment="Center"
-                        ToolTip.Tip="Close (no answer)" AutomationProperties.Name="Close">
-                    <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
-                </Button>
             </Grid>
 
             <!-- One row of icons once the answer shows: the tools on the left, the verdict on the right -->
