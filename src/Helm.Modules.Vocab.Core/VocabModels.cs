@@ -131,6 +131,15 @@ public sealed record VocabWord
     /// <summary>When an agent last wrote <see cref="PinyinMnemonic"/> because the pinyin kept slipping.</summary>
     public DateTimeOffset? PinyinHelpedAt { get; init; }
 
+    /// <summary>
+    /// In Vietnamese: what the user gets wrong with this word and how to remember it next time, written by an agent from
+    /// all their mistakes with it (<see cref="VocabReview.IsMistake"/>); shown with the answer on the cards.
+    /// </summary>
+    public string MistakeNote { get; init; } = "";
+
+    /// <summary>When <see cref="MistakeNote"/> was written: the mistakes after it wait for an agent.</summary>
+    public DateTimeOffset? MistakeNoteAt { get; init; }
+
     /// <summary>Left out of the cards, the pop-up and the bubble (the user hid it).</summary>
     public bool Hidden { get; init; }
 
@@ -237,4 +246,25 @@ public sealed record VocabReview
     /// step up either; the word comes back tomorrow, and enough of these ask an agent for a way to remember the reading.
     /// </summary>
     public bool PinyinSlip { get; init; }
+
+    /// <summary>How the card asked (<see cref="VocabAttempt.Asked"/>); "" in answers older than it.</summary>
+    public string Asked { get; init; } = "";
+
+    /// <summary>What the user typed on the card; "" when nothing was typed.</summary>
+    public string Typed { get; init; } = "";
+
+    /// <summary>How the typed answer compared: "correct", "close" or "wrong"; "" when nothing was typed.</summary>
+    public string Verdict { get; init; } = "";
+
+    /// <summary>Where it was answered: "pc" or "phone" ("" in older answers).</summary>
+    public string Device { get; init; } = "";
+
+    /// <summary>Forgotten, the pinyin slipped, or the word typed wrong (even when the meaning was there).</summary>
+    public bool IsMistake => !Remembered || PinyinSlip || Verdict is "close" or "wrong";
 }
+
+/// <summary>What a card asked and what was typed on it, kept with the answer.</summary>
+/// <param name="Asked">"word-to-meaning", "meaning-to-word", "listen", "fill-gap", "type" or "pinyin".</param>
+/// <param name="Typed">The typed answer ("" when none).</param>
+/// <param name="Verdict">"correct", "close", "wrong", or "" when nothing was typed.</param>
+public sealed record VocabAttempt(string Asked, string Typed, string Verdict);

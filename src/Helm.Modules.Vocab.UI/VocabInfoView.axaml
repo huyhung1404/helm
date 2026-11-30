@@ -13,6 +13,9 @@
         <ui:FoldSection Classes="py" Title="Remembering the pinyin" Key="info.pinyin" IsVisible="{Binding HasPinyinMnemonic}">
             <TextBlock Text="{Binding PinyinMnemonic}" TextWrapping="Wrap" />
         </ui:FoldSection>
+        <ui:FoldSection Title="Your usual mistake" Key="info.mistake" IsVisible="{Binding HasMistakeNote}">
+            <TextBlock Text="{Binding MistakeNote}" TextWrapping="Wrap" />
+        </ui:FoldSection>
 
         <ui:FoldSection Classes="memo" Title="To remember it" Key="info.mnemonic" IsVisible="{Binding HasMnemonic}">
             <TextBlock Text="{Binding Mnemonic}" TextWrapping="Wrap" FontStyle="Italic" />

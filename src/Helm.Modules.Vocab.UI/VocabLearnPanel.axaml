@@ -207,6 +207,13 @@
                                 <TextBlock Text="{Binding PinyinMnemonic}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
+                        <!-- What the user gets wrong with this word and how to remember it (an agent's note on their mistakes) -->
+                        <Border Classes="inset" HorizontalAlignment="Center" MaxWidth="560" IsVisible="{Binding HasMistakeNote}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="eyebrow" Text="YOUR USUAL MISTAKE" Foreground="{DynamicResource HelmEyebrow}" />
+                                <TextBlock Text="{Binding MistakeNote}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- How it is built, then what helps -->

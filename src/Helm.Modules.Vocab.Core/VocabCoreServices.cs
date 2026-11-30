@@ -43,6 +43,7 @@ public static class VocabCoreServices
         // The AI agents break words down through these (Helm's MCP server, Windows).
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, VocabMcpTools>();
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, VocabFollowUpTools>();
+        services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, VocabMistakeTools>();
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, VocabTextTools>();
         services.AddSingleton(sp => new VocabSettingsViewModel(
             sp.GetRequiredService<Helm.Core.Settings.ISettingsStoreFactory>().Get<VocabSettings>(VocabIds.ModuleId)));

@@ -21,7 +21,8 @@ public sealed class VocabFollowUpTools(VocabStore store, VocabQuiz quiz) : IMcpT
     [
         new("vocab_follow_ups",
             "Words that need more than their analysis. often_forgotten: words the user forgot " + VocabQuiz.HardForgets + " times or more " +
-            "since the last help; write a new mnemonic (a different, vivid story tying the parts to the meaning) and, when it " +
+            "since the last help; write a new mnemonic (a different, vivid story tying the parts to the meaning; its mistake_note, " +
+            "when there is one, says what keeps going wrong: aim the mnemonic at that) and, when it " +
             "helps, a clearer explanation, better examples or the confusable word that trips the user up. pinyin_slips: Chinese " +
             "words whose meaning the user knows but whose pinyin they typed wrong " + VocabQuiz.PinyinSlips + " times or more; write " +
             "only a pinyin_mnemonic (in Vietnamese: which component gives the sound, how the Hán Việt maps to the pinyin, a " +
@@ -65,6 +66,7 @@ public sealed class VocabFollowUpTools(VocabStore store, VocabQuiz quiz) : IMcpT
                 mnemonic = NullIfEmpty(w.Value.Mnemonic),
                 confusables = w.Value.Confusables.Count > 0 ? w.Value.Confusables.Select(c => c.Word).ToList() : null,
                 forgot = stats[w.Id].ForgotSince(w.Value.HelpedAt),
+                mistake_note = NullIfEmpty(w.Value.MistakeNote),
                 note = NullIfEmpty(w.Value.Note),
             }).ToList(),
             pinyin_slips_total = slipping.Count,

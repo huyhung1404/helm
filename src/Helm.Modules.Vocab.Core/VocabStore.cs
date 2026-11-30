@@ -21,9 +21,10 @@ public sealed partial class VocabStore
     private readonly object _gate = new();
 
     public VocabStore(ISyncedCollection<VocabWord> words, ISyncedCollection<VocabPart> parts, ISyncedLog<VocabReview> reviews, TimeProvider? time = null,
-        ISyncedCollection<VocabSource>? sources = null, TimeZoneInfo? zone = null)
+        ISyncedCollection<VocabSource>? sources = null, TimeZoneInfo? zone = null, string? device = null)
     {
         Zone = zone ?? TimeZoneInfo.Local;
+        Device = device ?? (OperatingSystem.IsAndroid() ? "phone" : "pc");
         _sources = sources;
         _words = words;
         _parts = parts;
@@ -55,6 +56,9 @@ public sealed partial class VocabStore
         var midnight = Day(at).AddDays(1).ToDateTime(TimeOnly.MinValue);
         return new DateTimeOffset(midnight, Zone.GetUtcOffset(midnight));
     }
+
+    /// <summary>Where the answers given here come from: "pc" or "phone".</summary>
+    public string Device { get; }
 
     // ---- Words ---------------------------------------------------------------------------------------------------
 
@@ -240,8 +244,33 @@ public sealed partial class VocabStore
 
     // ---- Reviews -------------------------------------------------------------------------------------------------
 
-    public void Record(string wordId, bool remembered, bool pinyinSlip = false) =>
-        _reviews.Append(new VocabReview { WordId = wordId, At = Now, Remembered = remembered, PinyinSlip = remembered && pinyinSlip });
+    /// <param name="attempt">What the card asked and what was typed on it (null: answered without a card, as in tests of the quiz).</param>
+    public void Record(string wordId, bool remembered, bool pinyinSlip = false, VocabAttempt? attempt = null) =>
+        _reviews.Append(new VocabReview
+        {
+            WordId = wordId, At = Now, Remembered = remembered, PinyinSlip = remembered && pinyinSlip, Device = Device,
+            Asked = attempt?.Asked ?? "", Typed = attempt?.Typed ?? "", Verdict = attempt?.Verdict ?? "",
+        });
+
+    /// <summary>
+    /// The words with mistakes an agent has not looked at yet (after its last <see cref="VocabWord.MistakeNote"/>), the
+    /// latest mistake first, each with all its mistakes, oldest first. Hidden words aside.
+    /// </summary>
+    public IReadOnlyList<(SyncedItem<VocabWord> Word, IReadOnlyList<VocabReview> Mistakes, int New)> MistakesWaiting()
+    {
+        var mistakes = Reviews().Where(r => r.IsMistake).GroupBy(r => r.WordId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        return Words()
+            .Where(w => !w.Value.Hidden && mistakes.ContainsKey(w.Id))
+            .Select(w => (Word: w, Mistakes: (IReadOnlyList<VocabReview>)mistakes[w.Id],
+                New: mistakes[w.Id].Count(r => w.Value.MistakeNoteAt is not { } at || r.At > at)))
+            .Where(x => x.New > 0)
+            .OrderByDescending(x => x.Mistakes[^1].At)
+            .ToList();
+    }
+
+    /// <summary>An agent's note on the user's mistakes with a word (in Vietnamese); the mistakes so far count as read.</summary>
+    /// <returns>False when the word no longer exists.</returns>
+    public bool SaveMistakeNote(string id, string note) => UpdateWord(id, w => w with { MistakeNote = note.Trim(), MistakeNoteAt = Now });
 
     /// <summary>"I know this": the word was known already, it comes back in a month (<see cref="VocabQuiz.KnownLevel"/>).</summary>
     public void RecordKnown(string wordId) =>

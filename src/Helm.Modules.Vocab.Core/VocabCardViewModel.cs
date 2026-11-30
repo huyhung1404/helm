@@ -79,6 +79,9 @@ public sealed partial class VocabCardViewModel(VocabStore store, VocabQuiz quiz,
     /// <summary>Chinese: how to remember the reading (an agent's), shown with the answer.</summary>
     [ObservableProperty] private string _pinyinMnemonic = "";
 
+    /// <summary>An agent's note on what the user gets wrong with this word and how to remember it (shown with the answer).</summary>
+    [ObservableProperty] private string _mistakeNote = "";
+
     /// <summary>Cards answered since the page opened, and how many of them were remembered.</summary>
     [ObservableProperty] private int _answeredCount;
     [ObservableProperty] private int _rememberedCount;
@@ -157,6 +160,10 @@ public sealed partial class VocabCardViewModel(VocabStore store, VocabQuiz quiz,
     public bool HasFrontNote => FrontNote.Length > 0;
 
     public bool HasPinyinMnemonic => PinyinMnemonic.Length > 0;
+
+    public bool HasMistakeNote => MistakeNote.Length > 0;
+
+    partial void OnMistakeNoteChanged(string value) => OnPropertyChanged(nameof(HasMistakeNote));
 
     partial void OnPinyinMnemonicChanged(string value) => OnPropertyChanged(nameof(HasPinyinMnemonic));
 
@@ -298,6 +305,7 @@ public sealed partial class VocabCardViewModel(VocabStore store, VocabQuiz quiz,
         IsHard = word is not null && VocabQuiz.IsHard(word, stats);
         IsSlipping = word is not null && VocabQuiz.IsSlipping(word, stats);
         PinyinMnemonic = word?.PinyinMnemonic ?? "";
+        MistakeNote = word?.MistakeNote ?? "";
         IsNewlyHelped = word?.HelpedAt is { } helped && store.Now - helped < TimeSpan.FromDays(7);
         OnPropertyChanged(nameof(IsChinese));
         AskFront(word);
@@ -414,10 +422,29 @@ public sealed partial class VocabCardViewModel(VocabStore store, VocabQuiz quiz,
     [RelayCommand]
     private void Skip() => ShowNext();
 
+    /// <summary>How this card asked and what was typed on it, kept with the answer for an agent to read.</summary>
+    private VocabAttempt Attempt() => new(
+        AsksPinyin ? "pinyin" : Mode switch
+        {
+            VocabCardMode.MeaningToWord => "meaning-to-word",
+            VocabCardMode.Listen => "listen",
+            VocabCardMode.FillGap => "fill-gap",
+            VocabCardMode.Type => "type",
+            _ => "word-to-meaning",
+        },
+        TypedResult is null ? "" : Typed.Trim(),
+        TypedResult?.Verdict switch
+        {
+            VocabAnswerVerdict.Correct => "correct",
+            VocabAnswerVerdict.Close => "close",
+            VocabAnswerVerdict.Wrong => "wrong",
+            _ => "",
+        });
+
     private void Answer(bool remembered)
     {
         if (_wordId is null || !IsRevealed) return;
-        store.Record(_wordId, remembered, pinyinSlip: remembered && PinyinSlipped);
+        store.Record(_wordId, remembered, pinyinSlip: remembered && PinyinSlipped, Attempt());
         AnsweredCount++;
         if (remembered) RememberedCount++;
         Answered?.Invoke(this, EventArgs.Empty);

@@ -16,6 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 - **Vocabulary: the pop-up card goes only with an answer.** No Close button on the PC or the phone, and the card no
   longer goes away by itself after 90 seconds. "Open in Helm" opens the word and leaves the card up. The phone still
   takes it away when the screen goes off or turns sideways.
+### Added
+- **Vocabulary keeps your mistakes.** Each answer now keeps what you typed, how the card asked and where you answered
+  (PC or phone). AI agents read your mistakes with every earlier one (`vocab_mistakes`) and write what you get wrong
+  and how to remember it (`vocab_save_mistake_note`); the note shows with the answer as "Your usual mistake".
 
 ## [0.96.0] - 2026-11-27
 
