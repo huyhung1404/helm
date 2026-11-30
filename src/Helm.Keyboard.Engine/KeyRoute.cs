@@ -27,6 +27,11 @@ public enum KeyStep
     Commit,
     /// <summary>The word and the key's character are handed over together (the app does not get the key).</summary>
     CommitWithCharacter,
+    /// <summary>
+    /// The key is held back, the word handed over, then the key sent again: an IMM32 app drops a word handed over in
+    /// the same keystroke as a key that types nothing (Enter lost the word in a rename box, 30/11).
+    /// </summary>
+    CommitThenReplay,
 }
 
 /// <summary>
@@ -45,6 +50,7 @@ public static class KeyRoute
         TypedKey.Letter => vietnamese ? KeyStep.Type : KeyStep.Pass,
         TypedKey.Backspace => wordEmpty ? KeyStep.Pass : KeyStep.Backspace,
         TypedKey.Character when transitory && !wordEmpty => KeyStep.CommitWithCharacter,
+        TypedKey.Command when transitory && !wordEmpty => KeyStep.CommitThenReplay,
         _ => KeyStep.Commit,
     };
 

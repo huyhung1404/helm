@@ -28,6 +28,65 @@ internal static partial class Native
     [LibraryImport("user32.dll")]
     public static partial short GetKeyState(int virtualKey);
 
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint KEYEVENTF_EXTENDEDKEY = 0x1;
+    private const uint KEYEVENTF_KEYUP = 0x2;
+
+    // INPUT: the type, then a union whose largest member is MOUSEINPUT; sequential layout gives the right offsets and
+    // size for both the 64-bit and the 32-bit build.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int X, Y;
+        public uint Data, Flags, Time;
+        public nint ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyboardInput
+    {
+        public ushort VirtualKey, ScanCode;
+        public uint Flags, Time;
+        public nint ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion
+    {
+        [FieldOffset(0)] public MouseInput Mouse;
+        [FieldOffset(0)] public KeyboardInput Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyInput
+    {
+        public uint Type;
+        public InputUnion Input;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static unsafe partial uint SendInput(uint count, KeyInput* inputs, int size);
+
+    /// <summary>
+    /// Sends a key down and up again, as the keystroke it came in (its scan code and extended bit from the key
+    /// message's lParam). Modifiers still held (Shift, Ctrl) go with it.
+    /// </summary>
+    public static unsafe void Replay(int virtualKey, nint lParam)
+    {
+        var scan = (ushort)((lParam >> 16) & 0xFF);
+        var extended = ((lParam >> 24) & 1) != 0 ? KEYEVENTF_EXTENDEDKEY : 0;
+        var inputs = stackalloc KeyInput[2];
+        inputs[0] = Key(virtualKey, scan, extended);
+        inputs[1] = Key(virtualKey, scan, extended | KEYEVENTF_KEYUP);
+        SendInput(2, inputs, sizeof(KeyInput));
+    }
+
+    private static KeyInput Key(int virtualKey, ushort scan, uint flags) => new()
+    {
+        Type = INPUT_KEYBOARD,
+        Input = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = (ushort)virtualKey, ScanCode = scan, Flags = flags } },
+    };
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static unsafe partial bool GetKeyboardState(byte* state);

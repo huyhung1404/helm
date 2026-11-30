@@ -194,6 +194,12 @@ internal sealed unsafe partial class TextService
                     Edit(context, ec => SetText(context, ec, text, end: true));
                     eaten = 1;
                     break;
+                case KeyStep.CommitThenReplay:
+                    Commit(context);
+                    // The key goes to the app after the word, as a new keystroke; the word is gone, so it passes.
+                    Native.Replay(virtualKey, lParam);
+                    eaten = 1;
+                    break;
                 case KeyStep.Commit:
                     Commit(context);
                     break;

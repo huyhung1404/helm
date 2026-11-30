@@ -11,8 +11,31 @@ public sealed class KeyRouteTests
     {
         var step = KeyRoute.Decide(TypedKey.Command, vietnamese: true, wordEmpty: false, transitory: true);
 
-        // Kept from the app while the word is handed over (it is sent again after), never handed over after it.
+        Assert.Equal(KeyStep.CommitThenReplay, step);
         Assert.True(KeyRoute.Eats(step));
-        Assert.NotEqual(KeyStep.Commit, step);
     }
+
+    [Theory]
+    [InlineData(TypedKey.Command, true, false, true, KeyStep.CommitThenReplay)]
+    [InlineData(TypedKey.Command, false, false, true, KeyStep.CommitThenReplay)]
+    [InlineData(TypedKey.Command, true, true, true, KeyStep.Commit)]
+    [InlineData(TypedKey.Command, true, false, false, KeyStep.Commit)]
+    [InlineData(TypedKey.Character, true, false, true, KeyStep.CommitWithCharacter)]
+    [InlineData(TypedKey.Character, true, false, false, KeyStep.Commit)]
+    [InlineData(TypedKey.Letter, true, false, true, KeyStep.Type)]
+    [InlineData(TypedKey.Letter, false, true, false, KeyStep.Pass)]
+    [InlineData(TypedKey.Backspace, true, false, true, KeyStep.Backspace)]
+    [InlineData(TypedKey.Backspace, true, true, true, KeyStep.Pass)]
+    [InlineData(TypedKey.Modifier, true, false, true, KeyStep.Pass)]
+    public void Decides_each_key(TypedKey key, bool vietnamese, bool wordEmpty, bool transitory, KeyStep expected) =>
+        Assert.Equal(expected, KeyRoute.Decide(key, vietnamese, wordEmpty, transitory));
+
+    [Theory]
+    [InlineData(KeyStep.Pass, false)]
+    [InlineData(KeyStep.Commit, false)]
+    [InlineData(KeyStep.Type, true)]
+    [InlineData(KeyStep.Backspace, true)]
+    [InlineData(KeyStep.CommitWithCharacter, true)]
+    [InlineData(KeyStep.CommitThenReplay, true)]
+    public void The_app_gets_the_key_only_when_it_is_passed(KeyStep step, bool eaten) => Assert.Equal(eaten, KeyRoute.Eats(step));
 }

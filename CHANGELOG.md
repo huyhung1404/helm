@@ -3,6 +3,13 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- **Helm Keyboard: Enter no longer loses the word.** In apps that take Vietnamese as a composition (Helm's own windows,
+  such as the vocabulary card, and Explorer's rename box), a word ended with Enter, Tab or an arrow was dropped; only a
+  space kept it. The word now goes in first, then the key.
+
 ## [0.96.0] - 2026-11-27
 
 ### Removed
