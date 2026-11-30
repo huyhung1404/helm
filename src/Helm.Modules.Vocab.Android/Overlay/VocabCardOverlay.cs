@@ -53,6 +53,8 @@ internal sealed partial class VocabCardOverlay
     private readonly LinearLayout _answer;
     private readonly LinearLayout _hook;
     private readonly TextView _hookText;
+    private readonly LinearLayout _mistake;
+    private readonly TextView _mistakeText;
     private readonly TextView _reading;
     private readonly TextView _meaning;
     private readonly LinearLayout _parts;
@@ -177,6 +179,13 @@ internal sealed partial class VocabCardOverlay
         _hookText = Text("", 14, _c.Ink, maxLines: 12);
         _hook.AddView(_hookText, Gap(2));
         _answer.AddView(_hook, Gap(8, ViewGroup.LayoutParams.MatchParent));
+        // "Your usual mistake": an agent's note on what goes wrong with this word and how to remember it.
+        _mistake = new LinearLayout(context) { Orientation = Orientation.Vertical, Background = Round(_c.AccentFill, 8, null) };
+        _mistake.SetPadding(Dp(10), Dp(8), Dp(10), Dp(8));
+        _mistake.AddView(Text("Your usual mistake", 12, _c.Close, bold: true));
+        _mistakeText = Text("", 14, _c.Ink, maxLines: 12);
+        _mistake.AddView(_mistakeText, Gap(2));
+        _answer.AddView(_mistake, Gap(8, ViewGroup.LayoutParams.MatchParent));
         _details = new LinearLayout(context) { Orientation = Orientation.Vertical, Background = TopLine() };
         _details.SetPadding(0, Dp(6), 0, 0);
         _answer.AddView(_details, Gap(8, ViewGroup.LayoutParams.MatchParent));
@@ -370,6 +379,8 @@ internal sealed partial class VocabCardOverlay
         _parts.Visibility = _card.HasParts ? ViewStates.Visible : ViewStates.Gone;
         _hookText.Text = _card.PinyinMnemonic;
         _hook.Visibility = _card.HasPinyinMnemonic ? ViewStates.Visible : ViewStates.Gone;
+        _mistakeText.Text = _card.MistakeNote;
+        _mistake.Visibility = _card.HasMistakeNote ? ViewStates.Visible : ViewStates.Gone;
         _details.Visibility = _isFull ? ViewStates.Visible : ViewStates.Gone;
         if (_isFull) FillDetails();
         _answersCaption.Visibility = pinyin ? ViewStates.Visible : ViewStates.Gone;

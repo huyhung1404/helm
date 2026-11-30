@@ -25,6 +25,11 @@ public sealed class VocabWordInfo(VocabWord word)
 
     public bool HasPinyinMnemonic => word.PinyinMnemonic.Length > 0;
 
+    /// <summary>An agent's note on what the user gets wrong with this word and how to remember it.</summary>
+    public string MistakeNote => word.MistakeNote;
+
+    public bool HasMistakeNote => word.MistakeNote.Length > 0;
+
     /// <summary>"affect: động từ, tác động lên…".</summary>
     public IReadOnlyList<string> Confusables => word.Confusables.Select(c => c.Note.Length > 0 ? $"{c.Word}: {c.Note}" : c.Word).ToList();
 
@@ -57,7 +62,7 @@ public sealed class VocabWordInfo(VocabWord word)
     public bool HasLabels => Labels.Length > 0;
 
     /// <summary>Something more than the meaning to show.</summary>
-    public bool HasAny => HasExamples || HasCollocations || HasMnemonic || HasPinyinMnemonic || HasConfusables || HasForms || HasSynonyms || HasAntonyms;
+    public bool HasAny => HasExamples || HasCollocations || HasMnemonic || HasPinyinMnemonic || HasMistakeNote || HasConfusables || HasForms || HasSynonyms || HasAntonyms;
 }
 
 /// <summary>Fill-the-gap: an example sentence with the word hidden.</summary>

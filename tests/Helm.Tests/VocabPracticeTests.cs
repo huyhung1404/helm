@@ -211,6 +211,79 @@ public sealed class VocabPracticeTests
         Assert.Equal(2, _quiz.Today().Total);
     }
 
+    // ---- mistakes: kept, read by an agent, its note shown on the card (H5d, Master 30/11) -------------------------
+
+    [Fact]
+    public void A_wrong_answer_keeps_what_was_typed_how_the_card_asked_and_where()
+    {
+        var store = new VocabStore(new MemorySynced<VocabWord>(), new MemorySynced<VocabPart>(), new MemorySyncedLog<VocabReview>(), _time, device: "phone");
+        var quiz = new VocabQuiz(store, new Random(1));
+        var (id, _) = store.AddWord("relative");
+        store.SaveAnalysis(id, new WordAnalysis { Phonetic = "/x/", Meaning = "họ hàng" });
+        var card = new VocabCardViewModel(store, quiz, options: () => new VocabCardOptions(VocabCardMode.Type, false));
+        card.ShowNext();
+
+        card.Typed = "relevant";
+        card.CheckCommand.Execute(null);
+        card.ForgotCommand.Execute(null);
+
+        var review = store.Reviews().Single();
+        Assert.Equal(("type", "relevant", "wrong", "phone"), (review.Asked, review.Typed, review.Verdict, review.Device));
+        Assert.True(review.IsMistake);
+    }
+
+    [Theory]
+    [InlineData(false, false, "", true)]
+    [InlineData(true, true, "close", true)]
+    [InlineData(true, false, "close", true)]
+    [InlineData(true, false, "wrong", true)]
+    [InlineData(true, false, "correct", false)]
+    [InlineData(true, false, "", false)]
+    public void A_mistake_is_a_forget_a_slip_or_a_word_typed_wrong(bool remembered, bool slip, string verdict, bool mistake) =>
+        Assert.Equal(mistake, new VocabReview { Remembered = remembered, PinyinSlip = slip, Verdict = verdict }.IsMistake);
+
+    [Fact]
+    public async Task An_agent_reads_the_mistakes_with_the_ones_before_and_its_note_shows_on_the_card()
+    {
+        var server = Server();
+        var id = Analyzed("relative", meaning: "họ hàng");
+        var card = new VocabCardViewModel(_store, _quiz, options: () => new VocabCardOptions(VocabCardMode.Type, false));
+        foreach (var typed in new[] { "relevant", "relativ" })
+        {
+            card.ShowNext();
+            card.Typed = typed;
+            card.CheckCommand.Execute(null);
+            card.ForgotCommand.Execute(null);
+            _time.Advance(TimeSpan.FromMinutes(11));
+        }
+
+        var waiting = await CallAsync(server, "vocab_mistakes", []);
+        Assert.Equal(1, waiting["total"]!.GetValue<int>());
+        var word = waiting["words"]![0]!;
+        Assert.Equal(id, word["id"]!.GetValue<string>());
+        Assert.Equal(["relevant", "relativ"], word["mistakes"]!.AsArray().Select(m => m!["typed"]!.GetValue<string>()));
+        Assert.Equal(["wrong", "close"], word["mistakes"]!.AsArray().Select(m => m!["verdict"]!.GetValue<string>()));
+        Assert.Equal(2, word["new"]!.GetValue<int>());
+
+        await CallAsync(server, "vocab_save_mistake_note", new JsonObject { ["id"] = "relative", ["note"] = "Hay đảo i và a: rel-AT-ive, có \"at\" ở giữa." });
+        Assert.Equal(0, (await CallAsync(server, "vocab_mistakes", []))["total"]!.GetValue<int>());
+
+        // The next time the word shows, its answer carries the note.
+        card.ShowNext();
+        Assert.Equal("Hay đảo i và a: rel-AT-ive, có \"at\" ở giữa.", card.MistakeNote);
+        Assert.True(card.HasMistakeNote);
+
+        // A new mistake brings the word back to the agent, with the old ones and the note it wrote.
+        _time.Advance(TimeSpan.FromMinutes(1));
+        card.Typed = "relatif";
+        card.CheckCommand.Execute(null);
+        card.ForgotCommand.Execute(null);
+        var again = (await CallAsync(server, "vocab_mistakes", []))["words"]![0]!;
+        Assert.Equal(3, again["mistakes"]!.AsArray().Count);
+        Assert.Equal(1, again["new"]!.GetValue<int>());
+        Assert.StartsWith("Hay đảo i và a", again["mistake_note"]!.GetValue<string>());
+    }
+
     // ---- often forgotten -----------------------------------------------------------------------------------------
 
     [Fact]
@@ -239,7 +312,7 @@ public sealed class VocabPracticeTests
     // ---- details filled in later ---------------------------------------------------------------------------------
 
     private McpServer Server() =>
-        new(new VocabMcpTools(_store, _quiz).Tools.Concat(new VocabFollowUpTools(_store, _quiz).Tools), "1.0", "");
+        new(new VocabMcpTools(_store, _quiz).Tools.Concat(new VocabFollowUpTools(_store, _quiz).Tools).Concat(new VocabMistakeTools(_store).Tools), "1.0", "");
 
     private static async Task<JsonNode> CallAsync(McpServer server, string tool, JsonObject args)
     {

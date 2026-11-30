@@ -3,6 +3,13 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Vocabulary keeps your mistakes.** Each answer now keeps what you typed, how the card asked and where you answered
+  (PC or phone). AI agents read your mistakes with every earlier one (`vocab_mistakes`) and write what you get wrong
+  and how to remember it (`vocab_save_mistake_note`); the note shows with the answer as "Your usual mistake".
+
 ## [0.96.0] - 2026-11-27
 
 ### Removed

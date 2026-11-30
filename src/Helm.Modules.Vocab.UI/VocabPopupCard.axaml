@@ -183,6 +183,14 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- What the user gets wrong with this word and how to remember it (an agent's note on their mistakes) -->
+                            <Border Classes="inset" Padding="12,10" IsVisible="{Binding HasMistakeNote}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="eyebrow" Text="YOUR USUAL MISTAKE" Foreground="{DynamicResource HelmEyebrow}" />
+                                    <TextBlock Text="{Binding MistakeNote}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
                             <!-- Full details: everything Helm knows about the word, "To remember it" first in its box -->
                             <Border x:Name="DetailsPanel" BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="0,1,0,0" Padding="0,4,0,0"
                                     IsVisible="False">
