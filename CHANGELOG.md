@@ -3,23 +3,25 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.97.0] - 2026-11-30
+
+### Added
+- **Vocabulary keeps your mistakes.** Each answer now keeps what you typed, how the card asked and where you answered
+  (PC or phone). AI agents read your mistakes with every earlier one (`vocab_mistakes`) and write what you get wrong
+  and how to remember it (`vocab_save_mistake_note`); the note shows with the answer as "Your usual mistake", and the
+  often-forgotten follow-ups carry it so a new mnemonic aims at what keeps going wrong.
+
+### Changed
+- **Vocabulary: new words keep coming.** While new words wait, one card in three is a new word, even with words due.
+  A word forgotten more than three times in a day no longer comes back every 10 minutes: it waits until tomorrow.
+- **Vocabulary: the pop-up card goes only with an answer.** No Close button on the PC or the phone, and the card no
+  longer goes away by itself after 90 seconds. "Open in Helm" opens the word and leaves the card up. The phone still
+  takes it away when the screen goes off or turns sideways.
 
 ### Fixed
 - **Helm Keyboard: Enter no longer loses the word.** In apps that take Vietnamese as a composition (Helm's own windows,
   such as the vocabulary card, and Explorer's rename box), a word ended with Enter, Tab or an arrow was dropped; only a
   space kept it. The word now goes in first, then the key.
-### Changed
-- **Vocabulary: new words keep coming.** While new words wait, one card in three is a new word, even with words due.
-  A word forgotten more than three times in a day no longer comes back every 10 minutes: it waits until tomorrow.
-### Changed
-- **Vocabulary: the pop-up card goes only with an answer.** No Close button on the PC or the phone, and the card no
-  longer goes away by itself after 90 seconds. "Open in Helm" opens the word and leaves the card up. The phone still
-  takes it away when the screen goes off or turns sideways.
-### Added
-- **Vocabulary keeps your mistakes.** Each answer now keeps what you typed, how the card asked and where you answered
-  (PC or phone). AI agents read your mistakes with every earlier one (`vocab_mistakes`) and write what you get wrong
-  and how to remember it (`vocab_save_mistake_note`); the note shows with the answer as "Your usual mistake".
 
 ## [0.96.0] - 2026-11-27
 
