@@ -22,14 +22,6 @@ internal sealed unsafe partial class TextService
     /// <summary>The longest word taken back from before the caret.</summary>
     private const int LongestWord = 16;
 
-    private enum KeyKind
-    {
-        Ignored,
-        Letter,
-        Backspace,
-        Other,
-    }
-
     private readonly TelexWord _word = new(TelexOptions.Default);
     /// <summary>Keys whose key-down was eaten: their key-up is eaten too, so the app never sees half a keystroke.</summary>
     private readonly HashSet<int> _eatenKeys = [];
@@ -145,23 +137,10 @@ internal sealed unsafe partial class TextService
         {
             WatchKeyDown((int)wParam, "test key down");
             if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
-            switch (Classify((int)wParam, out _))
-            {
-                case KeyKind.Letter:
-                    eaten = _vietnamese ? 1 : 0;
-                    break;
-                case KeyKind.Backspace:
-                    eaten = _word.IsEmpty ? 0 : 1;
-                    break;
-                case KeyKind.Other when _transitory && !_word.IsEmpty && Printable((int)wParam) is not null:
-                    // Committed in OnKeyDown together with the character (see there).
-                    eaten = 1;
-                    break;
-                case KeyKind.Other:
-                    // Hand the word over now, so the app gets it before the key (a space, a comma, Enter, an arrow…).
-                    Commit(context);
-                    break;
-            }
+            var step = Route((int)wParam, out _, out _);
+            // Hand the word over now, so the app gets it before the key (a space, a comma, Enter, an arrow…).
+            if (step == KeyStep.Commit) Commit(context);
+            eaten = KeyRoute.Eats(step) ? 1 : 0;
         }
         catch (Exception ex)
         {
@@ -178,9 +157,9 @@ internal sealed unsafe partial class TextService
             WatchKeyDown((int)wParam, "key down");
             if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
             var virtualKey = (int)wParam;
-            switch (Classify(virtualKey, out var letter))
+            switch (Route(virtualKey, out var letter, out var character))
             {
-                case KeyKind.Letter when _vietnamese:
+                case KeyStep.Type:
                     if (!_kindKnown) Edit(context, ec => LearnKind(context, ec), sync: true);
                     if (_composeOnly)
                     {
@@ -194,8 +173,7 @@ internal sealed unsafe partial class TextService
                     }
                     eaten = 1;
                     break;
-                case KeyKind.Backspace:
-                    if (_word.IsEmpty) break;
+                case KeyStep.Backspace:
                     if (_composition is not null)
                     {
                         _word.Backspace();
@@ -207,7 +185,7 @@ internal sealed unsafe partial class TextService
                     }
                     eaten = 1;
                     break;
-                case KeyKind.Other when _transitory && !_word.IsEmpty && Printable(virtualKey) is { } character:
+                case KeyStep.CommitWithCharacter:
                     // An IMM32 app drops the characters that follow a finished composition in the same keystroke
                     // (Avalonia ignores WM_CHAR after it inserted the result), so the space or comma that ends the
                     // word goes into the composition and both are handed over at once.
@@ -216,7 +194,13 @@ internal sealed unsafe partial class TextService
                     Edit(context, ec => SetText(context, ec, text, end: true));
                     eaten = 1;
                     break;
-                case KeyKind.Other:
+                case KeyStep.CommitThenReplay:
+                    Commit(context);
+                    // The key goes to the app after the word, as a new keystroke; the word is gone, so it passes.
+                    Native.Replay(virtualKey, lParam);
+                    eaten = 1;
+                    break;
+                case KeyStep.Commit:
                     Commit(context);
                     break;
             }
@@ -320,21 +304,34 @@ internal sealed unsafe partial class TextService
         return TsfIds.S_OK;
     }
 
-    private static KeyKind Classify(int virtualKey, out char letter)
+    /// <summary>The key sorted and decided (<see cref="KeyRoute"/>); its letter, or the character it types.</summary>
+    private KeyStep Route(int virtualKey, out char letter, out char character)
     {
-        letter = '\0';
+        letter = character = ' ';
+        TypedKey key;
         if (virtualKey is Native.VK_SHIFT or Native.VK_CONTROL or Native.VK_MENU or Native.VK_CAPITAL or Native.VK_LWIN or Native.VK_RWIN
             or >= Native.VK_LSHIFT and <= Native.VK_RMENU)
-            return KeyKind.Ignored;
+            key = TypedKey.Modifier;
         // Shortcuts (Ctrl+C, Alt+F4…) are the app's.
-        if (Native.IsDown(Native.VK_CONTROL) || Native.IsDown(Native.VK_MENU)) return KeyKind.Other;
-        if (virtualKey is >= 'A' and <= 'Z')
+        else if (Native.IsDown(Native.VK_CONTROL) || Native.IsDown(Native.VK_MENU))
+            key = TypedKey.Command;
+        else if (virtualKey is >= 'A' and <= 'Z')
         {
             var upper = Native.IsDown(Native.VK_SHIFT) ^ Native.IsToggled(Native.VK_CAPITAL);
             letter = (char)(upper ? virtualKey : virtualKey + ('a' - 'A'));
-            return KeyKind.Letter;
+            key = TypedKey.Letter;
         }
-        return virtualKey == Native.VK_BACK ? KeyKind.Backspace : KeyKind.Other;
+        else if (virtualKey == Native.VK_BACK)
+            key = TypedKey.Backspace;
+        // Only a word in an IMM32 app needs the character (it goes in with the word); other keys skip the lookup.
+        else if (_transitory && !_word.IsEmpty && Printable(virtualKey) is { } typed)
+        {
+            character = typed;
+            key = TypedKey.Character;
+        }
+        else
+            key = TypedKey.Command;
+        return KeyRoute.Decide(key, _vietnamese, _word.IsEmpty, _transitory);
     }
 
     // Apps differ in which of the four key calls they make (Notepad skips the tests for Ctrl and Shift), and a key can
