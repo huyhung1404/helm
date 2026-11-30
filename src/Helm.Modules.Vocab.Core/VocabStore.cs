@@ -21,8 +21,9 @@ public sealed partial class VocabStore
     private readonly object _gate = new();
 
     public VocabStore(ISyncedCollection<VocabWord> words, ISyncedCollection<VocabPart> parts, ISyncedLog<VocabReview> reviews, TimeProvider? time = null,
-        ISyncedCollection<VocabSource>? sources = null)
+        ISyncedCollection<VocabSource>? sources = null, TimeZoneInfo? zone = null)
     {
+        Zone = zone ?? TimeZoneInfo.Local;
         _sources = sources;
         _words = words;
         _parts = parts;
@@ -41,6 +42,19 @@ public sealed partial class VocabStore
     public event EventHandler? ReviewsChanged;
 
     public DateTimeOffset Now => _time.GetUtcNow();
+
+    /// <summary>The user's time zone: a day of the quiz starts at their midnight.</summary>
+    public TimeZoneInfo Zone { get; }
+
+    /// <summary>The user's day a moment falls on.</summary>
+    public DateOnly Day(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Zone).DateTime);
+
+    /// <summary>The user's next midnight after a moment.</summary>
+    public DateTimeOffset NextDay(DateTimeOffset at)
+    {
+        var midnight = Day(at).AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(midnight, Zone.GetUtcOffset(midnight));
+    }
 
     // ---- Words ---------------------------------------------------------------------------------------------------
 

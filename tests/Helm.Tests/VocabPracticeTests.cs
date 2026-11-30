@@ -15,7 +15,7 @@ public sealed class VocabPracticeTests
 
     public VocabPracticeTests()
     {
-        _store = new VocabStore(new MemorySynced<VocabWord>(), new MemorySynced<VocabPart>(), new MemorySyncedLog<VocabReview>(), _time);
+        _store = new VocabStore(new MemorySynced<VocabWord>(), new MemorySynced<VocabPart>(), new MemorySyncedLog<VocabReview>(), _time, zone: TimeZoneInfo.Utc);
         _quiz = new VocabQuiz(_store, new Random(1));
     }
 
@@ -209,6 +209,50 @@ public sealed class VocabPracticeTests
 
         _store.SetHidden(translate, false);
         Assert.Equal(2, _quiz.Today().Total);
+    }
+
+    // ---- new words keep coming (Master 30/11) ----------------------------------------------------------------------
+
+    [Fact]
+    public void New_words_still_come_while_one_word_is_forgotten_again_and_again()
+    {
+        var hard = Analyzed("relative");
+        _store.Record(hard, remembered: false);
+        var fresh = Enumerable.Range(1, 50).Select(i => Analyzed($"word{i}")).ToList();
+
+        var cards = new List<string>();
+        for (var i = 0; i < 6; i++)
+        {
+            _time.Advance(TimeSpan.FromMinutes(11));
+            var id = _quiz.Next()!.Id;
+            cards.Add(id == hard ? "relative" : _store.GetWord(id)!.Text);
+            _store.Record(id, remembered: id != hard);
+        }
+
+        // Every third card is a new word; forgotten a fourth time today, "relative" waits for tomorrow.
+        Assert.Equal(["relative", "relative", "word1", "relative", "word2", "word3"], cards);
+    }
+
+    [Fact]
+    public void A_word_forgotten_a_fourth_time_today_comes_back_at_the_users_midnight()
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone("UTC+7", TimeSpan.FromHours(7), "UTC+7", "UTC+7");
+        var store = new VocabStore(new MemorySynced<VocabWord>(), new MemorySynced<VocabPart>(), new MemorySyncedLog<VocabReview>(), _time, zone: zone);
+        var quiz = new VocabQuiz(store, new Random(1));
+        var (id, _) = store.AddWord("relative");
+        store.SaveAnalysis(id, new WordAnalysis { Phonetic = "/x/", Meaning = "nghĩa" });
+
+        for (var i = 0; i < 3; i++) store.Record(id, remembered: false);
+        Assert.Equal(T0 + VocabQuiz.Relearn, quiz.StatsOf(id).Due);
+
+        store.Record(id, remembered: false);
+        // 08:00 UTC is 15:00 at UTC+7: its next midnight is 17:00 UTC the same day.
+        Assert.Equal(new DateTimeOffset(2026, 10, 30, 17, 0, 0, TimeSpan.Zero), quiz.StatsOf(id).Due);
+
+        // The next day it has three comebacks again.
+        _time.Advance(TimeSpan.FromHours(9));
+        store.Record(id, remembered: false);
+        Assert.Equal(T0 + TimeSpan.FromHours(9) + VocabQuiz.Relearn, quiz.StatsOf(id).Due);
     }
 
     // ---- often forgotten -----------------------------------------------------------------------------------------
