@@ -337,9 +337,11 @@ public sealed class VocabPracticeTests
         _store.UpdateWord(relate, w => w with { Details = 0 });
         _store.UpdateWord(hard, w => w with { Details = 0 });
         for (var i = 0; i < VocabQuiz.HardForgets; i++) _store.Record(hard, remembered: false);
+        _store.SaveMistakeNote(hard, "Hay nhầm với ubiquity.");
 
         var follow = await CallAsync(server, "vocab_follow_ups", []);
         Assert.Equal("ubiquitous", follow["often_forgotten"]![0]!["word"]!.GetValue<string>());
+        Assert.Equal("Hay nhầm với ubiquity.", follow["often_forgotten"]![0]!["mistake_note"]!.GetValue<string>());
         Assert.Equal(4, follow["often_forgotten"]![0]!["forgot"]!.GetValue<int>());
         Assert.Equal(2, follow["missing_details_total"]!.GetValue<int>());
         Assert.Contains("forms", follow["missing_details"]![0]!["lacks"]!.AsArray().Select(n => n!.GetValue<string>()));
