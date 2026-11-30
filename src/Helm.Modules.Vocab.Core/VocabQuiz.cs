@@ -32,9 +32,12 @@ public sealed record VocabDay(int Due, int New, int Learned, int Total);
 
 /// <summary>
 /// Spaced repetition: each word comes back when it is about to be forgotten. Remembering a word that is due doubles its
-/// gap (1, 2, 4 … 128 days); forgetting it brings it back in 10 minutes and starts over. The next word is the most
-/// overdue one, else a new one (English or Chinese at random, then the most overdue or oldest of that language), else
-/// (all done for now) extra practice, picked at random with the weaker words more often. Only analyzed words take part (a pending one has no meaning to check yet), and none the user hid.
+/// gap (1, 2, 4 … 128 days); forgetting it brings it back in 10 minutes and starts over, at most
+/// <see cref="RelearnsPerDay"/> times a day, then tomorrow. The next word is the most overdue one, else a new one
+/// (English or Chinese at random, then the most overdue or oldest of that language), else (all done for now) extra
+/// practice, picked at random with the weaker words more often. While new words wait, every <see cref="NewEvery"/>th
+/// card is one, even with words due, so a few words forgotten again and again never keep the rest of the words out
+/// (Master 30/11). Only analyzed words take part (a pending one has no meaning to check yet), and none the user hid.
 /// </summary>
 public sealed class VocabQuiz(VocabStore store, Random? random = null)
 {
@@ -56,6 +59,12 @@ public sealed class VocabQuiz(VocabStore store, Random? random = null)
 
     /// <summary>A forgotten word comes back this soon.</summary>
     public static readonly TimeSpan Relearn = TimeSpan.FromMinutes(10);
+
+    /// <summary>How many times a day a forgotten word comes back in <see cref="Relearn"/>; forgotten once more, it waits for tomorrow.</summary>
+    public const int RelearnsPerDay = 3;
+
+    /// <summary>While new words wait, one card in this many is a new word.</summary>
+    public const int NewEvery = 3;
 
     /// <summary>A word answered within this time waits during extra practice.</summary>
     public static readonly TimeSpan Rest = TimeSpan.FromMinutes(10);
@@ -84,7 +93,10 @@ public sealed class VocabQuiz(VocabStore store, Random? random = null)
             var s = stats.GetValueOrDefault(r.WordId) ?? VocabWordStats.New;
             if (!r.Remembered)
             {
-                stats[r.WordId] = s with { Level = 0, Forgot = s.Forgot + 1, LastAnswer = r.At, Due = r.At + Relearn, ForgotAt = [.. s.ForgotAt, r.At] };
+                var day = store.Day(r.At);
+                var today = s.ForgotAt.Count(f => store.Day(f) == day) + 1;
+                var again = today > RelearnsPerDay ? store.NextDay(r.At) : r.At + Relearn;
+                stats[r.WordId] = s with { Level = 0, Forgot = s.Forgot + 1, LastAnswer = r.At, Due = again, ForgotAt = [.. s.ForgotAt, r.At] };
                 continue;
             }
             if (r.PinyinSlip)
@@ -156,6 +168,15 @@ public sealed class VocabQuiz(VocabStore store, Random? random = null)
         return words.Where(w => w.Value.Language == language).ToList();
     }
 
+    /// <summary>The answers given since the last first answer to a word (a new word's card); all of them when none was.</summary>
+    private int AnswersSinceNewWord()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var since = 0;
+        foreach (var r in store.Reviews()) since = seen.Add(r.WordId) ? 0 : since + 1;
+        return since;
+    }
+
     /// <summary>The next word, never <paramref name="except"/> unless it is the only one; null when no word is analyzed yet.</summary>
     public SyncedItem<VocabWord>? Next(string? except = null)
     {
@@ -166,11 +187,14 @@ public sealed class VocabQuiz(VocabStore store, Random? random = null)
         var now = store.Now;
         VocabWordStats Of(SyncedItem<VocabWord> w) => stats.GetValueOrDefault(w.Id) ?? VocabWordStats.New;
 
-        // 1. The most overdue word, 2. else a word never answered, the oldest first (the order they were added). In both,
-        // English and Chinese are picked at random first, so a run of words added in one language does not hide the other.
-        if (OneLanguage(words.Where(w => Of(w).IsDue(now)).ToList()).MinBy(w => Of(w).Due) is { } due) return due;
-        if (OneLanguage(words.Where(w => Of(w).IsNew).ToList())
-                .OrderBy(w => w.Value.CreatedAt).ThenBy(w => w.Id, StringComparer.Ordinal).FirstOrDefault() is { } fresh) return fresh;
+        // 1. The most overdue word, 2. else a word never answered, the oldest first (the order they were added); a new word
+        // also takes every NewEvery-th card while words are due. In both, English and Chinese are picked at random
+        // first, so a run of words added in one language does not hide the other.
+        var due = OneLanguage(words.Where(w => Of(w).IsDue(now)).ToList()).MinBy(w => Of(w).Due);
+        var fresh = OneLanguage(words.Where(w => Of(w).IsNew).ToList())
+            .OrderBy(w => w.Value.CreatedAt).ThenBy(w => w.Id, StringComparer.Ordinal).FirstOrDefault();
+        if (due is not null && (fresh is null || AnswersSinceNewWord() < NewEvery - 1)) return due;
+        if (fresh is not null) return fresh;
         // 3. All done for now: extra practice, weaker words more often.
         var weights = words.Select(w =>
         {

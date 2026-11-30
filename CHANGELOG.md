@@ -3,6 +3,12 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- **Vocabulary: new words keep coming.** While new words wait, one card in three is a new word, even with words due.
+  A word forgotten more than three times in a day no longer comes back every 10 minutes: it waits until tomorrow.
+
 ## [0.96.0] - 2026-11-27
 
 ### Removed
