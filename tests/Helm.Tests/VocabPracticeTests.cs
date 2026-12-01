@@ -277,14 +277,33 @@ public sealed class VocabPracticeTests
     }
 
     [Theory]
-    [InlineData(false, false, "", true)]
-    [InlineData(true, true, "close", true)]
-    [InlineData(true, false, "close", true)]
-    [InlineData(true, false, "wrong", true)]
-    [InlineData(true, false, "correct", false)]
-    [InlineData(true, false, "", false)]
-    public void A_mistake_is_a_forget_a_slip_or_a_word_typed_wrong(bool remembered, bool slip, string verdict, bool mistake) =>
-        Assert.Equal(mistake, new VocabReview { Remembered = remembered, PinyinSlip = slip, Verdict = verdict }.IsMistake);
+    [InlineData(false, false, "", "", false)]
+    [InlineData(true, false, "", "", false)]
+    [InlineData(true, true, "fanji", "close", true)]
+    [InlineData(true, false, "relativ", "close", true)]
+    [InlineData(false, false, "relevant", "wrong", true)]
+    [InlineData(true, false, "relative", "correct", false)]
+    [InlineData(false, false, "relative", "correct", false)]
+    public void A_mistake_is_only_something_typed_wrong(bool remembered, bool slip, string typed, string verdict, bool mistake) =>
+        Assert.Equal(mistake, new VocabReview { Remembered = remembered, PinyinSlip = slip, Typed = typed, Verdict = verdict }.IsMistake);
+
+    [Theory]
+    [InlineData(VocabCardMode.WordToMeaning)]
+    [InlineData(VocabCardMode.Type)]
+    public async Task Show_meaning_then_Forgot_with_nothing_typed_is_a_word_not_learned_yet_not_a_mistake(VocabCardMode mode)
+    {
+        // Master 01/12: a new word, "Show meaning" to learn it, then Forgot; Fairy told him off as if he had typed it wrong.
+        var server = Server();
+        Analyzed("relative", meaning: "họ hàng");
+        var card = new VocabCardViewModel(_store, _quiz, options: () => new VocabCardOptions(mode, false));
+        card.ShowNext();
+
+        card.RevealCommand.Execute(null);
+        card.ForgotCommand.Execute(null);
+
+        Assert.False(Assert.Single(_store.Reviews()).Remembered);
+        Assert.Equal(0, (await CallAsync(server, "vocab_mistakes", []))["total"]!.GetValue<int>());
+    }
 
     [Fact]
     public async Task An_agent_reads_the_mistakes_with_the_ones_before_and_its_note_shows_on_the_card()
