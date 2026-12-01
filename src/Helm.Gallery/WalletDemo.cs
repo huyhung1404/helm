@@ -55,13 +55,15 @@ internal static class WalletDemo
 {
     private static readonly TimeZoneInfo Zone = TimeZoneInfo.Local;
 
-    public static Control Create(FakeModule module, WalletStage stage)
+    /// <param name="time">The clock the seed and the stores read (null: the real one); the seed is laid out around its today.</param>
+    public static Control Create(FakeModule module, WalletStage stage, TimeProvider? time = null)
     {
+        time ??= TimeProvider.System;
         var transactions = new MemorySynced<WalletTransaction>();
-        var store = new WalletStore(transactions, new MemorySynced<WalletCategory>(), new MemorySynced<WalletBudget>());
-        var debtBook = new DebtBook(new MemorySynced<WalletDebt>(), store);
+        var store = new WalletStore(transactions, new MemorySynced<WalletCategory>(), new MemorySynced<WalletBudget>(), time);
+        var debtBook = new DebtBook(new MemorySynced<WalletDebt>(), store, time);
         var fundBook = new FundBook(new MemorySynced<WalletFund>(), store);
-        var billBook = new BillBook(new MemorySynced<WalletBill>(), store);
+        var billBook = new BillBook(new MemorySynced<WalletBill>(), store, time);
         var goalBook = new GoalBook(new MemorySynced<WalletGoal>(), store);
         var seed = stage is not (WalletStage.FirstRun);
         if (seed) Seed(store, transactions, fundBook, billBook, debtBook, goalBook, goals: stage != WalletStage.GoalsFirstRun);
@@ -76,7 +78,7 @@ internal static class WalletDemo
                 s.ListenEnabled = true;
                 s.Unread.Add(new UnreadNotification
                 {
-                    At = DateTimeOffset.Now.AddHours(-3),
+                    At = store.Now.AddHours(-3),
                     Bank = "Techcombank",
                     Title = "Techcombank",
                     Text = "Quy khach da thanh toan thanh cong 1.250.000 VND cho don hang Shopee 2611XYZ. Cam on quy khach.",
@@ -163,8 +165,8 @@ internal static class WalletDemo
     private static void Seed(WalletStore store, MemorySynced<WalletTransaction> transactions, FundBook funds, BillBook bills, DebtBook debts, GoalBook goalBook,
         bool goals = true)
     {
-        var now = DateTimeOffset.Now;
-        var today = DateOnly.FromDateTime(now.LocalDateTime);
+        var now = TimeZoneInfo.ConvertTime(store.Now, Zone);
+        var today = DateOnly.FromDateTime(now.DateTime);
         var month = new DateOnly(today.Year, today.Month, 1);
         var random = new Random(11);
         var coffee = store.AddCategory("Cà phê", CategoryKind.Expense, "DrinkCoffee", 9);
@@ -265,10 +267,15 @@ internal static class WalletDemo
         store.SetMonthlyBudget(15_000_000);
 
         // Bills: rent and internet paid, electricity paid (it varies), English late, Netflix coming.
+        // Paid only once their day has come: early in the month a payment ahead of today would stand first in the list.
+        void Pay(string bill, decimal? amount, DateTimeOffset at)
+        {
+            if (at <= now) bills.Pay(bill, amount, at);
+        }
         var internet = bills.Add("Internet Viettel", 220_000, 5, WalletCategories.Bills);
-        bills.Pay(internet, null, At(month.AddDays(4), 20, 0));
+        Pay(internet, null, At(month.AddDays(4), 20, 0));
         var power = bills.Add("Tiền điện", null, 10, WalletCategories.Bills);
-        bills.Pay(power, 1_184_000, At(month.AddDays(9), 19, 30));
+        Pay(power, 1_184_000, At(month.AddDays(9), 19, 30));
         // Due three days ago and not paid: late (it started two months ago).
         var english = bills.Add("Học phí tiếng Anh", 1_800_000, Math.Max(1, today.Day - 3), WalletCategories.Education);
         bills.Restore(english, bills.Get(english)! with { StartMonth = month.AddMonths(-2), PaidMonths = [month.AddMonths(-2), month.AddMonths(-1)] });
