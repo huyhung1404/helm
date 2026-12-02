@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.100.0] - 2026-12-02
 
 ### Removed
 - **Slack Report.** Fairy reads, sorts and drafts the user's Slack now, and agents use Slack through Fairy's own
