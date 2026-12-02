@@ -53,6 +53,148 @@ public sealed class WalletViewTests : IDisposable
     private static Control Box(Window window, OverviewCard card) => Wall(window).Children.Single(c => ReferenceEquals(c.DataContext, card));
 
     [AvaloniaFact]
+    public void The_overview_shows_the_money_there_is_now_with_each_account()
+    {
+        var (window, _, vm) = Show(_module);
+        var card = vm.OverviewItems.OfType<MoneyCard>().Single();
+        Assert.Single(Shown(window, "TIỀN HIỆN CÓ"));
+        Assert.Single(Shown(window, card.AmountText));
+        Assert.NotEmpty(card.Lines);
+        // A tap opens the stock-take.
+        Wall(window).Children.Single(c => ReferenceEquals(c.DataContext, card)).GetVisualDescendants().OfType<Button>().First()
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Run();
+        Assert.Contains(Shown(window, "Kiểm kê"), t => t.Classes.Contains("display"));
+    }
+
+    [AvaloniaFact]
+    public void Money_in_that_pays_a_session_back_is_filed_in_one_tap_and_closing_counts_what_was_not_paid()
+    {
+        var (window, view, vm) = Show(_module);
+        var spentBefore = vm.SpentAmount;
+        var ha = vm.ToCategorize.Single(r => r.Title == "TRAN THI HA CK");
+        Assert.Equal("Hà · Nhậu tối qua", ha.RepayGuessText);
+        ha.ApplyRepayGuessCommand.Execute(null);
+        Run();
+        Assert.DoesNotContain(vm.ToCategorize, r => r.Title == "TRAN THI HA CK");
+        var split = vm.OpenSplits.Single();
+        Assert.StartsWith("2/3", split.StatusText);
+
+        view.OpenCardSheet(vm.OverviewItems.OfType<SplitCard>().Single());
+        Run();
+        Assert.Single(Shown(window, "Đóng phiên"));
+        vm.CloseSplit(split.Id);
+        Run();
+        // Tú never paid: the user treats them; 2.4M paid, 1.2M back.
+        Assert.Equal(spentBefore + 1_200_000, vm.SpentAmount);
+        Assert.Empty(vm.OpenSplits);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_credits_tab_lists_each_card_and_loan_with_what_is_owed()
+    {
+        var (window, view, vm) = Show(_module);
+        view.ShowTab(WalletTab.Credits);
+        Run();
+        Assert.Equal(4, vm.Credits.Count);
+        Assert.Single(Shown(window, "Thẻ VIB Cashback"));
+        Assert.Contains(vm.Credits, c => c.HasWarning && c.Name == "iPhone trả góp");
+        view.OpenCreditSheet(vm.Credits.First(c => c.IsLoan).Id);
+        Run();
+        Assert.Single(Shown(window, "Lịch trả"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_loan_is_added_from_its_form_with_its_first_instalment_shown_while_typed()
+    {
+        var (window, view, vm) = Show(_module);
+        view.OpenCreditSheet(null);
+        Run();
+        var form = vm.CreditForm!;
+        Assert.Single(Shown(window, "Khoản tín dụng mới"));
+        form.KindIndex = 1;
+        form.Name = "Vay tiêu dùng";
+        form.Lender = "TPBank";
+        form.PrincipalText = "50.000.000";
+        form.RateText = "12";
+        form.MonthsText = "12";
+        Run();
+        Assert.StartsWith("Kỳ đầu", form.PreviewText);
+        form.SaveCommand.Execute(null);
+        Run();
+        Assert.Contains(vm.Credits, c => c.Name == "Vay tiêu dùng" && c.IsLoan);
+        Assert.Null(vm.CreditForm);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_quick_add_ending_in_spl_is_a_pay_later_purchase_in_instalments()
+    {
+        var (window, _, vm) = Show(_module);
+        var spl = vm.Credits.Single(c => c.Name == "SPayLater");
+        var before = spl.OwedText;
+        vm.QuickText = "1tr2 giày chạy spl3";
+        Assert.Contains("SPayLater trả góp 3 kỳ", vm.QuickHint);
+        vm.QuickAddCommand.Execute(null);
+        Run();
+        Assert.NotEqual(before, spl.OwedText);
+        Assert.Contains(spl.Plans, p => p.Title == "giày chạy");
+        window.Close();
+    }
+
+    private sealed class InlineUi : Helm.Core.Services.IUiDispatcher
+    {
+        public bool CheckAccess() => true;
+
+        public void Post(Action action) => action();
+
+        public Task InvokeAsync(Action action)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class OneService(object service) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType.IsInstanceOfType(service) ? service : null;
+    }
+
+    [AvaloniaFact]
+    public async Task Agents_read_and_rearrange_the_overview_and_can_undo_it()
+    {
+        var (window, _, vm) = Show(_module);
+        var tools = new OverviewMcpTools(new OneService(vm), new InlineUi()).Tools.ToDictionary(t => t.Name);
+        static System.Text.Json.JsonElement Json(string text) => System.Text.Json.JsonDocument.Parse(text).RootElement.Clone();
+        async Task<System.Text.Json.JsonElement> Call(string name, string args) =>
+            System.Text.Json.JsonSerializer.SerializeToElement(await tools[name].Run(Json(args), CancellationToken.None));
+
+        var list = await Call("wallet_overview", "{}");
+        Assert.Contains(list.EnumerateArray(), c => c.GetProperty("title").GetString() == "Chi bắt buộc");
+        // The sizes the demo gave this device before the layout synced came along.
+        Assert.Contains(list.EnumerateArray(), c => c.GetProperty("key").GetString()!.StartsWith("goal:", StringComparison.Ordinal) && c.GetProperty("size").GetString() == "2x1");
+
+        var moved = await Call("wallet_overview_move", """{"card":"chi bat buoc","position":"1"}""");
+        Run();
+        Assert.Equal("mandatory", vm.OverviewItems[0].Key);
+        await tools["wallet_overview_move"].Undo!(moved, CancellationToken.None);
+        Run();
+        Assert.NotEqual("mandatory", vm.OverviewItems[0].Key);
+
+        var resized = await Call("wallet_overview_resize", """{"card":"Tiền hiện có","columns":4,"rows":2}""");
+        Assert.Equal((4, 2), vm.CardSize(vm.FindCard("money")!));
+        await tools["wallet_overview_resize"].Undo!(resized, CancellationToken.None);
+        Assert.Equal((2, 1), vm.CardSize(vm.FindCard("money")!));
+
+        await Call("wallet_overview_suggested", "{}");
+        Run();
+        Assert.Equal(OverviewOrdering.Suggested(vm.OverviewItems), vm.OverviewItems.Where(c => c.CanMove).Select(c => c.Key));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Each_tab_replaces_the_whole_page_under_the_tabs()
     {
         var (window, view, vm) = Show(_module);
@@ -220,7 +362,7 @@ public sealed class WalletViewTests : IDisposable
         var sheet = view.Popup;
         Assert.NotNull(sheet);
 
-        vm.ToCategorize[0].OpenCommand.Execute(null);
+        vm.ToCategorize.First(r => r.HasOriginal).OpenCommand.Execute(null);
         Run();
         Assert.Equal(WalletPopup.Details, vm.Popup);
         Assert.Same(sheet, view.Popup);

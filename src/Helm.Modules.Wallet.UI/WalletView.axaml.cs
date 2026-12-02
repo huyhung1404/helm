@@ -22,6 +22,8 @@ public enum WalletTab
     Debts,
     Goals,
     Insights,
+    /// <summary>Tín dụng: credit cards and loans.</summary>
+    Credits,
 }
 
 /// <summary>
@@ -44,6 +46,7 @@ public partial class WalletView : UserControl
     private readonly DebtsView? _debts;
     private readonly GoalsView? _goals;
     private readonly InsightsView? _insights;
+    private readonly CreditsView? _credits;
     private SheetHandle? _popup;
     private SheetHandle? _settings;
     private SheetHandle? _quick;
@@ -70,6 +73,8 @@ public partial class WalletView : UserControl
         if (viewModel.Debts is { } debts) _debts = new DebtsView(debts);
         if (viewModel.Goals is { } goals) _goals = new GoalsView(goals);
         _insights = new InsightsView(viewModel);
+        if (viewModel.HasCredits) _credits = new CreditsView(viewModel, OpenCredit);
+        viewModel.TransactionAction += OnTransactionAction;
         TabHost.Content = _overview;
     }
 
@@ -105,6 +110,7 @@ public partial class WalletView : UserControl
             : ReferenceEquals(button, InsightsTab) ? WalletTab.Insights
             : ReferenceEquals(button, TransactionsTab) ? WalletTab.Transactions
             : ReferenceEquals(button, ChecksTab) ? WalletTab.Checks
+            : ReferenceEquals(button, CreditsTab) ? WalletTab.Credits
             : WalletTab.Overview);
     }
 
@@ -112,7 +118,8 @@ public partial class WalletView : UserControl
     public void ShowTab(WalletTab tab)
     {
         if (_viewModel is null) return;
-        if (tab == WalletTab.Debts && _debts is null || tab == WalletTab.Goals && _goals is null || tab == WalletTab.Checks && _checks is null) tab = WalletTab.Overview;
+        if (tab == WalletTab.Debts && _debts is null || tab == WalletTab.Goals && _goals is null || tab == WalletTab.Checks && _checks is null
+            || tab == WalletTab.Credits && _credits is null) tab = WalletTab.Overview;
         switch (tab)
         {
             case WalletTab.Debts:
@@ -140,6 +147,7 @@ public partial class WalletView : UserControl
             WalletTab.Insights => InsightsTab,
             WalletTab.Transactions => TransactionsTab,
             WalletTab.Checks => ChecksTab,
+            WalletTab.Credits => CreditsTab,
             _ => OverviewTab,
         }).IsChecked = true;
         _syncingTabs = false;
@@ -150,6 +158,7 @@ public partial class WalletView : UserControl
             WalletTab.Insights => _insights,
             WalletTab.Transactions => _transactions,
             WalletTab.Checks => _checks,
+            WalletTab.Credits => _credits,
             _ => _overview,
         };
         if (!ReferenceEquals(TabHost.Content, view))
@@ -193,7 +202,10 @@ public partial class WalletView : UserControl
         Control? body = card switch
         {
             BillCard b when _viewModel.Bills is { } bills => new BillSheet(bills, b.Bill, Close),
-            AddCard => new AddCardSheet(_viewModel.Bills is not null, _viewModel.Funds is not null, _viewModel.Goals is not null, Add, Close),
+            CreditItemCard c => new CreditSheet(_viewModel, c.Credit.Id, Close),
+            SplitCard s => new SplitSheet(_viewModel, s.Split, Close),
+            MandatoryCard m => new MandatorySheet(m, Close),
+            AddCard => new AddCardSheet(_viewModel.Bills is not null, _viewModel.Funds is not null, _viewModel.Goals is not null, Add, Close, _viewModel.HasCredits),
             _ => null,
         };
         if (body is null) return;
@@ -216,8 +228,80 @@ public partial class WalletView : UserControl
                 case "goal":
                     _viewModel.Goals?.OpenAddCommand.Execute(null);
                     break;
+                case "credit":
+                    OpenCredit(null);
+                    break;
             }
         }
+    }
+
+    /// <summary>Opens a credit's sheet (as tapping it does).</summary>
+    public void OpenCreditSheet(string? id) => OpenCredit(id);
+
+    /// <summary>Opens an overview card's sheet (as tapping it does).</summary>
+    public void OpenCardSheet(OverviewCard card) => OpenCard(card);
+
+    /// <summary>A credit's sheet (null: a new one).</summary>
+    private void OpenCredit(string? id)
+    {
+        if (_viewModel is null || _cardSheet is { IsOpen: true }) return;
+        SheetHandle? sheet = null;
+        sheet = Sheet.Show(this, new CreditSheet(_viewModel, id, () => sheet?.Close()), 480);
+        _cardSheet = sheet;
+    }
+
+    /// <summary>
+    /// What a transaction's sheet asks for: share it with friends, file money that came in as paid back, pay a credit,
+    /// or open the session or credit it belongs to. The transaction's sheet makes way for it.
+    /// </summary>
+    private void OnTransactionAction(TransactionRow row, string action)
+    {
+        if (_viewModel is not { } vm) return;
+        vm.ClosePopupCommand.Execute(null);
+        SheetHandle? sheet = null;
+        void Close() => sheet?.Close();
+        Control? body = null;
+        switch (action)
+        {
+            case "split" when vm.BeginSplit(row) is { } form:
+                body = new SplitFormSheet(form, Close);
+                void OnFormChanged(object? s, PropertyChangedEventArgs e)
+                {
+                    if (e.PropertyName != nameof(WalletViewModel.SplitForm) || vm.SplitForm is not null) return;
+                    vm.PropertyChanged -= OnFormChanged;
+                    Close();
+                }
+                vm.PropertyChanged += OnFormChanged;
+                break;
+            case "repay":
+                body = new PickSheet("TIỀN TRẢ LẠI", $"{row.AmountText} là ai trả?", "Chọn phiên và người trả. Khoản này không tính là thu nhập.",
+                    [.. vm.RepayChoices(row).Select(c => new PickSheet.Choice(c.Title, c.Detail, null, c.Guessed, () =>
+                    {
+                        if (vm.Repay(row, c)) Close();
+                    }))], Close);
+                break;
+            case "credit":
+                body = new PickSheet("TRẢ NỢ TÍN DỤNG", $"{row.AmountText} trả cho khoản nào?", "Thẻ: không tính là chi lần nữa. Trả góp: chỉ phần lãi tính là chi.",
+                    [.. vm.CreditChoices(row).Select((c, i) => new PickSheet.Choice(c.Title, c.Detail, c.Face, i == 0, () =>
+                    {
+                        if (vm.PayCredit(row, c)) Close();
+                    }))], Close);
+                break;
+            case "instalments":
+                body = new PickSheet("CHUYỂN TRẢ GÓP", $"{row.AmountText} chia mấy kỳ?", "Tính từ hoá đơn sau. Phí trả góp tính là chi khi Anh trả hoá đơn.",
+                    [.. vm.InstalmentChoices(row).Select((c, i) => new PickSheet.Choice(c.Title, c.Detail, null, false, () =>
+                    {
+                        if (vm.Instalments(row, c.Periods)) Close();
+                    }))], Close);
+                break;
+            case "open-link":
+                if (row.SplitId is { } splitId && vm.SplitRowFor(splitId) is { } split) body = new SplitSheet(vm, split, Close);
+                else if (row.CreditId is { } creditId) body = new CreditSheet(vm, creditId, Close);
+                break;
+        }
+        if (body is null) return;
+        sheet = Sheet.Show(this, body, 480);
+        _cardSheet = sheet;
     }
 
     /// <summary>A card lifted (null: put down): on the phone the widget zone takes the add button's place.</summary>

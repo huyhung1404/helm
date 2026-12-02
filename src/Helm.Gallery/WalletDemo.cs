@@ -52,6 +52,16 @@ internal enum WalletStage
     FirstRun,
     /// <summary>No savings goal yet.</summary>
     GoalsFirstRun,
+    /// <summary>The Tín dụng tab: a card, a bank loan, a flat-rate instalment plan.</summary>
+    Credits,
+    /// <summary>A loan's sheet: its schedule.</summary>
+    Credit,
+    /// <summary>An open split session's sheet.</summary>
+    Split,
+    /// <summary>The SPayLater sheet: its bill, its instalment plans.</summary>
+    PayLater,
+    /// <summary>Sharing a payment with friends (a new session).</summary>
+    SplitForm,
 }
 
 /// <summary>The real Wallet view over in-memory stores: six months of a Hà Nội office worker's money, in VND.</summary>
@@ -68,12 +78,16 @@ internal static class WalletDemo
         var debtBook = new DebtBook(new MemorySynced<WalletDebt>(), store, time);
         var fundBook = new FundBook(new MemorySynced<WalletFund>(), store);
         var billBook = new BillBook(new MemorySynced<WalletBill>(), store, time);
-        var goalBook = new GoalBook(new MemorySynced<WalletGoal>(), store);
         var checks = new MemorySynced<WalletCheck>();
-        var checkBook = new CheckBook(checks, store);
+        var creditBook = new CreditBook(new MemorySynced<WalletCredit>(), store);
+        var splitBook = new SplitBook(new MemorySynced<WalletSplit>(), store);
+        var checkBook = new CheckBook(checks, store, creditBook);
+        var goalBook = new GoalBook(new MemorySynced<WalletGoal>(), store, checks: checkBook);
+        var accountBook = new AccountBook(new MemorySynced<WalletAccountLook>());
         var seed = stage is not (WalletStage.FirstRun);
         if (seed) Seed(store, transactions, fundBook, billBook, debtBook, goalBook, goals: stage != WalletStage.GoalsFirstRun);
         if (seed) SeedCheck(store, checks);
+        if (seed) SeedCredits(store, creditBook, splitBook);
 
         var dir = Path.Combine(Path.GetTempPath(), "helm-gallery", Guid.NewGuid().ToString("N"));
         var settings = new SettingsStoreFactory(new HelmPaths(dir));
@@ -111,6 +125,10 @@ internal static class WalletDemo
             [typeof(BillBook)] = billBook,
             [typeof(GoalBook)] = goalBook,
             [typeof(CheckBook)] = checkBook,
+            [typeof(AccountBook)] = accountBook,
+            [typeof(CreditBook)] = creditBook,
+            [typeof(SplitBook)] = splitBook,
+            [typeof(OverviewLayoutBook)] = new OverviewLayoutBook(new MemorySynced<OverviewLayout>()),
         };
         if (phone) services[typeof(IWalletPlatform)] = new PhonePlatform();
         var vm = new WalletViewModel(store, new WalletCapture(store, settings), settings, ui, dialogs, new NoClipboard(), services,
@@ -189,11 +207,81 @@ internal static class WalletDemo
             case WalletStage.Settings or WalletStage.PhoneSettings:
                 Later(() => view.OpenSettings());
                 break;
+            case WalletStage.Credits:
+                view.ShowTab(WalletTab.Credits);
+                break;
+            case WalletStage.Credit:
+                view.ShowTab(WalletTab.Credits);
+                Later(() => view.OpenCreditSheet(vm.Credits.First(c => c.IsLoan).Id));
+                break;
+            case WalletStage.PayLater:
+                view.ShowTab(WalletTab.Credits);
+                Later(() => view.OpenCreditSheet(vm.Credits.First(c => c.Name == "SPayLater").Id));
+                break;
+            case WalletStage.Split:
+                Later(() => view.OpenCardSheet(vm.OverviewItems.OfType<SplitCard>().First()));
+                break;
+            case WalletStage.SplitForm:
+                Later(() =>
+                {
+                    vm.ToCategorize.First(r => r.CanSplit && r.Title.Contains("HIGHLANDS", StringComparison.Ordinal)).StartSplitCommand.Execute(null);
+                    if (vm.SplitForm is { } form)
+                    {
+                        form.Name = "Cà phê team";
+                        form.NewPerson = "Minh, Lan, Quân";
+                        form.AddPersonCommand.Execute(null);
+                    }
+                });
+                break;
         }
         return view;
     }
 
     private static decimal Expected(CheckBook book, MoneyAccount account) => book.Expect(account).Expected ?? 0;
+
+    /// <summary>
+    /// A VIB credit card (spent on it this week), a bank car loan two instalments in, a phone bought on a flat-rate plan,
+    /// and last night's dinner paid for four: Nam has paid back, Hà's transfer waits to be filed.
+    /// </summary>
+    private static void SeedCredits(WalletStore store, CreditBook credits, SplitBook splits)
+    {
+        var now = store.Now;
+        var today = WalletFormat.LocalDay(now, Zone);
+        credits.Add(new WalletCredit
+        {
+            Kind = CreditKind.Card, Name = "Thẻ VIB Cashback", Lender = "VIB", CardDigits = "4321", Limit = 30_000_000,
+            StatementDay = 25, DueDay = 10, OpeningOwed = 4_200_000,
+        });
+        store.AddManual(-1_350_000, "SHOPEE VN", now.AddDays(-2), WalletCategories.Shopping, bank: "VIB", account: "4111xxxx4321");
+        var car = credits.Add(new WalletCredit
+        {
+            Kind = CreditKind.Loan, Name = "Vay mua xe", Lender = "VPBank", Principal = 120_000_000, AnnualRate = 10.5m, Months = 36,
+            Method = LoanMethod.Annuity, FirstDue = today.AddMonths(-2).AddDays(3 - today.Day + 1), PaidBefore = 1,
+        });
+        var instalment = store.AddManual(-3_900_000, "VPBANK THU NO VAY", now.AddDays(-20), null, bank: "Techcombank", account: "19036688991234");
+        credits.Pay(car, instalment);
+        credits.Add(new WalletCredit
+        {
+            Kind = CreditKind.Loan, Name = "iPhone trả góp", Lender = "FE Credit", Principal = 24_000_000, AnnualRate = 18, Months = 12,
+            Method = LoanMethod.Flat, FirstDue = today.AddMonths(-3).AddDays(15 - today.Day), PaidBefore = 3,
+        });
+
+        var spl = credits.Add(new WalletCredit
+        {
+            Kind = CreditKind.PayLater, Name = "SPayLater", Lender = "Shopee", Keyword = "spl", Limit = 8_000_000,
+            StatementDay = 25, DueDay = 10, FeeRate = 2.95m, OpeningOwed = 640_000,
+        });
+        credits.Buy(spl, 389_000, "Áo khoác gió", WalletCategories.Shopping, now.AddHours(-30));
+        credits.Buy(spl, 2_490_000, "Tai nghe chống ồn", WalletCategories.Shopping, now.AddHours(-26), periods: 6);
+        credits.Buy(spl, 156_000, "Sữa rửa mặt", WalletCategories.Health, now.AddHours(-5));
+
+        var dinner = store.AddManual(-2_400_000, "Lẩu Phan Trần Duy Hưng", now.AddDays(-1), null, bank: "Techcombank", account: "19036688991234");
+        var split = splits.Start(dinner, "Nhậu tối qua", WalletCategories.Food, SplitBook.Evenly(2_400_000, ["Nam", "Hà", "Tú"]));
+        var nam = store.AddManual(600_000, "NGUYEN VAN NAM chuyen tien lau", now.AddHours(-10), null, bank: "Techcombank", account: "19036688991234");
+        splits.Repay(split, nam, "Nam");
+        store.AddManual(600_000, "TRAN THI HA CK", now.AddHours(-2), null, bank: "Techcombank", account: "19036688991234");
+        store.AddManual(-276_000, "HIGHLANDS COFFEE", now.AddHours(-1), null, bank: "Techcombank", account: "19036688991234");
+    }
 
     /// <summary>A stock-take six days ago: every account as its bank said then, cash 5.200.000 ₫.</summary>
     private static void SeedCheck(WalletStore store, MemorySynced<WalletCheck> checks)

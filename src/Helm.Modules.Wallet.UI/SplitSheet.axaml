@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:ui="using:Helm.Modules.Wallet.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.SplitSheet"
+             x:DataType="vm:SplitRow">
+
+    <!-- A split session: what the user paid out and got back, each person's part (ticked once paid), and "Đóng phiên":
+         what was not paid back becomes the user's spending; whoever did not pay, the user treats. -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+    </UserControl.Styles>
+
+    <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="44" Height="44" CornerRadius="13" Margin="0,0,12,0" Background="{DynamicResource HelmGlassHover}" VerticalAlignment="Top">
+                <ic:SymbolIcon Symbol="People" FontSize="22" Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock x:Name="Eyebrow" Classes="eyebrow" Text="CHIA TIỀN · ĐANG CHỜ" />
+                <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" FontSize="13" Text="{Binding MoneyText}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Classes="chip" VerticalAlignment="Top" Click="Close_Click" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <StackPanel Spacing="6">
+            <ui:FlowBar Height="8" Value="{Binding Share}" Maximum="1" Tone="Income" />
+            <TextBlock Classes="muted" FontSize="13" Text="{Binding StatusText}" />
+        </StackPanel>
+
+        <ItemsControl ItemsSource="{Binding People}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SplitPersonRow">
+                    <Border Classes="glass" Padding="12,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Width="30" Height="30" CornerRadius="15" Background="{Binding Name, Converter={x:Static ui:WalletConverters.PersonFill}}">
+                                <TextBlock Text="{Binding Name, Converter={x:Static ui:SplitSheet.Initial}}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{Binding Name, Converter={x:Static ui:WalletConverters.PersonInk}}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted" FontSize="12" Text="{Binding PaidText}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding ShareText}" VerticalAlignment="Center" />
+                                <ic:SymbolIcon Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="16" Foreground="{DynamicResource HelmSuccess}" IsVisible="{Binding HasPaid}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding IsOpen}"
+                   Text="Có tiền vào: mở giao dịch đó, chọn “Tiền trả lại cho phiên chia tiền” (Helm thường đoán sẵn ai trả). Trả thêm một khoản cho phiên (taxi…): mở khoản chi đó, chọn “Ứng trước, chia tiền”." />
+
+        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CloseSplit_Click" IsVisible="{Binding IsOpen}">
+            <StackPanel Spacing="1" HorizontalAlignment="Center">
+                <TextBlock Text="Đóng phiên" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource HelmPillForeground}" />
+                <TextBlock Text="{Binding CloseText}" HorizontalAlignment="Center" FontSize="12" Foreground="{DynamicResource HelmPillForeground}" />
+            </StackPanel>
+        </Button>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Mở lại phiên" Click="Reopen_Click" IsVisible="{Binding !IsOpen}" />
+            <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Delete_Click">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
+                    <TextBlock Text="Xoá phiên" Foreground="{DynamicResource HelmDanger}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+    </StackPanel>
+</UserControl>

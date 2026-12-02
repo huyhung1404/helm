@@ -23,7 +23,7 @@ public sealed class WalletModule : AndroidModuleBase, IModuleContent, IBackHandl
     private readonly ILogger<WalletModule> _logger;
     private readonly Timer _widgetTimer;
 
-    public WalletModule(WalletViewModel viewModel, WalletStore store, FundBook funds, GoalBook goals, ISettingsStoreFactory settings, ILogger<WalletModule> logger)
+    public WalletModule(WalletViewModel viewModel, WalletStore store, FundBook funds, GoalBook goals, CheckBook checks, ISettingsStoreFactory settings, ILogger<WalletModule> logger)
     {
         _viewModel = viewModel;
         _store = store;
@@ -36,6 +36,8 @@ public sealed class WalletModule : AndroidModuleBase, IModuleContent, IBackHandl
         funds.Changed += (_, _) => _widgetTimer.Change(TimeSpan.FromMilliseconds(400), Timeout.InfiniteTimeSpan);
         // Money set aside moves the balance and lights the Goal widget's photo.
         goals.Changed += (_, _) => _widgetTimer.Change(TimeSpan.FromMilliseconds(400), Timeout.InfiniteTimeSpan);
+        // A stock-take sets the money there is now.
+        checks.Changed += (_, _) => _widgetTimer.Change(TimeSpan.FromMilliseconds(400), Timeout.InfiniteTimeSpan);
         // The widget's look (settings sheet) and another goal put on the Goal widget: redraw at once.
         viewModel.WidgetStyleChanged += (_, _) => RefreshWidgets();
         if (viewModel.Goals is { } goalsModel) goalsModel.WidgetChanged += (_, _) => RefreshWidgets();

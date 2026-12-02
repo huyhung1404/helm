@@ -143,7 +143,9 @@ public sealed partial class WalletViewModel : ObservableObject
         : this(store, capture, settings, ui, dialogs, clipboard, services.GetService(typeof(IWalletPlatform)) as IWalletPlatform, logger, TimeZoneInfo.Local,
             services.GetService(typeof(DebtsViewModel)) as DebtsViewModel, services.GetService(typeof(FundBook)) as FundBook,
             services.GetService(typeof(BillBook)) as BillBook, services.GetService(typeof(GoalBook)) as GoalBook,
-            services.GetService(typeof(IGoalPhotos)) as IGoalPhotos, services.GetService(typeof(CheckBook)) as CheckBook)
+            services.GetService(typeof(IGoalPhotos)) as IGoalPhotos, services.GetService(typeof(CheckBook)) as CheckBook,
+            services.GetService(typeof(AccountBook)) as AccountBook, services.GetService(typeof(SplitBook)) as SplitBook,
+            services.GetService(typeof(CreditBook)) as CreditBook, services.GetService(typeof(OverviewLayoutBook)) as OverviewLayoutBook)
     {
     }
 
@@ -162,7 +164,11 @@ public sealed partial class WalletViewModel : ObservableObject
         BillBook? bills = null,
         GoalBook? goals = null,
         IGoalPhotos? photos = null,
-        CheckBook? checks = null)
+        CheckBook? checks = null,
+        AccountBook? accounts = null,
+        SplitBook? splits = null,
+        CreditBook? credits = null,
+        OverviewLayoutBook? layout = null)
     {
         _store = store;
         _capture = capture;
@@ -191,7 +197,21 @@ public sealed partial class WalletViewModel : ObservableObject
             funds.Changed += (_, _) => ScheduleRefresh();
         }
         if (bills is not null) Bills = new BillsViewModel(bills, ui, zone);
-        if (checks is not null) Checks = new ChecksViewModel(checks, ui, ShowToast, goals);
+        _billBook = bills;
+        _photos = photos;
+        Faces = new AccountFaces(accounts, ui);
+        if (checks is not null)
+        {
+            _checkBook = checks;
+            Checks = new ChecksViewModel(checks, ui, ShowToast, goals, Faces);
+            // A stock-take sets the money there is now (the overview's first card).
+            checks.Changed += (_, _) => ScheduleRefresh();
+        }
+        _splitBook = splits;
+        _creditBook = credits;
+        if (layout is not null) UseLayout(layout);
+        if (splits is not null) splits.Changed += (_, _) => ScheduleRefresh();
+        if (credits is not null) credits.Changed += (_, _) => ScheduleRefresh();
         if (goals is not null)
         {
             Goals = new GoalsViewModel(goals, this, dialogs, photos, _settings, ui, zone, hasWidget: platform is not null);
@@ -800,6 +820,8 @@ public sealed partial class WalletViewModel : ObservableObject
 
             RefreshToCategorize(transactions, categories);
             RefreshDays(categories, transactions);
+            RefreshCredits();
+            RefreshSplits();
             RefreshOverview();
             RefreshFundRows(transactions, categories);
             RefreshNewCategories(categories);
@@ -955,8 +977,11 @@ public sealed partial class WalletViewModel : ObservableObject
         var day = WalletFormat.Day(DateOnly.FromDateTime(local.DateTime), WalletFormat.LocalDay(_store.Now, _zone));
         row.WhenText = $"{(t.Amount > 0 ? "Thu" : "Chi")} · {day} · {WalletFormat.Time(t.OccurredAt, _zone)}";
         row.AccountText = t.Bank.Length == 0 ? t.Source == TransactionSource.Manual ? "Tiền mặt (ghi tay)" : "—"
+            : t.Account.StartsWith(CreditBook.AccountPrefix, StringComparison.Ordinal) ? t.Bank
             : t.Account.Length > 0 ? $"{t.Bank} ·· {t.Account[^Math.Min(4, t.Account.Length)..]}" : t.Bank;
-        row.SetDebt(_debts?.Book.ForTransaction(id)?.Value, _debts is not null);
+        var debt = _debts?.Book.ForTransaction(id)?.Value;
+        row.SetDebt(debt, _debts is not null);
+        LinkRow(row, id, t, debt is not null);
         return row;
     }
 

@@ -63,6 +63,17 @@ public sealed record WalletTransaction
 
     public DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>
+    /// The part of <see cref="Amount"/> that is the user's own spending or income, when not all of it is: a bill paid
+    /// for friends counts only what was not paid back (<see cref="SplitBook"/>), a loan's instalment only its interest
+    /// (<see cref="CreditBook"/>). Null: all of it. The balances always move by the whole amount.
+    /// </summary>
+    public decimal? Counted { get; init; }
+
+    /// <summary>What the statistics count: <see cref="Counted"/>, else the whole amount.</summary>
+    [JsonIgnore]
+    public decimal Counts => Counted ?? Amount;
+
     [JsonIgnore]
     public bool IsIncome => Amount > 0;
 
@@ -152,6 +163,18 @@ public static class WalletCategories
     /// </summary>
     public const string Debts = "debts";
 
+    /// <summary>
+    /// Money paid for friends until they pay it back, and what they paid back (a <see cref="SplitBook"/> session):
+    /// neither spending nor income until the session is closed. Left out of the pickers.
+    /// </summary>
+    public const string Split = "split";
+
+    /// <summary>A credit card paid off, or a loan's money in or out (<see cref="CreditBook"/>): moved, not spent. Left out of the pickers.</summary>
+    public const string Credit = "credit";
+
+    /// <summary>A loan's interest and fees: the part of an instalment that is spending.</summary>
+    public const string Interest = "interest";
+
     public static IReadOnlyList<CategoryInfo> BuiltIn { get; } =
     [
         new(Food, "Ăn uống", CategoryKind.Expense, 0, true, false, "Food", 2),
@@ -171,6 +194,9 @@ public static class WalletCategories
         new(OtherIncome, "Thu khác", CategoryKind.Income, 22, true, false, "MoneyHand", 3),
         new(Transfer, "Chuyển giữa tài khoản", CategoryKind.Transfer, 30, true, false, "ArrowSwap", 0),
         new(Debts, "Nợ & cho vay", CategoryKind.Transfer, 31, true, true, "People", 0),
+        new(Interest, "Lãi & phí vay", CategoryKind.Expense, 12, true, false, "BuildingBank", 8),
+        new(Split, "Ứng trước & chia tiền", CategoryKind.Transfer, 32, true, true, "People", 0),
+        new(Credit, "Trả thẻ & khoản vay", CategoryKind.Transfer, 33, true, true, "Payment", 0),
     ];
 
     public static bool IsBuiltIn(string id) => BuiltIn.Any(c => c.Id == id);

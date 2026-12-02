@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
@@ -34,6 +35,12 @@ public partial class ChecksView : UserControl
             wallet.ToCategorize.CollectionChanged -= OnToTagChanged;
             wallet.PropertyChanged -= OnWalletChanged;
         };
+    }
+
+    /// <summary>A tap on an account's picture: pick one, take one (the phone), or go back to the initials.</summary>
+    private void Avatar_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_wallet is not null && sender is Button { DataContext: CheckRow row } button) PhotoMenu.Show(_wallet, row.Face, button);
     }
 
     private void OnToTagChanged(object? sender, NotifyCollectionChangedEventArgs e) => Dispatcher.UIThread.Post(ShowToTag);

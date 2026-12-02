@@ -100,6 +100,88 @@
              tall or more) and roomy (either). Parts marked roomy / wide / tall show only then; notroomy / notwide / nottall
              only otherwise. -->
 
+        <!-- Tiền hiện có: every account together (the stock-take's figure); wide, each account's picture and amount beside
+             it; tall, a list of the accounts -->
+        <DataTemplate DataType="vm:MoneyCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Tiền hiện có: mở kiểm kê">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,*" ColumnSpacing="14">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="eyebrow" Text="TIỀN HIỆN CÓ" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="big notroomy" Classes.danger="{Binding IsNegative}" Text="{Binding ShortText}" />
+                            <TextBlock Classes="big roomy" FontSize="28" Classes.danger="{Binding IsNegative}" Text="{Binding AmountText}" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <Panel Classes="tall">
+                                <TextBlock Classes="muted" FontSize="12" Text="{Binding HeldText}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasHeld}" />
+                            </Panel>
+                        </StackPanel>
+                        <ItemsControl Grid.Column="1" Classes="wide nottall" ItemsSource="{Binding Lines}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Spacing="3" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MoneyLine">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding Face.Name}">
+                                        <ui:AccountAvatar Face="{Binding Face}" Width="20" Height="20" CornerRadius="6" />
+                                        <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Classes.danger="{Binding IsNegative}" Text="{Binding AmountText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" Classes="tall" Margin="0,14,0,0" ItemsSource="{Binding Lines}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MoneyLine">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <ui:AccountAvatar Face="{Binding Face}" Width="30" Height="30" CornerRadius="9" />
+                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13" Text="{Binding Face.Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Classes.danger="{Binding IsNegative}" Text="{Binding AmountText}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- Chi bắt buộc: next month's must-pays (bills, instalments, card bills) and this month's still to pay; tall, the list -->
+        <DataTemplate DataType="vm:MandatoryCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Chi bắt buộc tháng sau: xem từng khoản">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="2">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <ic:SymbolIcon Symbol="CalendarCheckmark" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="eyebrow" Text="CHI BẮT BUỘC" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Classes="big notroomy" Text="{Binding NextTotalShort}" Margin="0,4,0,0" />
+                        <StackPanel Grid.Row="1" Classes="roomy" Margin="0,4,0,0">
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding NextTitle}" />
+                            <TextBlock Classes="big" FontSize="26" Text="{Binding NextTotalText}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="2" Classes="muted" FontSize="12" Text="{Binding ThisMonthText}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Grid.Row="3" Classes="tall" Spacing="6" Margin="0,12,0,0">
+                            <ItemsControl ItemsSource="{Binding NextLines}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MandatoryLine">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <TextBlock Classes="muted" FontSize="12" Width="38" Text="{Binding DueText}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" FontSize="13" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" FontSize="13" FontWeight="SemiBold" Text="{Binding AmountText}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="muted" FontSize="11.5" Text="{Binding UnknownText}" IsVisible="{Binding UnknownText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
         <!-- Đã chi: the amount; with room, against last month; the days as columns -->
         <DataTemplate DataType="vm:SpentCard">
             <Border Classes="glass lift ovcard">
@@ -288,6 +370,49 @@
                                 </TextBlock>
                             </StackPanel>
                         </Grid>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- A credit card or a loan: its picture, what is owed, what is due next; a bar of the limit used or the loan paid -->
+        <DataTemplate DataType="vm:CreditItemCard">
+            <Border Classes="glass lift ovcard" Classes.late="{Binding Credit.IsLate}">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="{Binding Credit.Name}" AutomationProperties.HelpText="{Binding Credit.NextText}">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <ui:AccountAvatar Face="{Binding Credit.Face}" Width="30" Height="30" CornerRadius="9" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Credit.Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted wide" FontSize="11" Text="{Binding Credit.KindText}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Classes="big notwide" FontSize="18" Text="{Binding Credit.OwedShort}" />
+                            <TextBlock Classes="big wide" FontSize="20" Text="{Binding Credit.OwedText}" />
+                            <TextBlock Classes="muted" FontSize="11.5" Classes.danger="{Binding Credit.IsLate}" Text="{Binding Credit.NextText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <ui:FlowBar Grid.Row="2" Classes="roomy" Height="6" Value="{Binding Credit.Share}" Maximum="1" Tone="Accent" />
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- An open split session: who paid back, what is still waited for -->
+        <DataTemplate DataType="vm:SplitCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="{Binding Split.Name}" AutomationProperties.HelpText="{Binding Split.StatusText}">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <ic:SymbolIcon Symbol="People" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="eyebrow" Text="CHIA TIỀN · ĐANG CHỜ" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Split.Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Split.StatusText}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted tall" FontSize="12" Text="{Binding Split.MoneyText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <ui:FlowBar Grid.Row="2" Height="6" Value="{Binding Split.Share}" Maximum="1" Tone="Income" />
                     </Grid>
                 </Button>
             </Border>

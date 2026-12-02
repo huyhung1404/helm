@@ -92,6 +92,58 @@ public sealed class WalletChecksTests
         Assert.Equal(2_000_000m, _book.Expect(Tcb).Expected);
     }
 
+    private static readonly TimeZoneInfo Ict = TimeZoneInfo.CreateCustomTimeZone("ICT", TimeSpan.FromHours(7), "ICT", "ICT");
+
+    [Fact]
+    public void After_a_count_the_money_there_is_now_is_what_was_counted_wherever_it_shows()
+    {
+        // Months of transactions Helm only half knows: money in minus money out says 3.5M.
+        _wallet.AddManual(10_000_000, "lương", _time.Now.AddDays(-40), null);
+        _wallet.AddManual(-6_500_000, "chi", _time.Now.AddDays(-20), null);
+        Assert.Equal(3_500_000m, _book.Money(Ict));
+
+        // The user counts 8.8M in all.
+        _book.Save([(MoneyAccount.Cash, 800_000m), (Tcb, 8_000_000m)]);
+        Assert.Equal(8_800_000m, _book.Money(Ict));
+        Assert.Equal(8_800_000m, WalletWidgetModel.Build(_wallet, WalletWidgetPeriod.Today, WalletWidgetChart.Categories, _time.Now, Ict, _book.Money(Ict)).Balance);
+        var goals = new GoalBook(new MemorySynced<WalletGoal>(), _wallet, checks: _book);
+        Assert.Equal(8_800_000m, goals.Available(Ict));
+        // The stock-take expects the same, account by account.
+        Assert.Equal(8_800_000m, _book.Accounts().Sum(a => _book.Expect(a).Expected ?? 0));
+        Assert.Equal([8_000_000m, 800_000m], _book.Holdings().Select(h => h.Amount));
+
+        // Later spending moves it, in its account.
+        _time.Now = _time.Now.AddHours(2);
+        _wallet.AddManual(-45_000, "cà phê", _time.Now, null);
+        Bank(-1_000_000, 0, _time.Now);
+        Assert.Equal(7_755_000m, _book.Money(Ict));
+    }
+
+    [Fact]
+    public void An_account_never_counted_adds_its_transactions_to_the_money_counted_elsewhere()
+    {
+        _book.Save([(MoneyAccount.Cash, 1_000_000m)]);
+        _time.Now = _time.Now.AddHours(1);
+        Bank(2_000_000, 0, _time.Now);
+        Assert.Equal(3_000_000m, _book.Money(Ict));
+    }
+
+    [Theory]
+    [InlineData("Techcombank", "", "T")]
+    [InlineData("MB Bank", "", "MB")]
+    [InlineData("VCB", "0011", "VCB")]
+    [InlineData("", "", "₫")]
+    public void An_account_without_a_picture_shows_its_initials(string bank, string account, string initials) =>
+        Assert.Equal(initials, AccountFace.InitialsOf(new MoneyAccount(bank, account)));
+
+    [Fact]
+    public void An_accounts_picture_is_one_record_per_account_on_every_device()
+    {
+        Assert.Equal(AccountBook.IdOf(new MoneyAccount("TCB", "1")), AccountBook.IdOf(new MoneyAccount("TCB", "1")));
+        Assert.NotEqual(AccountBook.IdOf(new MoneyAccount("TCB", "1")), AccountBook.IdOf(new MoneyAccount("TCB", "2")));
+        Assert.True(Helm.Core.Sync.SyncIds.IsValidId(AccountBook.IdOf(new MoneyAccount(new string('x', 40), new string('9', 40)))));
+    }
+
     [Fact]
     public void A_new_card_goes_before_the_first_card_that_matters_less_and_the_users_order_stays()
     {

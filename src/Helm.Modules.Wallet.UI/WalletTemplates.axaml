@@ -86,7 +86,33 @@
                 <ItemsControl ItemsSource="{Binding Suggestions}" ItemTemplate="{StaticResource SuggestionChip}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
+                <!-- Money in that Helm thinks pays a split session back: one tap files it -->
+                <Button Classes="act next" HorizontalAlignment="Left" Command="{Binding ApplyRepayGuessCommand}" IsVisible="{Binding HasRepayGuess}" Margin="0,-4,0,0"
+                        AutomationProperties.Name="{Binding RepayGuessText, StringFormat='Tiền trả lại: {0}'}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="ArrowReply" FontSize="14" />
+                        <TextBlock Text="{Binding RepayGuessText, StringFormat='Trả lại: {0}'}" />
+                    </StackPanel>
+                </Button>
                 <WrapPanel Margin="0,-4,0,0">
+                    <Button Classes="act" Command="{Binding StartSplitCommand}" IsVisible="{Binding CanSplit}" AutomationProperties.Name="Ứng trước, chia tiền">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="People" FontSize="14" />
+                            <TextBlock Text="Ứng trước, chia…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="act" Command="{Binding RepayCommand}" IsVisible="{Binding CanRepay}" AutomationProperties.Name="Tiền trả lại cho phiên chia tiền">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="ArrowReply" FontSize="14" />
+                            <TextBlock Text="Tiền trả lại…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="act" Command="{Binding PayCreditCommand}" IsVisible="{Binding CanPayCredit}" AutomationProperties.Name="Trả nợ tín dụng">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="Payment" FontSize="14" />
+                            <TextBlock Text="Trả nợ tín dụng" />
+                        </StackPanel>
+                    </Button>
                     <Button Classes="act" Command="{Binding OpenDebtFormCommand}" IsVisible="{Binding CanBeDebt}" AutomationProperties.Name="Cho vay, đi vay hoặc trả nợ">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ic:SymbolIcon Symbol="PersonMoney" FontSize="14" />

@@ -174,4 +174,17 @@
     <Style Selector=":is(UserControl).narrow TextBlock.stat">
         <Setter Property="FontSize" Value="21" />
     </Style>
+    <!-- The next instalment of a loan, the best guess among choices: outlined -->
+    <Style Selector="Button.glass.next">
+        <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="Button.act.next">
+        <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="Border.glass.next">
+        <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
 </Styles>

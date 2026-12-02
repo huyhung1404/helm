@@ -132,6 +132,9 @@ public static class WalletText
     }
 
     /// <summary>"14:30" (24-hour, so it reads the same as it is typed).</summary>
+    /// <summary>An amount as an amount box shows it ("1,250,000"), to edit.</summary>
+    public static string FormatAmountInput(decimal amount) => WalletFormat.Money(amount).Replace(" " + WalletFormat.Currency, "");
+
     public static string FormatTime(TimeSpan time) => $"{(int)time.TotalHours % 24:00}:{time.Minutes:00}";
 
     /// <summary>

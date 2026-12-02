@@ -36,6 +36,9 @@ public sealed record MoneyAccount(string Bank, string Account)
     public bool Holds(WalletTransaction t) => t.Bank == Bank && (IsCash || t.Account == Account);
 }
 
+/// <summary>What an account holds now; <paramref name="Since"/>: the count or bank balance it is from (null: its transactions from 0).</summary>
+public sealed record AccountHolding(MoneyAccount Account, decimal Amount, DateTimeOffset? Since);
+
 /// <summary>What Helm expects an account to hold now, and from what.</summary>
 /// <param name="Expected">Null on the first stock-take of an account Helm knows no balance of.</param>
 /// <param name="Since">The stock-take (or bank balance) it counts from.</param>
@@ -64,10 +67,14 @@ public sealed class CheckBook
     private readonly WalletStore _wallet;
     private readonly object _gate = new();
 
-    public CheckBook(ISyncedCollection<WalletCheck> checks, WalletStore wallet)
+    private readonly CreditBook? _credits;
+
+    /// <param name="credits">The credit cards: their accounts hold debt, not money, and are left out.</param>
+    public CheckBook(ISyncedCollection<WalletCheck> checks, WalletStore wallet, CreditBook? credits = null)
     {
         _checks = checks;
         _wallet = wallet;
+        _credits = credits;
     }
 
     public WalletStore Wallet => _wallet;
@@ -96,7 +103,7 @@ public sealed class CheckBook
         var list = new List<MoneyAccount> { MoneyAccount.Cash };
         void Add(MoneyAccount a)
         {
-            if (!list.Contains(a)) list.Add(a);
+            if (!list.Contains(a) && _credits?.IsCardAccount(a) != true) list.Add(a);
         }
         if (Latest() is { } last)
             foreach (var line in last.Lines) Add(new MoneyAccount(line.Bank, line.Account));
@@ -124,6 +131,34 @@ public sealed class CheckBook
             return new AccountExpectation(account, balance + after.Sum(t => t.Amount), newest.OccurredAt, after.Count, true);
         }
         return new AccountExpectation(account, null, null, transactions.Count, false);
+    }
+
+    /// <summary>
+    /// The money there is now, every account together: the one figure the overview, the widget and the goals show, and
+    /// the one a stock-take expects (<see cref="Expect"/> of each account added up), so after counting they all agree.
+    /// An account Helm has no count nor bank balance of counts its transactions from 0. Before anything was ever counted
+    /// and no bank gave a balance: all money in minus all money out (transfers between own accounts are neither).
+    /// </summary>
+    public decimal Money(TimeZoneInfo zone) => Holdings() is { Count: > 0 } holdings
+        ? holdings.Sum(h => h.Amount)
+        : WalletWidgetModel.Net(_wallet, WalletFormat.LocalDay(Now, zone), zone);
+
+    /// <summary>
+    /// What each account holds now (<see cref="Money"/> is their sum), the most first; empty before anything was counted
+    /// and no bank gave a balance.
+    /// </summary>
+    public IReadOnlyList<AccountHolding> Holdings()
+    {
+        var expectations = Accounts().Select(Expect).ToList();
+        if (expectations.All(e => e.Expected is null)) return [];
+        var transactions = _wallet.Transactions().Select(t => t.Value).ToList();
+        return
+        [
+            .. expectations
+                .Select(e => new AccountHolding(e.Account, e.Expected ?? transactions.Where(e.Account.Holds).Sum(t => t.Amount), e.Since))
+                .Where(h => h.Amount != 0 || h.Since is not null)
+                .OrderByDescending(h => h.Amount),
+        ];
     }
 
     /// <summary>Writes down money that moved in <paramref name="account"/> without Helm knowing (now, typed by hand).</summary>

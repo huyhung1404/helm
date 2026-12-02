@@ -84,12 +84,12 @@
             </Grid>
         </Border>
 
-        <!-- Money held in goals is still in the accounts: counted as it is, never taken off -->
+        <!-- Money held in goals is still in the accounts: counted as it is; Helm takes it off what can be spent -->
         <Border Classes="glass" Padding="16,10" Margin="0,0,0,16" IsVisible="{Binding HasGoalsHeld}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <ic:SymbolIcon Symbol="Savings" FontSize="20" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center">
-                    <Run Text="{Binding GoalsHeldText}" FontWeight="SemiBold" /><Run Text=": vẫn nằm trong các tài khoản dưới đây, Helm đã tính. Anh đếm cả số tiền đó, đừng trừ ra." />
+                    <Run Text="{Binding GoalsHeldText}" FontWeight="SemiBold" /><Run Text=" được tính như đã tiêu. Anh cứ nhập đủ số tiền đang có trong từng tài khoản, Helm tự trừ. Tiền tiêu được: " /><Run Text="{Binding SpendableText}" FontWeight="SemiBold" />
                 </TextBlock>
             </Grid>
         </Border>
@@ -115,10 +115,11 @@
                         <StackPanel Spacing="12">
                             <!-- Which account, and what Helm counts -->
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                <Border Classes="tile">
-                                    <ic:SymbolIcon Symbol="{Binding Icon, Converter={x:Static ui:WalletConverters.Symbol}}" FontSize="20" Foreground="{DynamicResource HelmEyebrow}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
+                                <!-- The account's picture (a tap changes it), else its initials on its colour -->
+                                <Button Classes="flat" Padding="0" Width="40" Height="40" CornerRadius="12" VerticalAlignment="Center" Click="Avatar_Click"
+                                        ToolTip.Tip="Đổi ảnh" AutomationProperties.Name="{Binding Name, StringFormat='Đổi ảnh của {0}'}">
+                                    <ui:AccountAvatar Face="{Binding Face}" Width="40" Height="40" CornerRadius="12" />
+                                </Button>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                     <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding SinceText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />

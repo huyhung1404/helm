@@ -102,8 +102,26 @@
                             <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0" Content="Mở" Command="{Binding OpenDebtCommand}" />
                         </Grid>
                     </Border>
+                    <!-- Bought with a card or a pay-later: billed whole, or in instalments -->
+                    <Border Classes="glass" IsVisible="{Binding HasPurchase}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <ic:SymbolIcon Symbol="Payment" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding PurchaseText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0" Content="Chuyển trả góp" Command="{Binding InstalmentsCommand}" IsVisible="{Binding CanInstalments}" />
+                            <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0" Content="Bỏ trả góp" Command="{Binding CancelInstalmentsCommand}" IsVisible="{Binding HasPlan}" />
+                        </Grid>
+                    </Border>
+                    <!-- In a split session or paying a credit: which, one tap away; or take it out -->
+                    <Border Classes="glass" IsVisible="{Binding HasLink}">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <ic:SymbolIcon Symbol="Link" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding LinkText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="ghost" Margin="8,0,0,0" Content="Mở" Command="{Binding OpenLinkCommand}" />
+                            <Button Grid.Column="3" Classes="ghost" Margin="6,0,0,0" Content="Gỡ" Command="{Binding UnlinkCommand}" ToolTip.Tip="Bỏ khỏi phiên hoặc khoản tín dụng" />
+                        </Grid>
+                    </Border>
                     <!-- Its category: one tap changes it, or a new one for it -->
-                    <StackPanel IsVisible="{Binding !IsDebt}">
+                    <StackPanel IsVisible="{Binding !IsLinked}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="Danh mục" Classes="field" />
                             <Border Grid.Column="1" Classes="tag" IsVisible="{Binding IsAuto}" Margin="0,0,0,6"><TextBlock Text="tự gắn" /></Border>
@@ -134,6 +152,24 @@
                         </Grid>
                     </Border>
                     <WrapPanel>
+                        <Button Classes="act" Command="{Binding StartSplitCommand}" IsVisible="{Binding CanSplit}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="People" FontSize="14" />
+                                <TextBlock Text="Ứng trước, chia tiền" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="act" Command="{Binding RepayCommand}" IsVisible="{Binding CanRepay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="ArrowReply" FontSize="14" />
+                                <TextBlock Text="Tiền trả lại cho phiên chia tiền" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="act" Command="{Binding PayCreditCommand}" IsVisible="{Binding CanPayCredit}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Payment" FontSize="14" />
+                                <TextBlock Text="Trả nợ tín dụng" />
+                            </StackPanel>
+                        </Button>
                         <Button Classes="act" Command="{Binding OpenDebtFormCommand}" IsVisible="{Binding CanBeDebt}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:SymbolIcon Symbol="PersonMoney" FontSize="14" />

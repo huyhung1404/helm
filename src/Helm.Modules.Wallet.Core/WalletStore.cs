@@ -222,6 +222,20 @@ public sealed class WalletStore
     }
 
     /// <summary>
+    /// Puts a transaction in a category with only part of it counted (<see cref="WalletTransaction.Counted"/>; null: all
+    /// of it): a split session or a credit sets it, and puts it back as it was when unlinked.
+    /// </summary>
+    public bool SetCounted(string id, string? categoryId, decimal? counted)
+    {
+        lock (_gate)
+        {
+            if (_transactions.Get(id) is not { } t) return false;
+            _transactions.Upsert(id, t with { CategoryId = categoryId, AutoCategorized = false, Counted = counted });
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Fills in what a transaction was (an agent, from what the user said): its category and/or description, each
     /// only when given. Returns the transaction as it was, for Undo (<see cref="Restore"/>); null when it is gone.
     /// </summary>

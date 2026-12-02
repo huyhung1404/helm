@@ -48,8 +48,8 @@ public sealed class WalletGoalsTests : IDisposable
         var month = WalletStats.Month(_wallet.Transactions(), _wallet.Categories(includeHidden: true), new DateOnly(2026, 11, 1), T0, Ict);
         Assert.Equal(1_580_000m, month.Spent);
         Assert.Equal(2, _wallet.Transactions().Count);
-        // The widget's balance is what can be spent.
-        var widget = WalletWidgetModel.Build(_wallet, WalletWidgetPeriod.Month, WalletWidgetChart.Categories, T0, Ict, _goals.SetAside());
+        // The widget's balance is what can be spent: money set aside counts as spent there.
+        var widget = WalletWidgetModel.Build(_wallet, WalletWidgetPeriod.Month, WalletWidgetChart.Categories, T0, Ict, _goals.Available(Ict));
         Assert.Equal(16_070_000m, widget.Balance);
     }
 

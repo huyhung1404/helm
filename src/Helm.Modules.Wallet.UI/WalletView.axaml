@@ -49,6 +49,7 @@
                                     <RadioButton x:Name="TransactionsTab" Classes="seg" GroupName="WalletTab" Content="Giao dịch" IsCheckedChanged="Tab_Changed" />
                                     <RadioButton x:Name="ChecksTab" Classes="seg" GroupName="WalletTab" Content="Kiểm kê" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasChecks}" />
                                     <RadioButton x:Name="DebtsTab" Classes="seg" GroupName="WalletTab" Content="Nợ" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasDebts}" />
+                                    <RadioButton x:Name="CreditsTab" Classes="seg" GroupName="WalletTab" Content="Tín dụng" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasCredits}" />
                                     <RadioButton x:Name="GoalsTab" Classes="seg" GroupName="WalletTab" Content="Goals" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasGoals}" />
                                     <RadioButton x:Name="InsightsTab" Classes="seg" GroupName="WalletTab" Content="Thống kê" IsCheckedChanged="Tab_Changed" />
                                 </StackPanel>

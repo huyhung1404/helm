@@ -47,10 +47,20 @@ public static class WalletCoreServices
             sp.GetRequiredService<ISyncedCollection<WalletBudget>>()));
         services.AddSingleton(sp => new DebtBook(sp.GetRequiredService<ISyncedCollection<WalletDebt>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton(sp => new FundBook(sp.GetRequiredService<ISyncedCollection<WalletFund>>(), sp.GetRequiredService<WalletStore>()));
-        services.AddSingleton(sp => new GoalBook(sp.GetRequiredService<ISyncedCollection<WalletGoal>>(), sp.GetRequiredService<WalletStore>(), sp.GetService<BlobStore>()));
+        services.AddSingleton(sp => new GoalBook(sp.GetRequiredService<ISyncedCollection<WalletGoal>>(), sp.GetRequiredService<WalletStore>(), sp.GetService<BlobStore>(),
+            sp.GetRequiredService<CheckBook>()));
         // A stock-take is one record; the oldest go by themselves (CheckBook.Keep).
         services.AddSyncedCollection(new SyncedCollectionOptions<WalletCheck> { Name = CheckBook.Collection });
-        services.AddSingleton(sp => new CheckBook(sp.GetRequiredService<ISyncedCollection<WalletCheck>>(), sp.GetRequiredService<WalletStore>()));
+        services.AddSingleton(sp => new CheckBook(sp.GetRequiredService<ISyncedCollection<WalletCheck>>(), sp.GetRequiredService<WalletStore>(),
+            sp.GetRequiredService<CreditBook>()));
+        // Split sessions (money paid for friends until they pay back) and credits (cards, loans): one record each.
+        services.AddSyncedCollection(new SyncedCollectionOptions<WalletSplit> { Name = SplitBook.Collection, GuardDeletions = true });
+        services.AddSingleton(sp => new SplitBook(sp.GetRequiredService<ISyncedCollection<WalletSplit>>(), sp.GetRequiredService<WalletStore>()));
+        services.AddSyncedCollection(new SyncedCollectionOptions<WalletCredit> { Name = CreditBook.Collection, GuardDeletions = true });
+        services.AddSingleton(sp => new CreditBook(sp.GetRequiredService<ISyncedCollection<WalletCredit>>(), sp.GetRequiredService<WalletStore>()));
+        // An account's picture: one small record each, its picture a blob, synced first.
+        services.AddSyncedCollection(new SyncedCollectionOptions<WalletAccountLook> { Name = AccountBook.Collection, BlobReferences = AccountBook.PhotosOf });
+        services.AddSingleton(sp => new AccountBook(sp.GetRequiredService<ISyncedCollection<WalletAccountLook>>(), sp.GetService<BlobStore>()));
         services.AddSingleton(sp => new BillBook(sp.GetRequiredService<ISyncedCollection<WalletBill>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton<WalletCapture>();
         // Quick Capture: "/s 50k coffee" and "/d Nam 200k".
@@ -62,6 +72,11 @@ public static class WalletCoreServices
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, WalletShareTools>();
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, BillMcpTools>();
         services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, GoalMcpTools>();
+        services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider, SplitCreditMcpTools>();
+        // The overview's layout: one record for every device, the latest change wins.
+        services.AddSyncedCollection(new SyncedCollectionOptions<OverviewLayout> { Name = OverviewLayoutBook.Collection });
+        services.AddSingleton(sp => new OverviewLayoutBook(sp.GetRequiredService<ISyncedCollection<OverviewLayout>>()));
+        services.AddSingleton<Helm.Core.Mcp.IMcpToolProvider>(sp => new OverviewMcpTools(sp, sp.GetRequiredService<IUiDispatcher>()));
         services.TryAddSingleton(sp => new DebtsViewModel(
             sp.GetRequiredService<DebtBook>(),
             sp.GetRequiredService<IUiDispatcher>(),

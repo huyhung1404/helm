@@ -61,6 +61,9 @@ public static class WalletConverters
     public static IValueConverter OverTone { get; } = new FuncValueConverter<bool, FlowTone>(v => v ? FlowTone.Danger : FlowTone.Accent);
 
     /// <summary>A dash for a field left empty.</summary>
+    /// <summary>A closed credit or session shows faded.</summary>
+    public static IValueConverter DimWhen { get; } = new FuncValueConverter<bool, double>(v => v ? 0.55 : 1);
+
     public static IValueConverter OrDash { get; } = new FuncValueConverter<string?, string>(v => string.IsNullOrWhiteSpace(v) ? "—" : v);
 
     /// <summary>A person's avatar disc: one of the category colours, picked by the name, faint.</summary>

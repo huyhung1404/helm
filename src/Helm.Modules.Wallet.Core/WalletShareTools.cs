@@ -14,7 +14,7 @@ public sealed class WalletShareTools(DebtBook book, WalletStore store) : IMcpToo
     public IEnumerable<McpTool> Tools =>
     [
         new("wallet_split_bill",
-            "Split a shared bill evenly, all in one call: when the user paid, their own share is saved as spending and each person who still owes gets a debt; those who already paid their share are saved as settled. When someone else paid, the user owes that person their share. Each record comes back with its own summary.",
+            "Split a shared bill evenly, all in one call: when the user paid, their own share is saved as spending and each person who still owes gets a debt; those who already paid their share are saved as settled. When someone else paid, the user owes that person their share. Each record comes back with its own summary. When the user's payment is already a Wallet transaction (a bank notification) and they wait for the others to pay back, use wallet_split_start instead.",
             McpArgs.Schema(
                 ("total", McpArgs.Text("The whole bill in đồng: 1200000, 1tr2 or 1.2tr."), true),
                 ("description", McpArgs.Text("What it was, e.g. Ăn lẩu."), true),

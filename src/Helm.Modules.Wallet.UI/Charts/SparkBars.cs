@@ -178,8 +178,24 @@ public sealed class CardWall : Panel
     {
         var (columns, w, h) = Cell(finalSize.Width);
         LastCell = (columns, w, h);
+        // Every edge on a whole device pixel, never past the wall. Left to the layout's rounding (position and size
+        // rounded apart, the size up), a card in the last column could end a pixel outside the wall at 125 % or 150 %,
+        // where the page clips it: its right border and corners were cut off.
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        double Snap(double v) => Math.Floor(v * scale + 1e-6) / scale;
+        var wallRight = Snap(finalSize.Width);
+        // A hair under the snapped size, so rounding the size up lands on the same pixel, not the next one.
+        var hair = 1e-4 / scale;
         foreach (var (child, col, row, cols, span) in Pack(columns).Places)
-            child.Arrange(new Rect(col * (w + Spacing), row * (h + Spacing), cols * w + (cols - 1) * Spacing, span * h + (span - 1) * Spacing));
+        {
+            var x = col * (w + Spacing);
+            var y = row * (h + Spacing);
+            var left = Snap(x);
+            var top = Snap(y);
+            var right = Math.Min(Snap(x + cols * w + (cols - 1) * Spacing), wallRight);
+            var bottom = Snap(y + span * h + (span - 1) * Spacing);
+            child.Arrange(new Rect(left, top, Math.Max(0, right - left - hair), Math.Max(0, bottom - top - hair)));
+        }
         return finalSize;
     }
 }

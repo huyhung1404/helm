@@ -429,9 +429,9 @@ internal static class WalletWidgets
             var store = services.GetRequiredService<WalletStore>();
             var capture = services.GetRequiredService<WalletCapture>();
             settings = capture.Settings.Current;
-            // Money set aside for savings goals is off the balance.
-            var setAside = services.GetService<GoalBook>()?.SetAside() ?? 0;
-            return (WalletWidgetModel.Build(store, period, settings.WidgetChart, store.Now, TimeZoneInfo.Local, setAside), settings, capture.IsToolEnabled);
+            // The money there is to spend: what the accounts hold less what is set aside for goals (the overview's figure).
+            var money = services.GetService<GoalBook>()?.Available(TimeZoneInfo.Local) ?? services.GetService<CheckBook>()?.Money(TimeZoneInfo.Local);
+            return (WalletWidgetModel.Build(store, period, settings.WidgetChart, store.Now, TimeZoneInfo.Local, money), settings, capture.IsToolEnabled);
         }
         catch (Exception ex)
         {

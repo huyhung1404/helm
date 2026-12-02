@@ -178,10 +178,10 @@ public static class WalletCharts
         var counts = new int[days + 1];
         foreach (var t in transactions.Select(t => t.Value))
         {
-            if (t.Amount >= 0 || t.CategoryId is { } c && transfers.Contains(c)) continue;
+            if (t.Counts >= 0 || t.CategoryId is { } c && transfers.Contains(c)) continue;
             var day = WalletFormat.LocalDay(t.OccurredAt, zone);
             if (day.Year != month.Year || day.Month != month.Month) continue;
-            spent[day.Day] -= t.Amount;
+            spent[day.Day] -= t.Counts;
             counts[day.Day]++;
         }
         var today = WalletFormat.LocalDay(now, zone);

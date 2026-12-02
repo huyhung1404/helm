@@ -37,20 +37,19 @@ public sealed partial class CheckRow : ObservableObject
     [ObservableProperty] private string _moveText = "";
     [ObservableProperty] private string _restText = "";
 
-    internal CheckRow(MoneyAccount account, ChecksViewModel owner)
+    internal CheckRow(MoneyAccount account, ChecksViewModel owner, AccountFace face)
     {
         Account = account;
         _owner = owner;
+        Face = face;
     }
 
     public MoneyAccount Account { get; }
 
+    /// <summary>The account's picture, else its initials.</summary>
+    public AccountFace Face { get; }
+
     public string Name => Account.Name;
-
-    /// <summary>A Fluent symbol name for the row's tile.</summary>
-    public string Icon => Account.IsCash ? "Money" : Account.Account.Length == 0 ? "Wallet" : "BuildingBank";
-
-    public string Initial => Account.IsCash ? "₫" : Account.Bank[..1].ToUpperInvariant();
 
     internal decimal? Expected { get; private set; }
 
@@ -128,6 +127,7 @@ public sealed partial class ChecksViewModel : ObservableObject
 {
     private readonly CheckBook _book;
     private readonly IUiDispatcher _ui;
+    private readonly AccountFaces _faces;
     private readonly Action<string> _toast;
     private readonly GoalBook? _goals;
     private int _refreshQueued;
@@ -140,14 +140,20 @@ public sealed partial class ChecksViewModel : ObservableObject
     [ObservableProperty] private string _actualTotalText = "";
     [ObservableProperty] private string _gapTotalText = "";
     [ObservableProperty] private bool _gapTotalIsShort;
+
+    /// <summary>The accounts together less what is set aside for goals: the overview's "Tiền hiện có" after this count.</summary>
+    [ObservableProperty] private string _spendableText = "";
+
+    private decimal _held;
     [ObservableProperty] private bool _allMatched;
     [ObservableProperty] private bool _canSave;
     [ObservableProperty] private string _saveText = "Lưu kiểm kê";
     [ObservableProperty] private string _newAccountName = "";
     [ObservableProperty] private string _problem = "";
 
-    public ChecksViewModel(CheckBook book, IUiDispatcher ui, Action<string> toast, GoalBook? goals = null)
+    public ChecksViewModel(CheckBook book, IUiDispatcher ui, Action<string> toast, GoalBook? goals = null, AccountFaces? faces = null)
     {
+        _faces = faces ?? new AccountFaces(null, ui);
         _book = book;
         _ui = ui;
         _toast = toast;
@@ -179,7 +185,7 @@ public sealed partial class ChecksViewModel : ObservableObject
         var culture = CultureInfo.CurrentCulture;
         var accounts = _book.Accounts();
         var old = Rows.ToDictionary(r => r.Account);
-        var rows = accounts.Select(a => old.GetValueOrDefault(a) ?? new CheckRow(a, this)).ToList();
+        var rows = accounts.Select(a => old.GetValueOrDefault(a) ?? new CheckRow(a, this, _faces.Of(a))).ToList();
         foreach (var row in rows) row.Show(_book.Expect(row.Account), culture);
         if (!Rows.SequenceEqual(rows))
         {
@@ -197,7 +203,8 @@ public sealed partial class ChecksViewModel : ObservableObject
         OnPropertyChanged(nameof(HasHistory));
         var held = _goals?.SetAside() ?? 0;
         var goals = _goals?.Saving().Count(g => g.Value.Held > 0) ?? 0;
-        GoalsHeldText = held > 0 ? $"{WalletFormat.Money(held)} đang để dành cho {goals} Goal" : "";
+        _held = held;
+        GoalsHeldText = held > 0 ? $"{WalletFormat.Money(held)} để dành cho {goals} Goal" : "";
         Totals();
     }
 
@@ -215,6 +222,9 @@ public sealed partial class ChecksViewModel : ObservableObject
         GapTotalIsShort = gap < 0;
         GapTotalText = !Rows.Any(r => r.HasActual) ? "Nhập số tiền thật" : gap == 0 ? "Khớp hết" : (gap < 0 ? "Thiếu " : "Dư ") + WalletFormat.Money(Math.Abs(gap));
         AllMatched = Rows.Any(r => r.HasActual) && Rows.Where(r => r.HasActual).All(r => r.Gap == 0);
+        // What can be spent once this count is saved: every account (counted, else as Helm has it) less the goals.
+        var spendable = Rows.Sum(r => r.Actual ?? r.Expected ?? 0) - _held;
+        SpendableText = (spendable < 0 ? "−" : "") + WalletFormat.Money(spendable);
         var counted = Rows.Count(r => r.HasActual);
         CanSave = counted > 0;
         SaveText = counted == 0 ? "Lưu kiểm kê" : counted == Rows.Count ? "Lưu kiểm kê" : $"Lưu kiểm kê ({counted}/{Rows.Count} tài khoản)";
@@ -271,7 +281,7 @@ public sealed partial class ChecksViewModel : ObservableObject
         if (name.Length == 0) return;
         var account = new MoneyAccount(WalletLimits.Clip(name, WalletLimits.CategoryName), "");
         if (Rows.Any(r => r.Account == account)) return;
-        Rows.Add(new CheckRow(account, this));
+        Rows.Add(new CheckRow(account, this, _faces.Of(account)));
         Rows[^1].Show(_book.Expect(account), CultureInfo.CurrentCulture);
         NewAccountName = "";
     }

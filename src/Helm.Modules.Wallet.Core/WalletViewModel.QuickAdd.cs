@@ -21,10 +21,13 @@ public sealed partial class WalletViewModel
             if (QuickText.Trim().Length == 0) return "";
             if (!SpendCaptureTarget.TryRead(QuickText, out var amount, out var description)) return "Bắt đầu bằng số tiền, ví dụ 45k cà phê, hoặc +2tr khi là tiền vào.";
             amount = QuickSigned(amount);
+            var later = amount < 0 ? _creditBook?.FromQuickText(description) : null;
+            if (later is { } l) description = l.Description;
             var category = QuickCategory(description, amount) is { } id ? _store.Category(id)?.Name : null;
             var parts = new List<string> { $"{(amount < 0 ? "Chi" : "Thu")} {WalletFormat.Money(Math.Abs(amount))}" };
             if (description.Length > 0) parts.Add(description);
             parts.Add(category ?? "chờ gắn danh mục");
+            if (later is { } p) parts.Add(p.Periods > 1 ? $"{p.Credit.Name} trả góp {p.Periods} kỳ" : p.Credit.Name);
             return string.Join(" · ", parts);
         }
     }
@@ -54,9 +57,13 @@ public sealed partial class WalletViewModel
         try
         {
             amount = QuickSigned(amount);
+            var later = amount < 0 ? _creditBook?.FromQuickText(description) : null;
+            if (later is { } l) description = l.Description;
             var category = QuickCategory(description, amount);
             var when = QuickWhen;
-            _store.AddManual(amount, description, when, category);
+            // "… spl": bought on the pay-later (owed, not out of an account), maybe in instalments ("spl6").
+            if (later is { } p) _creditBook!.Buy(p.CreditId, -amount, description, category, when, p.Periods);
+            else _store.AddManual(amount, description, when, category);
             QuickText = "";
             _quickCategoryId = null;
             QuickDaysAgo = 0;

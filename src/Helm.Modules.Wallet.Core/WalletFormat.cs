@@ -67,7 +67,7 @@ public static class WalletFormat
     {
         culture ??= CultureInfo.CurrentCulture;
         var a = Math.Abs(amount);
-        if (a >= 1_000_000) return $"{(a / 1_000_000).ToString("0.##", culture)}tr {Currency}";
+        if (a >= 999_500) return $"{(a / 1_000_000).ToString("0.##", culture)}tr {Currency}";
         if (a >= 1_000) return $"{Math.Round(a / 1_000).ToString("0", culture)}k {Currency}";
         return Money(a, culture);
     }

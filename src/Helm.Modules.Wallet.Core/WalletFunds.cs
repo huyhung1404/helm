@@ -266,8 +266,8 @@ public sealed class FundBook
         foreach (var t in transactions)
         {
             var v = t.Value;
-            if (v.Amount >= 0 || v.CategoryId is { } c && kinds.GetValueOrDefault(c) == CategoryKind.Transfer) continue;
-            list.Add(new FundMath.Spend(First(WalletFormat.LocalDay(v.OccurredAt, zone)), WalletFormat.LocalDay(v.OccurredAt, zone), v.CategoryId, -v.Amount));
+            if (v.Counts >= 0 || v.CategoryId is { } c && kinds.GetValueOrDefault(c) == CategoryKind.Transfer) continue;
+            list.Add(new FundMath.Spend(First(WalletFormat.LocalDay(v.OccurredAt, zone)), WalletFormat.LocalDay(v.OccurredAt, zone), v.CategoryId, -v.Counts));
         }
         return list;
     }

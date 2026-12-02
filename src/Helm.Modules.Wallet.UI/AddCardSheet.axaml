@@ -45,5 +45,15 @@
                 <ic:SymbolIcon Grid.Column="2" Symbol="ChevronRight" FontSize="14" VerticalAlignment="Center" />
             </Grid>
         </Button>
+        <Button x:Name="Credit" Classes="glass lift" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Click="Pick_Click">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <ic:SymbolIcon Symbol="Payment" FontSize="24" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="Khoản tín dụng" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Thẻ tín dụng hoặc khoản vay trả góp: dư nợ, kỳ trả, lãi." />
+                </StackPanel>
+                <ic:SymbolIcon Grid.Column="2" Symbol="ChevronRight" FontSize="14" VerticalAlignment="Center" />
+            </Grid>
+        </Button>
     </StackPanel>
 </UserControl>

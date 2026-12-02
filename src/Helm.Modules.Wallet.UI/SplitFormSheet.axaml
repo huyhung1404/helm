@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             x:Class="Helm.Modules.Wallet.Ui.SplitFormSheet"
+             x:DataType="vm:SplitForm">
+
+    <!-- Money the user paid for several people: a new session (its name, the category the user's part goes in, who and
+         how much each), or this payment joins a session already open (the taxi after the dinner). -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+    </UserControl.Styles>
+
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="ỨNG TRƯỚC, CHIA TIỀN" />
+                <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding TotalText}" />
+                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                           Text="Chưa tính là chi cho tới khi Anh đóng phiên. Khi đó phần chưa ai trả lại là phần Anh chi." />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" VerticalAlignment="Top" Click="Close_Click" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <!-- Joins one already open -->
+        <StackPanel Spacing="6" IsVisible="{Binding HasOpen}">
+            <TextBlock Classes="field" Text="Thêm vào phiên đang mở" />
+            <ItemsControl ItemsSource="{Binding Open}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SplitRow">
+                        <Button Classes="act" Content="{Binding Name}" CommandParameter="{Binding}"
+                                Command="{Binding $parent[UserControl].((vm:SplitForm)DataContext).JoinCommand, FallbackValue={x:Null}}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="field" Text="Hoặc phiên mới" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <TextBox Classes="glass" Text="{Binding Name}" PlaceholderText="Tên phiên, ví dụ Nhậu 2/12" MaxLength="60" AutomationProperties.Name="Tên phiên" />
+        <StackPanel Spacing="4">
+            <TextBlock Classes="field" Text="Phần Anh chi tính vào" />
+            <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" AutomationProperties.Name="Danh mục">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CategoryChoice">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Classes="field" Text="Ai cùng chia" />
+            <ItemsControl ItemsSource="{Binding People}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SplitEntry">
+                        <Grid ColumnDefinitions="*,130,Auto" ColumnSpacing="8">
+                            <TextBox Classes="glass" Text="{Binding Name}" AutomationProperties.Name="Tên" />
+                            <TextBox Grid.Column="1" Classes="glass amount" FontSize="14" FontWeight="Normal" Text="{Binding ShareText}" AutomationProperties.Name="Phần của người này" />
+                            <Button Grid.Column="2" Classes="chip" Command="{Binding RemoveCommand}" ToolTip.Tip="Bỏ" AutomationProperties.Name="Bỏ người này">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="12" />
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBox Classes="glass" Text="{Binding NewPerson}" PlaceholderText="Thêm tên (cách nhau bằng dấu phẩy) rồi Enter" AutomationProperties.Name="Thêm người">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding AddPersonCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1" Classes="ghost" Content="Thêm" Command="{Binding AddPersonCommand}" />
+                <Button Grid.Column="2" Classes="ghost" Content="Chia đều" Command="{Binding EvenlyCommand}" ToolTip.Tip="Mọi người một phần bằng nhau, cả Anh" />
+            </Grid>
+            <TextBlock Text="{Binding MineText}" FontWeight="SemiBold" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding Problem}" Classes="muted late" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Huỷ" Click="Close_Click" />
+            <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Mở phiên" Command="{Binding SaveCommand}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

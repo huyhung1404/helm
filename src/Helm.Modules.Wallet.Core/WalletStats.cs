@@ -55,27 +55,30 @@ public static class WalletStats
             var day = WalletFormat.LocalDay(t.OccurredAt, zone);
             var kind = t.CategoryId is { } c && byId.TryGetValue(c, out var info) ? info.Kind : (CategoryKind?)null;
             if (kind == CategoryKind.Transfer) continue;
-            if (day.Year == previous.Year && day.Month == previous.Month && t.Amount < 0)
+            // Only the user's own part (a bill paid for friends, a loan's interest): nothing of it, nothing counted.
+            var amount = t.Counts;
+            if (amount == 0) continue;
+            if (day.Year == previous.Year && day.Month == previous.Month && amount < 0)
             {
-                previousSpent -= t.Amount;
-                if (day.Day <= sameDay) previousSameDay -= t.Amount;
+                previousSpent -= amount;
+                if (day.Day <= sameDay) previousSameDay -= amount;
             }
             if (day.Year != month.Year || day.Month != month.Month) continue;
             count++;
             if (!t.IsCategorized) uncategorized++;
             var key = t.CategoryId is { } id && byId.ContainsKey(id) ? id : "";
-            if (t.Amount < 0)
+            if (amount < 0)
             {
-                spent -= t.Amount;
-                if (day == today) spentToday -= t.Amount;
+                spent -= amount;
+                if (day == today) spentToday -= amount;
                 var s = spending.GetValueOrDefault(key);
-                spending[key] = (s.Amount - t.Amount, s.Count + 1);
+                spending[key] = (s.Amount - amount, s.Count + 1);
             }
             else
             {
-                income += t.Amount;
+                income += amount;
                 var e = earning.GetValueOrDefault(key);
-                earning[key] = (e.Amount + t.Amount, e.Count + 1);
+                earning[key] = (e.Amount + amount, e.Count + 1);
             }
         }
 
@@ -107,15 +110,17 @@ public static class WalletStats
             if (day > to || from is { } f && day < f) continue;
             var kind = t.CategoryId is { } c && byId.TryGetValue(c, out var info) ? info.Kind : (CategoryKind?)null;
             if (kind == CategoryKind.Transfer) continue;
-            if (t.Amount >= 0)
+            var amount = t.Counts;
+            if (amount == 0) continue;
+            if (amount > 0)
             {
-                income += t.Amount;
+                income += amount;
                 continue;
             }
-            spent -= t.Amount;
+            spent -= amount;
             var key = t.CategoryId is { } id && byId.ContainsKey(id) ? id : "";
             var s = spending.GetValueOrDefault(key);
-            spending[key] = (s.Amount - t.Amount, s.Count + 1);
+            spending[key] = (s.Amount - amount, s.Count + 1);
         }
         var rows = spending
             .Select(kv => new CategorySpend(kv.Key.Length == 0 ? null : kv.Key, kv.Key.Length == 0 ? UncategorizedName : byId[kv.Key].Name,

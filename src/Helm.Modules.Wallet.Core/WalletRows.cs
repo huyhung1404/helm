@@ -227,7 +227,97 @@ public sealed partial class TransactionRow : ObservableObject
     /// <summary>The transaction is in the debt book ("Lent to Nam").</summary>
     public bool IsDebt => DebtText.Length > 0;
 
-    partial void OnDebtTextChanged(string value) => OnPropertyChanged(nameof(IsDebt));
+    partial void OnDebtTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsDebt));
+        OnPropertyChanged(nameof(IsLinked));
+    }
+
+    // A split session or a credit: "Ứng trước · Nhậu 2/12", "Trả kỳ 5 · Vay mua xe"
+    [ObservableProperty] private string _linkText = "";
+    [ObservableProperty] private bool _canSplit;
+    [ObservableProperty] private bool _canRepay;
+    [ObservableProperty] private bool _canPayCredit;
+
+    /// <summary>Money that came in which Helm thinks pays a session back: "Nam · Nhậu 2/12" (one tap files it).</summary>
+    [ObservableProperty] private string _repayGuessText = "";
+
+    internal RepayChoice? RepayGuess { get; private set; }
+
+    public string? SplitId { get; private set; }
+
+    public string? CreditId { get; private set; }
+
+    public bool HasLink => LinkText.Length > 0;
+
+    public bool HasRepayGuess => RepayGuessText.Length > 0;
+
+    /// <summary>In the debt book, a session or a credit: its category is set there, not picked.</summary>
+    public bool IsLinked => IsDebt || HasLink;
+
+    partial void OnLinkTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasLink));
+        OnPropertyChanged(nameof(IsLinked));
+    }
+
+    partial void OnRepayGuessTextChanged(string value) => OnPropertyChanged(nameof(HasRepayGuess));
+
+    /// <summary>"Mua bằng SPayLater, trả góp 6 kỳ": a purchase on a card or a pay-later (it keeps its category).</summary>
+    [ObservableProperty] private string _purchaseText = "";
+    [ObservableProperty] private bool _canInstalments;
+    [ObservableProperty] private bool _hasPlan;
+
+    public bool HasPurchase => PurchaseText.Length > 0;
+
+    partial void OnPurchaseTextChanged(string value) => OnPropertyChanged(nameof(HasPurchase));
+
+    internal void SetPurchase(string text, bool canInstalments, bool hasPlan)
+    {
+        PurchaseText = text;
+        CanInstalments = canInstalments;
+        HasPlan = hasPlan;
+    }
+
+    [RelayCommand]
+    private void Instalments() => _owner.RequestTransactionAction(this, "instalments");
+
+    [RelayCommand]
+    private void CancelInstalments() => _owner.CancelInstalmentsCommand.Execute(this);
+
+    internal void SetLinks(string link, string? splitId, string? creditId, bool canSplit, bool canRepay, bool canPayCredit, RepayChoice? guess)
+    {
+        LinkText = link;
+        SplitId = splitId;
+        CreditId = creditId;
+        CanSplit = canSplit;
+        CanRepay = canRepay;
+        CanPayCredit = canPayCredit;
+        RepayGuess = guess;
+        RepayGuessText = guess is null ? "" : $"{guess.Person} · {guess.Title.Split(" trả cho ").Last()}";
+    }
+
+    [RelayCommand]
+    private void StartSplit() => _owner.RequestTransactionAction(this, "split");
+
+    [RelayCommand]
+    private void Repay() => _owner.RequestTransactionAction(this, "repay");
+
+    [RelayCommand]
+    private void PayCredit() => _owner.RequestTransactionAction(this, "credit");
+
+    [RelayCommand]
+    private void OpenLink() => _owner.RequestTransactionAction(this, "open-link");
+
+    [RelayCommand]
+    private void Unlink() => _owner.UnlinkTransactionCommand.Execute(this);
+
+    /// <summary>Files money that came in as the guessed person paying the session back.</summary>
+    [RelayCommand]
+    private void ApplyRepayGuess()
+    {
+        if (RepayGuess is { } guess) _owner.Repay(this, guess);
+    }
 
     internal void SetDebt(WalletDebt? debt, bool available)
     {

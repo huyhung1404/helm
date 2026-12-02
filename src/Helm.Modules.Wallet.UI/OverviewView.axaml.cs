@@ -264,6 +264,9 @@ public partial class OverviewView : UserControl
                 _viewModel.FilterIndex = 2;
                 _openTab?.Invoke(WalletTab.Transactions);
                 break;
+            case MoneyCard:
+                _openTab?.Invoke(WalletTab.Checks);
+                break;
             case NetCard or FundsLeftCard:
                 _openTab?.Invoke(WalletTab.Insights);
                 break;

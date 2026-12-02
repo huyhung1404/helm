@@ -93,13 +93,16 @@ public sealed class GoalBook
     private readonly ISyncedCollection<WalletGoal> _goals;
     private readonly WalletStore _wallet;
     private readonly BlobStore? _blobs;
+    private readonly CheckBook? _checks;
     private readonly object _gate = new();
 
-    public GoalBook(ISyncedCollection<WalletGoal> goals, WalletStore wallet, BlobStore? blobs = null)
+    /// <param name="checks">The stock-takes, for the money there is now (<see cref="CheckBook.Money"/>); null in tests.</param>
+    public GoalBook(ISyncedCollection<WalletGoal> goals, WalletStore wallet, BlobStore? blobs = null, CheckBook? checks = null)
     {
         _goals = goals;
         _wallet = wallet;
         _blobs = blobs;
+        _checks = checks;
         _goals.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -142,10 +145,11 @@ public sealed class GoalBook
     public decimal SetAside() => _goals.All().Sum(g => g.Value.Held);
 
     /// <summary>
-    /// The money there is to spend: everything received minus everything spent until today (the widget's balance), minus
+    /// The money there is to spend: the money there is now (<see cref="CheckBook.Money"/>, the widget's balance), minus
     /// what is set aside.
     /// </summary>
-    public decimal Available(TimeZoneInfo zone) => WalletWidgetModel.Net(_wallet, WalletFormat.LocalDay(_wallet.Now, zone), zone) - SetAside();
+    public decimal Available(TimeZoneInfo zone) =>
+        (_checks?.Money(zone) ?? WalletWidgetModel.Net(_wallet, WalletFormat.LocalDay(_wallet.Now, zone), zone)) - SetAside();
 
     // ---- Changes -------------------------------------------------------------------------------------------------
 
