@@ -93,9 +93,6 @@ src/
   Helm.Modules.Ssh.UI/       Avalonia: the SSH page (servers, connect bar, key bar, menu and settings sheets), every platform
   Helm.Modules.Ssh/          Windows: the module, the terminal (xterm.js in WebView2, in a NativeControlHost), its page host (what only Windows does for the shared view)
   Helm.Modules.Ssh.Android/  Android: the module, the page that hosts the shared view, the terminal (xterm.js in WebView) (not in Helm.sln)
-  Helm.Modules.SlackBot.Core/ net8.0: Slack Report engine (reads Slack, sorts it with Claude), inbox, MCP tools, shared view models
-  Helm.Modules.SlackBot.UI/  Avalonia: the Slack Report page, its reply sheet and settings sheet, the PC's always-on-top list
-  Helm.Modules.SlackBot/     Windows only: the module, the always-on-top list's window, its page host (what only Windows does for the shared view)
   Helm.Modules.WindowZones.Core/ net8.0: zone layouts, rules, engine contracts, shared view model
   Helm.Modules.WindowZones.UI/ Avalonia: the Window Zones page, its settings sheet, the zone layout view, the full-screen editor and the tab strip
   Helm.Modules.WindowZones/  Windows only: the module, the snapping engine and drag overlay, the Avalonia windows of the full-screen editor and the tab strip, its page host (what only Windows does for the shared view)

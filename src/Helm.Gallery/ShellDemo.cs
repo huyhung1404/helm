@@ -54,7 +54,6 @@ internal static class ShellDemo
         Tool("keyboard", "Helm Keyboard", ModuleGroup.WindowsAndDesktop, on: false),
         Tool("window-zones", "Window Zones", ModuleGroup.WindowsAndDesktop),
         Tool("vocab", "Vocabulary", ModuleGroup.Learning),
-        Tool("slackbot", "Slack Report", ModuleGroup.Messages),
     ];
 
     private static ShellToolItem Tool(string id, string name, ModuleGroup group, bool on = true) =>

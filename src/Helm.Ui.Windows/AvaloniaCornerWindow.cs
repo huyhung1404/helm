@@ -8,8 +8,8 @@ using Helm.Core.Desktop;
 namespace Helm.Ui.Windows;
 
 /// <summary>
-/// A see-through Avalonia window over every app that never takes the keyboard (the Vocabulary card, Slack Report's
-/// list): in the bottom-right corner of the primary screen's work area, or wherever the user dragged it, growing and
+/// A see-through Avalonia window over every app that never takes the keyboard (the Vocabulary card, a
+/// notification card): in the bottom-right corner of the primary screen's work area, or wherever the user dragged it, growing and
 /// shrinking from its bottom edge. A spot off every screen (a monitor unplugged) is pulled back in. The content draws
 /// its own card; <see cref="ShadowSpace"/> around it is left see-through for its shadow.
 /// </summary>

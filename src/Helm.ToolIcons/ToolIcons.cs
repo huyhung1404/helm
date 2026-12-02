@@ -23,7 +23,6 @@ public sealed class ToolIcons : Helm.Home.IToolIcons
         "vault" => Helm.Modules.Vault.Ui.VaultIcon.Image,
         "keyboard" => Helm.Modules.Keyboard.Ui.KeyboardIcon.Image,
         "window-zones" => Helm.Modules.WindowZones.Ui.WindowZonesIcon.Image,
-        "slackbot" => Helm.Modules.SlackBot.Ui.SlackBotIcon.Image,
         _ => null,
     };
 

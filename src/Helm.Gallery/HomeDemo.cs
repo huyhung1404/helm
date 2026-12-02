@@ -24,7 +24,6 @@ internal static class HomeDemo
         Tool("notes", "Notes", "Planning"),
         Tool("quick-capture", "Quick Capture", "Planning"),
         Tool("tracker", "Tracker", "Planning"),
-        Tool("slackbot", "Slack Report", "Planning", on: false),
         Tool("novel-reader", "Novel Reader", "Money & Media"),
         Tool("scratch", "Scratch", "Money & Media"),
         Tool("vocab", "Vocabulary", "Money & Media"),

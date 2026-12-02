@@ -58,10 +58,10 @@ internal static class McpConsentDemo
                     null, "Tracker › Hôm nay", Elevated: false, McpDanger.Normal),
                 fairy, OfferSession: true, HelmElevated: true, CallerNotElevated: true),
             _ => new McpConsentPrompt(
-                new McpConsentRequest("slack_post", McpRisk.Remote, "Post in #release-bubble-pop",
-                    "Posts the message below in #release-bubble-pop as you, behind the AI signature.",
-                    "What goes to Slack cannot be taken back: Helm asks each time.",
-                    "Chốt build 2.3.1 lên store chiều nay nhé. QA đã pass regression.\n— sent by Fairy (AI)", "#release-bubble-pop", Elevated: false,
+                new McpConsentRequest("ssh_exec", McpRisk.Remote, "Run a command on web-01",
+                    "Runs the command below on the server web-01, through its SSH connection in Helm.",
+                    "A command on a server cannot be taken back: Helm asks each time.",
+                    "sudo systemctl restart nginx", "web-01", Elevated: false,
                     McpDanger.High),
                 fairy, OfferSession: false, HelmElevated: false, CallerNotElevated: false),
         };
