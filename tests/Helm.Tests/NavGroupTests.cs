@@ -23,7 +23,6 @@ public class NavGroupTests
         ["window-zones"] = ModuleGroup.WindowsAndDesktop,
         ["keyboard"] = ModuleGroup.WindowsAndDesktop,
         ["vocab"] = ModuleGroup.Learning,
-        ["slackbot"] = ModuleGroup.Messages,
     };
 
     /// <summary>Tools on their way out; they only need some group.</summary>

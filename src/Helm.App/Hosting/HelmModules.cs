@@ -6,7 +6,6 @@ using Helm.Modules.NovelReader;
 using Helm.Modules.QuickCapture;
 using Helm.Modules.Ssh;
 using Helm.Modules.Scratch;
-using Helm.Modules.SlackBot;
 using Helm.Modules.Vault;
 using Helm.Modules.Vocab;
 using Helm.Modules.WindowZones;
@@ -37,6 +36,5 @@ internal static class HelmModules
         services.AddWindowZonesModule();
         services.AddKeyboardModule();
         services.AddVocabModule();
-        services.AddSlackBotModule();
     }
 }

@@ -54,7 +54,7 @@ public sealed class ShellViewTests : IDisposable
         var shell = ShellDemo.Shell();
         var (window, view) = await Show(shell);
 
-        Assert.Equal(["Planning", "Money & Media", "Security & Servers", "Windows & Desktop", "Learning", "Messages"], shell.Menu.Groups.Select(g => g.Title));
+        Assert.Equal(["Planning", "Money & Media", "Security & Servers", "Windows & Desktop", "Learning"], shell.Menu.Groups.Select(g => g.Title));
         Assert.Equal(["Habits", "Missions", "Notes", "Quick Capture", "Tracker"], shell.Menu.Groups[0].Items.Select(i => i.Title));
         Assert.Equal(["Home", "Habits"], shell.Menu.All.Take(2).Select(i => i.Title));
         Assert.Equal(["Bug reports", "General"], shell.Menu.All.TakeLast(2).Select(i => i.Title));

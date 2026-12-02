@@ -3,6 +3,15 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Removed
+- **Slack Report.** Fairy reads, sorts and drafts the user's Slack now, and agents use Slack through Fairy's own
+  MCP tools (`fairy_slack_*`). The Slack Report tool, its four MCP tools (`slack_conversations`,
+  `slack_messages`, `slack_post`, `slack_wait_replies`) and the Claude Code runner it used are gone. Its old
+  files on the PC (`%LOCALAPPDATA%\Helm\settings\slackbot\`, `slackbot.json`) are no longer read and can be
+  deleted.
+
 ## [0.99.0] - 2026-12-02
 
 ### Added
