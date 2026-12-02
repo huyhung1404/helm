@@ -3,6 +3,29 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.98.0] - 2026-12-02
+
+### Added
+- **Wallet: Tổng quan, a wall of cards.** The first page is now cards like Wallet's own widgets: spent, money in, Net,
+  funds left, what waits for a category, and one card per bill, goal and fund. Most important first; a new card goes
+  where it matters and "Xếp theo đề xuất" sorts them again. Drag a card to move it, drag its corner to resize it: its
+  layout changes with its size. A bill's state (Đã trả, Trễ 1 ngày…) always stands at the card's top right. Tap a card
+  to go where it leads.
+- **Wallet: Kiểm kê (stock-take).** Type the money really in each account and in cash; Helm compares it with the last
+  count plus every transaction since, and you write the difference down right there, or the rest in one tap. Money in
+  Goals is still in the accounts and is counted. Every transaction waiting for a category is listed there too.
+- **Wallet: transactions on their own page,** with search and Chi/Thu filters.
+- **Wallet: a floating + button** opens a quick sheet: amount and note in one line, Chi or Thu, frequent categories,
+  today, yesterday or the day before.
+- **Android: a card dragged to the bottom becomes a home-screen widget.** New Bills widget (one bill or the month's,
+  late ones first); each Goal widget now keeps its own goal.
+
+### Changed
+- **Wallet speaks Vietnamese** (names such as Wallet, Funds, Goals and Net stay), built-in categories too; charts move.
+
+### Removed
+- **Android: the balance-gap notification.** It fired when a bank's notification was only late; Kiểm kê replaces it.
+
 ## [0.97.1] - 2026-12-01
 
 ### Fixed
