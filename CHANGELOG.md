@@ -3,6 +3,36 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.99.0] - 2026-12-02
+
+### Added
+- **Wallet: Tín dụng.** A new tab for credit cards, loans and SPayLater, each with its own picture.
+  - Credit card: spending counts when you pay with the card; paying the card off is not spending again. Its account is
+    left out of Kiểm kê. Each bill shows what is still to pay and by when.
+  - Loan: Helm makes the schedule (dư nợ giảm dần, gốc đều or lãi phẳng; a loan already half paid starts where it is).
+    Only each instalment's interest is spending. A flat-rate loan shows its real yearly rate.
+  - SPayLater: type "350k áo khoác spl" in the + sheet, or "2tr tai nghe spl6" for 6 instalments. Each purchase is
+    spending at once; Helm builds the monthly bill (purchases whole, instalments with their fee). Paying the bill
+    counts only the fees.
+  - "Chuyển trả góp" turns a card or SPayLater purchase into 3, 6, 9 or 12 instalments.
+  - Pay a credit from the transaction that paid it: "Trả nợ tín dụng".
+- **Wallet: split sessions (ứng trước, chia tiền).** Paid for friends? Open the payment, "Ứng trước, chia tiền".
+  - It is not spending while you wait. Money paid back is suggested in one tap ("Trả lại: Hà · Nhậu tối qua").
+  - Close the session: what was not paid back is your spending; whoever did not pay, you treat.
+- **Wallet: Tiền hiện có card** first on Tổng quan: all your money, each account with its picture.
+- **Wallet: Chi bắt buộc card:** next month's must-pays (rent and other monthly bills, loan instalments, card and
+  SPayLater bills), and what this month still has to pay.
+- **Wallet: pictures for banks and wallets.** Tap an account's picture in Kiểm kê (or a credit's) to pick or take one.
+- **AI tools** for credits, SPayLater, split sessions, the month's must-pays and the overview's layout.
+
+### Changed
+- **Wallet: one money figure.** The widget, Tổng quan and Goals now show the same money as Kiểm kê, less what is set
+  aside for Goals (it counts as spent there, not in Đã chi). After a stock-take the widget shows what you counted.
+- **Wallet: the overview's layout syncs.** Card order and sizes are the same on the PC and the phone.
+
+### Fixed
+- **Wallet: overview cards cut off on the right** on screens scaled to 125% or 150%.
+
 ## [0.98.0] - 2026-12-02
 
 ### Added
