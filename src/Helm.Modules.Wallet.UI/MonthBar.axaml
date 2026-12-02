@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             x:Class="Helm.Modules.Wallet.Ui.MonthBar"
+             x:DataType="vm:WalletViewModel">
+    <!-- Which month the tab shows, and the way to the others (Tổng quan, Giao dịch, Thống kê share it) -->
+    <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="display" Text="{Binding MonthTitle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0" IsVisible="{Binding !IsFirstRun}">
+            <Button Classes="ghost" Content="Tháng này" Command="{Binding ThisMonthCommand}" IsVisible="{Binding !IsCurrentMonth}" />
+            <Button Classes="chip" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Tháng trước" AutomationProperties.Name="Tháng trước">
+                <ic:SymbolIcon Symbol="ChevronLeft" FontSize="16" />
+            </Button>
+            <Button Classes="chip" Command="{Binding NextMonthCommand}" IsEnabled="{Binding CanGoNext}" ToolTip.Tip="Tháng sau" AutomationProperties.Name="Tháng sau">
+                <ic:SymbolIcon Symbol="ChevronRight" FontSize="16" />
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -10,9 +10,9 @@ public static class DebtFormat
 
     public static string Kind(DebtEntryKind kind) => kind switch
     {
-        DebtEntryKind.OwesMe => "Owes me",
-        DebtEntryKind.IOwe => "I owe",
-        DebtEntryKind.Repayment => "Repayment",
+        DebtEntryKind.OwesMe => "Cho vay",
+        DebtEntryKind.IOwe => "Đi vay",
+        DebtEntryKind.Repayment => "Trả nợ",
         _ => kind.ToString(),
     };
 
@@ -22,30 +22,30 @@ public static class DebtFormat
     /// <summary>A transaction's money as a debt entry: "Lent to Nam", "Borrowed from Nam", "Nam paid back", "Paid Nam back".</summary>
     public static string ForTransaction(WalletDebt debt) => debt.Kind switch
     {
-        DebtEntryKind.OwesMe => $"Lent to {debt.Person}",
-        DebtEntryKind.IOwe => $"Borrowed from {debt.Person}",
-        _ when debt.Direction == DebtDirection.IOwe => $"{debt.Person} paid back",
-        _ => $"Paid {debt.Person} back",
+        DebtEntryKind.OwesMe => $"Cho {debt.Person} vay",
+        DebtEntryKind.IOwe => $"Vay {debt.Person}",
+        _ when debt.Direction == DebtDirection.IOwe => $"{debt.Person} đã trả nợ",
+        _ => $"Đã trả nợ {debt.Person}",
     };
 
     /// <summary>Local date and time in the current culture's short pattern.</summary>
     public static string When(DateTimeOffset at, TimeZoneInfo? zone = null) =>
-        TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).ToString("g", CultureInfo.CurrentCulture);
+        TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>"just now", "5 min ago", "14:30" (today), "Yesterday", "28 Sep" (this year) or "28 Sep 2025".</summary>
     public static string WhenRelative(DateTimeOffset at, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         zone ??= TimeZoneInfo.Local;
         var ago = now - at;
-        if (ago < TimeSpan.FromMinutes(1)) return "just now";
-        if (ago < TimeSpan.FromHours(1)) return $"{(int)ago.TotalMinutes} min ago";
+        if (ago < TimeSpan.FromMinutes(1)) return "vừa xong";
+        if (ago < TimeSpan.FromHours(1)) return $"{(int)ago.TotalMinutes} phút trước";
         var local = TimeZoneInfo.ConvertTime(at, zone).DateTime;
         var today = TimeZoneInfo.ConvertTime(now, zone).Date;
-        if (local.Date == today) return local.ToString("t", CultureInfo.CurrentCulture);
-        if (local.Date == today.AddDays(-1)) return "Yesterday";
+        if (local.Date == today) return local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (local.Date == today.AddDays(-1)) return "hôm qua";
         return local.Year == today.Year
-            ? local.ToString("d MMM", CultureInfo.CurrentCulture)
-            : local.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+            ? local.ToString("dd/MM", CultureInfo.InvariantCulture)
+            : local.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -58,15 +58,15 @@ public static class DebtFormat
         var local = TimeZoneInfo.ConvertTime(due, zone);
         var date = DateOnly.FromDateTime(local.DateTime);
         var days = date.DayNumber - today.DayNumber;
-        var time = hasTime ? " " + local.ToString("t", CultureInfo.CurrentCulture) : "";
-        if (hasTime && due < now && days == 0) return "Overdue since" + time;
+        var time = hasTime ? " " + local.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
+        if (hasTime && due < now && days == 0) return "Quá hạn từ" + time;
         return days switch
         {
-            0 => "Due today" + time,
-            1 => "Due tomorrow" + time,
-            -1 => "Overdue by 1 day",
-            < -1 => $"Overdue by {-days} days",
-            _ => $"Due {date.ToString("d", CultureInfo.CurrentCulture)}{time}",
+            0 => "Hạn hôm nay" + time,
+            1 => "Hạn ngày mai" + time,
+            -1 => "Quá hạn 1 ngày",
+            < -1 => $"Quá hạn {-days} ngày",
+            _ => $"Hạn {date.ToString("dd/MM", CultureInfo.InvariantCulture)}{time}",
         };
     }
 }

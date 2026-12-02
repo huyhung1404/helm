@@ -264,9 +264,9 @@ public sealed partial class TransactionRow : ObservableObject
     /// <summary>What the chosen kind means, under the kind buttons.</summary>
     public string DebtKindHelp => (DebtEntryKind)Math.Clamp(DebtKindIndex, 0, 2) switch
     {
-        DebtEntryKind.OwesMe => "You lent it: it adds to what they owe you.",
-        DebtEntryKind.IOwe => "You borrowed it: it adds to what you owe them.",
-        _ => "Money paid back: the balance goes back toward 0.",
+        DebtEntryKind.OwesMe => "Anh cho vay: cộng vào số họ nợ Anh.",
+        DebtEntryKind.IOwe => "Anh đi vay: cộng vào số Anh nợ họ.",
+        _ => "Tiền trả nợ: số dư nợ giảm dần về 0.",
     };
 
     partial void OnDebtKindIndexChanged(int value) => OnPropertyChanged(nameof(DebtKindHelp));
@@ -357,10 +357,10 @@ public sealed partial class TransactionRow : ObservableObject
         IsIncome = t.Amount > 0;
         IsCategorized = t.IsCategorized;
         IsAuto = t.AutoCategorized;
-        CategoryName = category?.Name ?? (t.IsCategorized ? "Deleted category" : "");
+        CategoryName = category?.Name ?? (t.IsCategorized ? "Danh mục đã xoá" : "");
         CategoryIcon = category?.Icon ?? WalletIcons.Uncategorized;
         CategoryColor = category?.Color ?? 0;
-        BalanceText = t.Balance is { } b ? $"Balance after: {WalletFormat.Money(b)}" : "";
+        BalanceText = t.Balance is { } b ? $"Số dư sau: {WalletFormat.Money(b)}" : "";
         OriginalText = t.Original;
         var list = choices.Select(c => new CategoryChoice(c.Id, c.Name, c.Icon, c.Color)).ToList();
         if (!Choices.SequenceEqual(list))

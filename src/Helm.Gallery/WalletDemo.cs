@@ -10,10 +10,14 @@ namespace Helm.Gallery;
 /// <summary>Which Wallet a Gallery entry shows.</summary>
 internal enum WalletStage
 {
-    /// <summary>A busy November: money in and out, five transactions waiting for a category, funds, bills.</summary>
+    /// <summary>Tổng quan of a busy month: the month in charts, transactions waiting for a category, funds, bills, goals.</summary>
     Money,
-    /// <summary>The same, scrolled to the month's transactions.</summary>
+    /// <summary>The Giao dịch tab.</summary>
     Transactions,
+    /// <summary>The Kiểm kê tab, half counted: the bank account is short, cash matches.</summary>
+    Checks,
+    /// <summary>The floating add's sheet.</summary>
+    QuickAdd,
     /// <summary>The sheet with every transaction waiting for a category.</summary>
     ToCategorize,
     /// <summary>The add form, opened from the quick add's options with what was typed.</summary>
@@ -63,8 +67,11 @@ internal static class WalletDemo
         var fundBook = new FundBook(new MemorySynced<WalletFund>(), store);
         var billBook = new BillBook(new MemorySynced<WalletBill>(), store);
         var goalBook = new GoalBook(new MemorySynced<WalletGoal>(), store);
+        var checks = new MemorySynced<WalletCheck>();
+        var checkBook = new CheckBook(checks, store);
         var seed = stage is not (WalletStage.FirstRun);
         if (seed) Seed(store, transactions, fundBook, billBook, debtBook, goalBook, goals: stage != WalletStage.GoalsFirstRun);
+        if (seed) SeedCheck(store, checks);
 
         var dir = Path.Combine(Path.GetTempPath(), "helm-gallery", Guid.NewGuid().ToString("N"));
         var settings = new SettingsStoreFactory(new HelmPaths(dir));
@@ -83,6 +90,16 @@ internal static class WalletDemo
                 });
             });
         }
+        if (seed && stage == WalletStage.Money)
+        {
+            // Some cards resized by hand, as a user would: a wide bill, a tall fund, a low goal.
+            settings.Get<WalletSettings>(WalletIds.ModuleId).Update(s =>
+            {
+                if (billBook.All().FirstOrDefault() is { } bill) s.OverviewSizes["bill:" + bill.Id] = "2x1";
+                if (fundBook.All().FirstOrDefault() is { } fund) s.OverviewSizes["fund:" + fund.Id] = "1x2";
+                if (goalBook.Saving().FirstOrDefault() is { } goal) s.OverviewSizes["goal:" + goal.Id] = "2x1";
+            });
+        }
         var ui = new AvaloniaUi();
         var dialogs = new YesDialogs();
         var services = new Services
@@ -91,6 +108,7 @@ internal static class WalletDemo
             [typeof(FundBook)] = fundBook,
             [typeof(BillBook)] = billBook,
             [typeof(GoalBook)] = goalBook,
+            [typeof(CheckBook)] = checkBook,
         };
         if (phone) services[typeof(IWalletPlatform)] = new PhonePlatform();
         var vm = new WalletViewModel(store, new WalletCapture(store, settings), settings, ui, dialogs, new NoClipboard(), services,
@@ -101,10 +119,25 @@ internal static class WalletDemo
         switch (stage)
         {
             case WalletStage.Transactions:
+                view.ShowTab(WalletTab.Transactions);
+                break;
+            case WalletStage.Checks:
+                view.ShowTab(WalletTab.Checks);
+                if (vm.Checks is { } c)
+                {
+                    // Cash counted and right; the bank account short of a coffee and a parking fee nobody wrote down.
+                    foreach (var row in c.Rows)
+                    {
+                        if (row.Account.IsCash && row.HasExpected) row.ActualText = WalletFormat.Money(Expected(checkBook, row.Account)).Replace(" " + WalletFormat.Currency, "");
+                        else if (row.Account.Bank == "Techcombank") row.ActualText = WalletFormat.Money(Expected(checkBook, row.Account) - 155_000).Replace(" " + WalletFormat.Currency, "");
+                    }
+                }
+                break;
+            case WalletStage.QuickAdd:
                 Later(() =>
                 {
-                    if (view.FindControl<ScrollViewer>("Scroller") is { } scroller)
-                        scroller.Offset = new Avalonia.Vector(0, scroller.Bounds.Width < 720 ? 1750 : 640);
+                    view.OpenQuickAdd();
+                    vm.QuickText = "65k bánh mì";
                 });
                 break;
             case WalletStage.ToCategorize:
@@ -115,6 +148,7 @@ internal static class WalletDemo
                 vm.OpenQuickOptionsCommand.Execute(null);
                 break;
             case WalletStage.Details:
+                while (vm.TransactionPager.HasMore) vm.TransactionPager.ShowMoreCommand.Execute(null);
                 vm.Days.SelectMany(d => d.Rows).First(r => r.HasOriginal && r.IsCategorized && !r.IsDebt).OpenCommand.Execute(null);
                 break;
             case WalletStage.DebtForm:
@@ -155,6 +189,19 @@ internal static class WalletDemo
                 break;
         }
         return view;
+    }
+
+    private static decimal Expected(CheckBook book, MoneyAccount account) => book.Expect(account).Expected ?? 0;
+
+    /// <summary>A stock-take six days ago: every account as its bank said then, cash 5.200.000 ₫.</summary>
+    private static void SeedCheck(WalletStore store, MemorySynced<WalletCheck> checks)
+    {
+        var at = DateTimeOffset.Now.AddDays(-6);
+        var lines = new List<CheckLine> { new() { Actual = 5_200_000 } };
+        foreach (var account in store.Transactions().Select(t => t.Value).Where(t => t.Bank.Length > 0 && t.Balance is not null && t.OccurredAt <= at)
+                     .GroupBy(t => (t.Bank, t.Account)))
+            lines.Add(new CheckLine { Bank = account.Key.Bank, Account = account.Key.Account, Actual = account.OrderBy(t => t.OccurredAt).Last().Balance!.Value });
+        checks.Add(new WalletCheck { At = at, Lines = lines });
     }
 
     private static DateTimeOffset At(DateOnly day, int hour, int minute) =>
@@ -312,7 +359,7 @@ internal static class WalletDemo
 
         public bool CanPinWidget => true;
 
-        public void PinWidget() { }
+        public void PinWidget(WalletWidgetKind kind = WalletWidgetKind.Wallet, string? item = null) { }
     }
 
     private sealed class Host(bool phone) : IWalletPageHost

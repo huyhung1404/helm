@@ -21,12 +21,12 @@ public sealed record GoalWidgetModel(
     int Color)
 {
     /// <summary>"4.35M of 13M".</summary>
-    public string OfText => $"{SavedShort} of {PriceShort}";
+    public string OfText => $"{SavedShort} / {PriceShort}";
 
     /// <summary>What a screen reader says for the widget.</summary>
     public string Description => IsReady
-        ? $"{Name}: enough saved, {SavedShort}. Tap to record the purchase."
-        : $"{Name}: {PercentText} saved, {OfText}, {LeftShort}. Tap to set money aside.";
+        ? $"{Name}: đã đủ tiền, {SavedShort}. Chạm để ghi lại lần mua."
+        : $"{Name}: đã để dành {PercentText}, {OfText}, {LeftShort}. Chạm để để dành thêm.";
 
     /// <summary>The goal the user put on the widget, else the first one being saved for; null when nothing is saved for.</summary>
     public static GoalWidgetModel? Build(GoalBook book, string? goalId, DateTimeOffset now, TimeZoneInfo zone)
@@ -36,9 +36,9 @@ public sealed record GoalWidgetModel(
         if (item is null) return null;
         var g = item.Value;
         var today = WalletFormat.LocalDay(now, zone);
-        var pace = GoalMath.PerWeek(g, today) is { } week ? $"~{WalletFormat.Short(week)}/week" : "";
-        if (pace.Length > 0 && g.Due is { } due) pace += " · by " + due.ToString("d MMM", CultureInfo.CurrentCulture);
+        var pace = GoalMath.PerWeek(g, today) is { } week ? $"~{WalletFormat.Short(week)}/tuần" : "";
+        if (pace.Length > 0 && g.Due is { } due) pace += " · trước " + due.ToString("dd/MM", CultureInfo.InvariantCulture);
         return new GoalWidgetModel(item.Id, g.Name, g.Share, GoalMath.Percent(g), WalletFormat.Short(g.Saved), WalletFormat.Short(g.Price),
-            g.IsReady ? "Enough saved" : $"{WalletFormat.Short(g.Left)} to go", pace, g.IsReady, g.Photo, g.Color);
+            g.IsReady ? "Đã đủ tiền" : $"Còn thiếu {WalletFormat.Short(g.Left)}", pace, g.IsReady, g.Photo, g.Color);
     }
 }

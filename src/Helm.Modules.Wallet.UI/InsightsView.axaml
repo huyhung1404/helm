@@ -23,15 +23,15 @@
     <StackPanel>
         <Grid ColumnDefinitions="*,Auto" Margin="0,22,0,16">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Classes="display" Text="Insights" />
+                <TextBlock Classes="display" Text="Thống kê" />
                 <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="{Binding MonthTitle}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
-                <Button Classes="ghost" Content="This month" Command="{Binding ThisMonthCommand}" IsVisible="{Binding !IsCurrentMonth}" />
-                <Button Classes="chip" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Previous month" AutomationProperties.Name="Previous month">
+                <Button Classes="ghost" Content="Tháng này" Command="{Binding ThisMonthCommand}" IsVisible="{Binding !IsCurrentMonth}" />
+                <Button Classes="chip" Command="{Binding PreviousMonthCommand}" ToolTip.Tip="Tháng trước" AutomationProperties.Name="Tháng trước">
                     <ic:SymbolIcon Symbol="ChevronLeft" FontSize="16" />
                 </Button>
-                <Button Classes="chip" Command="{Binding NextMonthCommand}" IsEnabled="{Binding CanGoNext}" ToolTip.Tip="Next month" AutomationProperties.Name="Next month">
+                <Button Classes="chip" Command="{Binding NextMonthCommand}" IsEnabled="{Binding CanGoNext}" ToolTip.Tip="Tháng sau" AutomationProperties.Name="Tháng sau">
                     <ic:SymbolIcon Symbol="ChevronRight" FontSize="16" />
                 </Button>
             </StackPanel>
@@ -41,14 +41,14 @@
         <UniformGrid x:Name="StatGrid" Columns="4" Margin="0,0,-10,6">
             <Border Classes="glass" Margin="0,0,10,10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Spent" Classes="muted" />
+                    <TextBlock Text="Đã chi" Classes="muted" />
                     <TextBlock Classes="stat" Text="{Binding SpentShort}" />
                     <TextBlock Classes="muted" Text="{Binding CompareText}" IsVisible="{Binding HasCompare}" />
                 </StackPanel>
             </Border>
             <Border Classes="glass" Margin="0,0,10,10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Money in" Classes="muted" />
+                    <TextBlock Text="Thu vào" Classes="muted" />
                     <TextBlock Classes="stat income" Text="{Binding IncomeShort}" />
                 </StackPanel>
             </Border>
@@ -60,7 +60,7 @@
             </Border>
             <Border Classes="glass" Margin="0,0,10,10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="This month" Classes="muted" />
+                    <TextBlock Text="Tháng này" Classes="muted" />
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="stat" Text="{Binding CountText}" /></Viewbox>
                 </StackPanel>
             </Border>
@@ -71,18 +71,18 @@
             <StackPanel x:Name="LeftCards" Spacing="16">
                 <Border Classes="glass" Padding="18,16">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="Spending by category" Classes="head" />
-                        <TextBlock Text="Nothing spent this month yet." Classes="muted" IsVisible="{Binding !HasSpending}" />
+                        <TextBlock Text="Chi theo danh mục" Classes="head" />
+                        <TextBlock Text="Tháng này chưa chi gì." Classes="muted" IsVisible="{Binding !HasSpending}" />
                         <StackPanel IsVisible="{Binding HasSpending}" Spacing="14">
-                            <ui:DonutChart Model="{Binding SpendingDonut}" Width="210" Height="210" HorizontalAlignment="Center" AutomationProperties.Name="Spending by category"
-                                           ToolTip.Tip="Tap a slice to see its share" />
+                            <ui:DonutChart Model="{Binding SpendingDonut}" Width="210" Height="210" HorizontalAlignment="Center" AutomationProperties.Name="Chi theo danh mục"
+                                           ToolTip.Tip="Chạm một phần để xem tỉ lệ" />
                             <ItemsControl ItemsSource="{Binding SpendingDonut.Segments}" ItemTemplate="{StaticResource LegendRow}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border Classes="glass" Padding="18,16" IsVisible="{Binding HasEarning}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Money in by category" Classes="head" />
+                        <TextBlock Text="Thu theo danh mục" Classes="head" />
                         <ItemsControl ItemsSource="{Binding Earning}" ItemTemplate="{StaticResource EarningRow}" />
                     </StackPanel>
                 </Border>
@@ -91,9 +91,9 @@
             <StackPanel x:Name="RightCards" Grid.Column="2" Spacing="16">
                 <Border Classes="glass" Padding="18,16">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Spending by day" Classes="head" />
-                        <TextBlock Text="Nothing spent this month yet." Classes="muted" IsVisible="{Binding !HasDailyChart}" />
-                        <ui:BarChart Model="{Binding DailyChart}" Height="210" IsVisible="{Binding HasDailyChart}" AutomationProperties.Name="Spending by day" />
+                        <TextBlock Text="Chi theo ngày" Classes="head" />
+                        <TextBlock Text="Tháng này chưa chi gì." Classes="muted" IsVisible="{Binding !HasDailyChart}" />
+                        <ui:BarChart Model="{Binding DailyChart}" Height="210" IsVisible="{Binding HasDailyChart}" AutomationProperties.Name="Chi theo ngày" />
                         <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding DailyChart.HasReference}">
                             <Border Width="16" Height="2" Margin="0,0,8,0" Background="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding DailyChart.ReferenceLabel}" Classes="muted" />
@@ -103,10 +103,10 @@
                 <Border Classes="glass" Padding="18,16" IsVisible="{Binding HasMonthsChart}">
                     <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Last 6 months" Classes="head" />
-                            <TextBlock Grid.Column="1" Text="Tap a month to open it" Classes="muted" VerticalAlignment="Center" />
+                            <TextBlock Text="6 tháng gần đây" Classes="head" />
+                            <TextBlock Grid.Column="1" Text="Chạm một tháng để mở" Classes="muted" VerticalAlignment="Center" />
                         </Grid>
-                        <ui:BarChart Model="{Binding MonthsChart}" Height="200" AutomationProperties.Name="Money in and spending in the last six months" />
+                        <ui:BarChart Model="{Binding MonthsChart}" Height="200" AutomationProperties.Name="Thu và chi trong 6 tháng gần đây" />
                         <WrapPanel>
                             <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,6,0" VerticalAlignment="Center"
                                     Background="{Binding MonthsChart.Color, Converter={x:Static ui:WalletConverters.Ink}}" />

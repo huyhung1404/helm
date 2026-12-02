@@ -66,7 +66,24 @@ public sealed class WalletSettings : IVersionedSettings
     /// <summary>The savings goal the Goal widget shows; null: the first goal being saved for.</summary>
     public string? WidgetGoalId { get; set; }
 
+    /// <summary>
+    /// What each home-screen widget pinned from an overview card shows, by the widget's id: "goal:&lt;id&gt;" or
+    /// "bill:&lt;id&gt;". A Goal widget not in it shows <see cref="WidgetGoalId"/>; a Bills widget, every bill.
+    /// </summary>
+    public Dictionary<string, string> WidgetItems { get; set; } = [];
+
+    /// <summary>The id of the goal or bill a widget shows (<paramref name="prefix"/> "goal:" or "bill:"); null when none.</summary>
+    public string? WidgetItem(int widgetId, string prefix) =>
+        WidgetItems.TryGetValue(widgetId.ToString(System.Globalization.CultureInfo.InvariantCulture), out var item) && item.StartsWith(prefix, StringComparison.Ordinal)
+            ? item[prefix.Length..] : null;
+
     public WidgetLook WidgetLook => new(WidgetBackground, WidgetOpacity, WidgetText);
+
+    /// <summary>The overview's cards in the order the user dragged them to by card key ("bill:&lt;id&gt;", "spent"…); a card not in it is placed where Helm suggests.</summary>
+    public List<string> OverviewOrder { get; set; } = [];
+
+    /// <summary>The overview's cards the user resized: card key → "columns x rows" ("2x1"); a card not in it has its default size.</summary>
+    public Dictionary<string, string> OverviewSizes { get; set; } = [];
 
     public bool IsBankEnabled(string bankId) => !DisabledBanks.Contains(bankId, StringComparer.Ordinal);
 }

@@ -88,7 +88,7 @@ public sealed class GoalBook
     public const int NameLength = 40;
 
     /// <summary>The note on a purchase's transaction, so the Wallet shows where it came from.</summary>
-    public const string PurchaseNote = "Bought with a savings goal";
+    public const string PurchaseNote = "Mua bằng tiền để dành trong Goal";
 
     private readonly ISyncedCollection<WalletGoal> _goals;
     private readonly WalletStore _wallet;
@@ -188,11 +188,11 @@ public sealed class GoalBook
     /// <exception cref="InvalidOperationException">Not saving any more, already enough, or more than is available.</exception>
     public GoalEntry Put(string id, decimal amount, TimeZoneInfo zone)
     {
-        if (amount <= 0) throw new InvalidOperationException("Enter the amount to set aside.");
+        if (amount <= 0) throw new InvalidOperationException("Nhập số tiền để dành.");
         lock (_gate)
         {
             var goal = Saving(id);
-            if (goal.IsReady) throw new InvalidOperationException($"{goal.Name} already has all it needs.");
+            if (goal.IsReady) throw new InvalidOperationException($"{goal.Name} đã đủ tiền.");
             var entry = new GoalEntry { At = _wallet.Now, Amount = Math.Min(decimal.Round(amount, 0), goal.Left) };
             Afford(entry.Amount, zone);
             _goals.Upsert(id, goal with { Entries = [.. goal.Entries, entry] });
@@ -204,12 +204,12 @@ public sealed class GoalBook
     /// <exception cref="InvalidOperationException">Not saving any more, or more than is set aside.</exception>
     public GoalEntry TakeOut(string id, decimal amount)
     {
-        if (amount <= 0) throw new InvalidOperationException("Enter the amount to take out.");
+        if (amount <= 0) throw new InvalidOperationException("Nhập số tiền cần rút.");
         lock (_gate)
         {
             var goal = Saving(id);
             amount = decimal.Round(amount, 0);
-            if (amount > goal.Saved) throw new InvalidOperationException($"Only {WalletFormat.Money(goal.Saved)} is set aside for {goal.Name}.");
+            if (amount > goal.Saved) throw new InvalidOperationException($"Mới để dành {WalletFormat.Money(goal.Saved)} cho {goal.Name}.");
             var entry = new GoalEntry { At = _wallet.Now, Amount = -amount };
             _goals.Upsert(id, goal with { Entries = [.. goal.Entries, entry] });
             return entry;
@@ -247,7 +247,7 @@ public sealed class GoalBook
     /// <exception cref="InvalidOperationException">Not saving any more, or the extra is more than is available.</exception>
     public string Buy(string id, decimal paid, string? categoryId, TimeZoneInfo zone)
     {
-        if (paid <= 0) throw new InvalidOperationException("Enter what it cost.");
+        if (paid <= 0) throw new InvalidOperationException("Nhập giá đã mua.");
         paid = Math.Min(decimal.Round(paid, 0), WalletLimits.MaxAmount);
         lock (_gate)
         {
@@ -278,7 +278,7 @@ public sealed class GoalBook
         lock (_gate)
         {
             if (_goals.Get(id) is not { } goal) return false;
-            if (goal.IsSaving) throw new InvalidOperationException($"{goal.Name} still holds money: give it up first.");
+            if (goal.IsSaving) throw new InvalidOperationException($"{goal.Name} vẫn còn tiền: bỏ Goal này trước đã.");
             if (!_goals.Delete(id)) return false;
             if (goal.Photo is { } photo) _blobs?.Discard(photo.Id);
             return true;
@@ -287,8 +287,8 @@ public sealed class GoalBook
 
     private WalletGoal Saving(string id) => _goals.Get(id) switch
     {
-        null => throw new InvalidOperationException("That goal no longer exists."),
-        { IsSaving: false } g => throw new InvalidOperationException($"{g.Name} is {(g.State == GoalState.Bought ? "bought" : "given up")} already."),
+        null => throw new InvalidOperationException("Goal này không còn nữa."),
+        { IsSaving: false } g => throw new InvalidOperationException($"{g.Name} {(g.State == GoalState.Bought ? "đã mua" : "đã bỏ")} rồi."),
         var g => g,
     };
 
@@ -297,14 +297,14 @@ public sealed class GoalBook
     {
         var available = Available(zone);
         if (amount > available)
-            throw new InvalidOperationException(available > 0 ? $"Only {WalletFormat.Money(available)} is available." : "There is no money available to set aside.");
+            throw new InvalidOperationException(available > 0 ? $"Chỉ còn {WalletFormat.Money(available)} có thể dùng." : "Không còn tiền để dành thêm.");
     }
 
     private static WalletGoal Check(WalletGoal goal)
     {
         var name = WalletLimits.Clip(goal.Name, NameLength);
-        if (name.Length == 0) throw new ArgumentException("Name what you are saving for.", nameof(goal));
-        if (goal.Price <= 0) throw new ArgumentException("Enter its price.", nameof(goal));
+        if (name.Length == 0) throw new ArgumentException("Anh để dành để mua gì?", nameof(goal));
+        if (goal.Price <= 0) throw new ArgumentException("Nhập giá.", nameof(goal));
         return goal with { Name = name, Price = Math.Min(decimal.Round(goal.Price, 0), WalletLimits.MaxAmount) };
     }
 

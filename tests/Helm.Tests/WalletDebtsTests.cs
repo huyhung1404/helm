@@ -97,7 +97,7 @@ public sealed class WalletDebtsTests : IDisposable
         var debt = _book.Get(id)!;
         Assert.Equal((2_000_000m, DebtDirection.TheyOweMe, lent, T0), (debt.Amount, debt.Direction, debt.TransactionId, debt.CreatedAt));
         Assert.Equal(WalletCategories.Debts, _wallet.Get(lent)!.CategoryId);
-        Assert.Equal("Lent to Nam", DebtFormat.ForTransaction(debt));
+        Assert.Equal("Cho Nam vay", DebtFormat.ForTransaction(debt));
         Assert.Equal(id, _book.ForTransaction(lent)!.Id);
         Assert.Throws<InvalidOperationException>(() => _book.AddFromTransaction(lent, "Lan", DebtEntryKind.OwesMe));
 
@@ -107,7 +107,7 @@ public sealed class WalletDebtsTests : IDisposable
         // Nam pays it back in cash, then in part by transfer.
         var back = _wallet.AddManual(1_500_000, "NAM TRA", T0.AddDays(1), null);
         _book.AddFromTransaction(back, "nam", DebtEntryKind.Repayment);
-        Assert.Equal("Nam paid back", DebtFormat.ForTransaction(_book.ForTransaction(back)!.Value));
+        Assert.Equal("Nam đã trả nợ", DebtFormat.ForTransaction(_book.ForTransaction(back)!.Value));
         Assert.Equal(500_000m, _book.Balance("Nam"));
         Assert.Equal(0m, WalletStats.Month(_wallet.Transactions(), _wallet.Categories(includeHidden: true), new DateOnly(2026, 10, 1), _time.GetUtcNow(), Ict).Income);
 
@@ -160,7 +160,7 @@ public sealed class WalletDebtsTests : IDisposable
         vm.AddCommand.Execute(null);
         Assert.Empty(vm.People);
         var settled = Assert.Single(vm.SettledPeople);
-        Assert.Equal("Settled", settled.BalanceText);
+        Assert.Equal("Đã xong", settled.BalanceText);
         Assert.Equal(2, settled.Entries.Count);
 
         // A linked note or the calendar opens a person.
@@ -194,7 +194,7 @@ public sealed class WalletDebtsTests : IDisposable
         Assert.Empty(vm.ToCategorize);
         Assert.Equal(300_000m, _book.Balance("Nam"));
         var shown = vm.Days.SelectMany(d => d.Rows).Single();
-        Assert.Equal(("Lent to Nam", false), (shown.DebtText, shown.CanBeDebt));
+        Assert.Equal(("Cho Nam vay", false), (shown.DebtText, shown.CanBeDebt));
 
         shown.OpenDebtCommand.Execute(null);
         Assert.True(vm.IsDebtsView);

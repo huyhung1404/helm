@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:ui="using:Helm.Modules.Wallet.Ui"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.TransactionsView"
+             x:DataType="vm:WalletViewModel">
+
+    <!-- Giao dịch: the month's transactions, newest day first, with Tất cả / Chi / Thu and a search -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Helm.Modules.Wallet.UI/WalletTemplates.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <ui:MonthBar Margin="0,22,0,6" />
+        <TextBlock Classes="muted" FontSize="14" Margin="0,0,0,16" TextWrapping="Wrap">
+            <Run Text="{Binding CountText}" /><Run Text=" · chi " /><Run Text="{Binding SpentText}" FontWeight="SemiBold" /><Run Text=" · thu " /><Run Text="{Binding IncomeText}" FontWeight="SemiBold" />
+        </TextBlock>
+
+        <Grid x:Name="Bar" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
+            <TextBox x:Name="Search" Classes="glass" core:TypingText.Text="{Binding SearchText}" PlaceholderText="Tìm mô tả, ghi chú, ngân hàng, danh mục"
+                     AutomationProperties.Name="Tìm giao dịch">
+                <TextBox.InnerLeftContent>
+                    <ic:SymbolIcon Symbol="Search" FontSize="16" Margin="12,0,4,0" Foreground="{DynamicResource HelmSecondaryText}" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <Border x:Name="Filters" Grid.Column="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" VerticalAlignment="Center" Margin="10,0,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <RadioButton x:Name="FilterAll" Classes="seg" GroupName="WalletFilter" IsChecked="True" Content="Tất cả" IsCheckedChanged="Filter_Changed" />
+                    <RadioButton x:Name="FilterSpending" Classes="seg" GroupName="WalletFilter" Content="Chi" IsCheckedChanged="Filter_Changed" />
+                    <RadioButton x:Name="FilterIncome" Classes="seg" GroupName="WalletFilter" Content="Thu" IsCheckedChanged="Filter_Changed" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Classes="glass" Margin="0,10,0,0" IsVisible="{Binding !HasDays}">
+            <TextBlock Text="{Binding EmptyText}" Classes="muted" TextWrapping="Wrap" />
+        </Border>
+        <ItemsControl ItemsSource="{Binding Days}" ItemTemplate="{StaticResource DayGroup}" />
+        <!-- Only the newest few are drawn: the whole month made the page slow to scroll -->
+        <Button Classes="ghost" HorizontalAlignment="Stretch" Margin="0,4,0,0" Content="{Binding TransactionPager.MoreText, Converter={x:Static ui:WalletConverters.MoreVi}}"
+                Command="{Binding TransactionPager.ShowMoreCommand}" IsVisible="{Binding TransactionPager.HasMore}" AutomationProperties.Name="Xem thêm giao dịch" />
+    </StackPanel>
+</UserControl>

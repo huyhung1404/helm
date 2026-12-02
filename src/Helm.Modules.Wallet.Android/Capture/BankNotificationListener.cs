@@ -133,10 +133,8 @@ public sealed class BankNotificationListener : NotificationListenerService
                     var (suggestions, sure) = store.SuggestSureFirst(saved.Transaction, saved.Id, WalletNotifications.MaxActions);
                     WalletNotifications.AskCategory(context, saved.Id, saved.Transaction, suggestions, sure);
                 }
-                // The balance shows money that moved without a notification (a payment made in the bank's own app).
-                if (capture.Settings.Current.AskForMissing && store.FindGap(saved.Id) is { } gap)
-                    WalletNotifications.AskGap(context, gap,
-                        store.Suggest(new WalletTransaction { Amount = gap.Amount }, WalletNotifications.MaxActions - 1));
+                // Money that moved without a notification is found by a stock-take (Kiểm kê), not guessed from the
+                // balance: a late notification made the guess wrong.
             }
             if (added) WalletWidgets.RefreshAll(context);
         }

@@ -16,10 +16,10 @@ public sealed record FundsWidgetModel(string Title, string LeftText, IReadOnlyLi
     {
         get
         {
-            if (IsEmpty) return "No funds yet. Open Wallet to add one.";
+            if (IsEmpty) return "Chưa có fund nào. Mở Wallet để thêm.";
             var parts = new List<string>();
-            if (Hidden > 0) parts.Add($"+{Hidden} more");
-            if (OutsideText.Length > 0) parts.Add("Outside funds " + OutsideText);
+            if (Hidden > 0) parts.Add($"+{Hidden} fund nữa");
+            if (OutsideText.Length > 0) parts.Add("Ngoài fund " + OutsideText);
             return string.Join(" · ", parts);
         }
     }
@@ -34,12 +34,12 @@ public sealed record FundsWidgetModel(string Title, string LeftText, IReadOnlyLi
             .ThenBy(s => s.LeftShare)
             .Take(Math.Max(0, shown))
             .Select(s => new FundsWidgetJar(s.Fund.Name, s.Fund.Color, s.Status, s.LeftShare,
-                s.Left < 0 ? WalletFormat.Short(-s.Left) + " over" : WalletFormat.Short(s.Left) + " left", s.Left < 0))
+                s.Left < 0 ? "vượt " + WalletFormat.Short(-s.Left) : "còn " + WalletFormat.Short(s.Left), s.Left < 0))
             .ToList();
         var outside = funds.Outside(transactions, month, zone);
         return new FundsWidgetModel(
-            "Funds · " + month.ToString("MMMM", System.Globalization.CultureInfo.CurrentCulture),
-            states.Count == 0 ? "" : WalletFormat.Short(states.Sum(s => s.Left)) + " left",
+            $"Funds · tháng {month.Month}",
+            states.Count == 0 ? "" : "còn " + WalletFormat.Short(states.Sum(s => s.Left)),
             jars,
             states.Count - jars.Count,
             outside.Spent > 0 ? WalletFormat.Short(outside.Spent) : "");

@@ -11,12 +11,12 @@
     <Panel>
         <!-- ============ A new debt ============ -->
         <StackPanel x:Name="AddSection" Spacing="16" core:Motion.EnterOnShow="True">
-            <ui:SheetHeader Eyebrow="Debt book" Title="Add a debt" Subtitle="Money lent or borrowed in cash. A bank transfer: open it in Money instead."
+            <ui:SheetHeader Eyebrow="Sổ nợ" Title="Thêm khoản nợ" Subtitle="Tiền mặt cho vay hoặc đi vay. Chuyển khoản ngân hàng: mở giao dịch đó trong Giao dịch."
                             CloseCommand="{Binding $parent[ui:WalletPopupView].((vm:WalletViewModel)DataContext).DismissPopupCommand, FallbackValue={x:Null}}" />
             <StackPanel>
-                <TextBlock Text="Who it is with" Classes="field" />
-                <AutoCompleteBox x:Name="PersonBox" Classes="glass" PlaceholderText="A name" Text="{Binding NewPerson}" ItemsSource="{Binding PersonNames}" FilterMode="ContainsOrdinal"
-                                 MinimumPrefixLength="1" AutomationProperties.Name="Person" />
+                <TextBlock Text="Với ai" Classes="field" />
+                <AutoCompleteBox x:Name="PersonBox" Classes="glass" PlaceholderText="Một cái tên" Text="{Binding NewPerson}" ItemsSource="{Binding PersonNames}" FilterMode="ContainsOrdinal"
+                                 MinimumPrefixLength="1" AutomationProperties.Name="Người" />
                 <ItemsControl ItemsSource="{Binding PersonSuggestions}" Margin="0,8,0,0" IsVisible="{Binding HasPersonSuggestions}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -26,11 +26,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="A name already in the book adds to that person." Classes="hint" />
+                <TextBlock Text="Tên đã có trong sổ thì cộng vào người đó." Classes="hint" />
             </StackPanel>
             <StackPanel>
-                <TextBlock Text="Amount" Classes="field" />
-                <TextBox Classes="glass amount" PlaceholderText="150k, 1.5tr" Text="{Binding NewAmount}" AutomationProperties.Name="Amount">
+                <TextBlock Text="Số tiền" Classes="field" />
+                <TextBox Classes="glass amount" PlaceholderText="150k, 1.5tr" Text="{Binding NewAmount}" AutomationProperties.Name="Số tiền">
                     <TextBox.InnerRightContent>
                         <TextBlock Text="₫" FontSize="17" FontWeight="Normal" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" Margin="0,0,14,0" />
                     </TextBox.InnerRightContent>
@@ -38,21 +38,21 @@
                 <TextBlock Text="{Binding NewAmountHint}" Classes="hint" />
             </StackPanel>
             <StackPanel>
-                <TextBlock Text="What it was" Classes="field" />
+                <TextBlock Text="Khoản gì" Classes="field" />
                 <ui:SegChoice Items="{x:Static vm:DebtsViewModel.KindNames}" SelectedIndex="{Binding NewKindIndex}" />
                 <TextBlock Text="{Binding NewKindHelp}" Classes="hint" />
             </StackPanel>
             <StackPanel>
-                <TextBlock Text="What it was for (optional)" Classes="field" />
-                <TextBox Classes="glass" Text="{Binding NewNote}" PlaceholderText="Tiền ăn trưa, vé xem phim…" AutomationProperties.Name="What it was for" />
+                <TextBlock Text="Cho việc gì (không bắt buộc)" Classes="field" />
+                <TextBox Classes="glass" Text="{Binding NewNote}" PlaceholderText="Tiền ăn trưa, vé xem phim…" AutomationProperties.Name="Cho việc gì" />
             </StackPanel>
             <StackPanel>
-                <TextBlock Text="Due (optional)" Classes="field" />
-                <core:DateTimeBox Classes="glass" Date="{Binding NewDueDate}" Time="{Binding NewDueTime}" Lean="Future" AllowEmpty="True" PlaceholderText="No due date" />
+                <TextBlock Text="Hạn trả (không bắt buộc)" Classes="field" />
+                <core:DateTimeBox Classes="glass" Date="{Binding NewDueDate}" Time="{Binding NewDueTime}" Lean="Future" AllowEmpty="True" PlaceholderText="Không hạn" />
                 <WrapPanel Margin="0,8,0,0">
-                    <Button Classes="act" Content="In a week" Command="{Binding DueInCommand}" CommandParameter="7" />
-                    <Button Classes="act" Content="In two weeks" Command="{Binding DueInCommand}" CommandParameter="14" />
-                    <Button Classes="act" Content="In a month" Command="{Binding DueInCommand}" CommandParameter="30" />
+                    <Button Classes="act" Content="Một tuần nữa" Command="{Binding DueInCommand}" CommandParameter="7" />
+                    <Button Classes="act" Content="Hai tuần nữa" Command="{Binding DueInCommand}" CommandParameter="14" />
+                    <Button Classes="act" Content="Một tháng nữa" Command="{Binding DueInCommand}" CommandParameter="30" />
                 </WrapPanel>
             </StackPanel>
             <Border Classes="glass" BorderBrush="{DynamicResource HelmDanger}"
@@ -60,9 +60,9 @@
                 <TextBlock Text="{Binding $parent[ui:WalletPopupView].((vm:WalletViewModel)DataContext).PopupError, FallbackValue=''}" TextWrapping="Wrap" />
             </Border>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Cancel"
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Huỷ"
                         Command="{Binding $parent[ui:WalletPopupView].((vm:WalletViewModel)DataContext).DismissPopupCommand, FallbackValue={x:Null}}" />
-                <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Add" Command="{Binding AddCommand}" />
+                <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Thêm" Command="{Binding AddCommand}" />
             </Grid>
         </StackPanel>
 
@@ -85,25 +85,25 @@
                     </StackPanel>
                     <Border Classes="glass" IsVisible="{Binding !IsSettled}">
                         <StackPanel Spacing="10">
-                            <TextBlock Text="Due" Classes="head" />
+                            <TextBlock Text="Hạn trả" Classes="head" />
                             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
-                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="+1 day" Command="{Binding ExtendCommand}" CommandParameter="1" />
-                                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" Content="+1 week" Command="{Binding ExtendCommand}" CommandParameter="7" />
-                                <Button Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" Content="+1 month" Command="{Binding ExtendCommand}" CommandParameter="30" />
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="+1 ngày" Command="{Binding ExtendCommand}" CommandParameter="1" />
+                                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" Content="+1 tuần" Command="{Binding ExtendCommand}" CommandParameter="7" />
+                                <Button Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" Content="+1 tháng" Command="{Binding ExtendCommand}" CommandParameter="30" />
                             </Grid>
-                            <core:DateTimeBox Classes="glass" Date="{Binding EditDueDate}" Time="{Binding EditDueTime}" Lean="Future" AllowEmpty="True" PlaceholderText="No due date" />
+                            <core:DateTimeBox Classes="glass" Date="{Binding EditDueDate}" Time="{Binding EditDueTime}" Lean="Future" AllowEmpty="True" PlaceholderText="Không hạn" />
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="No due date" Command="{Binding ClearDueCommand}" />
-                                <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Set due date" Command="{Binding SetDueCommand}" />
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Không hạn" Command="{Binding ClearDueCommand}" />
+                                <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Đặt hạn trả" Command="{Binding SetDueCommand}" />
                             </Grid>
                         </StackPanel>
                     </Border>
                     <StackPanel IsVisible="{Binding HasLinks}">
-                        <TextBlock Text="Notes" Classes="field" />
+                        <TextBlock Text="Ghi chú" Classes="field" />
                         <core:LinksPanel DataContext="{Binding Links}" ShowActions="True" />
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="History" Classes="field" />
+                        <TextBlock Text="Lịch sử" Classes="field" />
                         <ItemsControl ItemsSource="{Binding Entries}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DebtEntryRow">
@@ -113,7 +113,7 @@
                                                 <Grid ColumnDefinitions="Auto,Auto">
                                                     <TextBlock Text="{Binding KindText}" FontWeight="SemiBold" />
                                                     <ic:SymbolIcon Grid.Column="1" Symbol="BuildingBank" FontSize="13" Margin="6,0,0,0" IsVisible="{Binding FromTransaction}"
-                                                                   VerticalAlignment="Center" ToolTip.Tip="From a bank transaction" />
+                                                                   VerticalAlignment="Center" ToolTip.Tip="Từ một giao dịch ngân hàng" />
                                                 </Grid>
                                                 <TextBlock Text="{Binding When}" Classes="muted" />
                                                 <TextBlock Text="{Binding Note}" Classes="muted" IsVisible="{Binding HasNote}" />
@@ -124,7 +124,7 @@
                                                 <TextBlock Text="{Binding BalanceText}" Classes="muted" HorizontalAlignment="Right" />
                                             </StackPanel>
                                             <Button Grid.Column="2" Classes="act" Margin="8,0,0,0" MinWidth="36" Padding="8,7" Command="{Binding DeleteCommand}" VerticalAlignment="Center"
-                                                    ToolTip.Tip="Delete this entry" AutomationProperties.Name="Delete entry">
+                                                    ToolTip.Tip="Xoá khoản này" AutomationProperties.Name="Xoá khoản này">
                                                 <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
                                             </Button>
                                         </Grid>
@@ -137,10 +137,10 @@
                         <Button Classes="ghost" HorizontalAlignment="Stretch" Command="{Binding AddEntryCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:SymbolIcon Symbol="Add" FontSize="14" />
-                                <TextBlock Text="Add an entry" />
+                                <TextBlock Text="Thêm một khoản" />
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Done"
+                        <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Xong"
                                 Command="{Binding $parent[ui:WalletPopupView].((vm:WalletViewModel)DataContext).ClosePopupCommand, FallbackValue={x:Null}}" />
                     </Grid>
                 </StackPanel>

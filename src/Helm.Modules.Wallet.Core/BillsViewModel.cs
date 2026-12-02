@@ -46,23 +46,18 @@ public sealed partial class BillRow : ObservableObject
     internal void Show(WalletBill bill, DateOnly today)
     {
         Bill = bill;
-        var month = new DateOnly(today.Year, today.Month, 1);
         Name = bill.Name;
         Varies = bill.Amount is null;
         AmountText = bill.Amount is { } fixedAmount ? WalletFormat.Money(fixedAmount)
-            : bill.LastAmount is { } last ? $"varies · last {WalletFormat.Money(last)}" : "varies";
-        DueText = $"Due on the {Ordinal(bill.DueDay)}";
-        IsPaid = bill.PaidMonths.Contains(month);
-        var due = bill.DueIn(month);
-        IsLate = !IsPaid && bill.StartMonth <= month && due < today;
+            : bill.LastAmount is { } last ? $"mỗi tháng một khác · lần trước {WalletFormat.Money(last)}" : "mỗi tháng một khác";
+        DueText = $"Hạn ngày {bill.DueDay}";
+        var status = BillStatus.Of(bill, today);
+        IsPaid = status.IsPaid;
+        IsLate = status.IsLate;
         // A bill added after its day still takes this month's payment (late), as the agent tool bill_pay does.
         CanPay = !IsPaid;
-        CountsThisMonth = IsPaid || bill.StartMonth <= month;
-        StateText = IsPaid ? "Paid"
-            : bill.StartMonth > month ? "From " + bill.StartMonth.ToString("MMMM", CultureInfo.CurrentCulture)
-            : due == today ? "Due today"
-            : due > today ? (due.DayNumber - today.DayNumber == 1 ? "Due tomorrow" : $"Due in {due.DayNumber - today.DayNumber} days")
-            : today.DayNumber - due.DayNumber == 1 ? "1 day late" : $"{today.DayNumber - due.DayNumber} days late";
+        CountsThisMonth = status.CountsThisMonth;
+        StateText = status.StateText;
         if (!CanPay) IsAskingAmount = false;
     }
 
@@ -88,7 +83,6 @@ public sealed partial class BillRow : ObservableObject
     [RelayCommand]
     private void Delete() => _owner.Delete(this);
 
-    internal static string Ordinal(int day) => day + (day % 100 is 11 or 12 or 13 ? "th" : (day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 }
 
 /// <summary>
@@ -139,10 +133,10 @@ public sealed partial class BillsViewModel : ObservableObject
 
     public bool HasFormProblem => FormProblem.Length > 0;
 
-    public string FormTitle => EditId is null ? "New bill" : "Edit bill";
+    public string FormTitle => EditId is null ? "Hoá đơn mới" : "Sửa hoá đơn";
 
-    public string FormAmountHint => FormAmount.Trim().Length == 0 ? "Empty: it changes every month"
-        : WalletText.TryParseAmount(FormAmount, out var a) ? "= " + WalletFormat.Money(a) : "Type 250k, 1.5tr";
+    public string FormAmountHint => FormAmount.Trim().Length == 0 ? "Để trống: mỗi tháng một khác"
+        : WalletText.TryParseAmount(FormAmount, out var a) ? "= " + WalletFormat.Money(a) : "Gõ 250k, 1.5tr";
 
     /// <summary>The due day as typed on the phone (the PC's number box binds <see cref="FormDay"/>).</summary>
     public string FormDayText
@@ -172,7 +166,7 @@ public sealed partial class BillsViewModel : ObservableObject
             foreach (var row in rows) Rows.Add(row);
         }
         var counting = rows.Where(r => r.CountsThisMonth).ToList();
-        SummaryText = counting.Count == 0 ? "" : $"{counting.Count(r => r.IsPaid)} of {counting.Count} paid this month";
+        SummaryText = counting.Count == 0 ? "" : $"Đã trả {counting.Count(r => r.IsPaid)}/{counting.Count} tháng này";
         OnPropertyChanged(nameof(HasBills));
         OnPropertyChanged(nameof(HasNoBills));
         if (EditId is { } id && _book.Get(id) is null) CancelEdit();
@@ -226,7 +220,7 @@ public sealed partial class BillsViewModel : ObservableObject
         {
             if (!WalletText.TryParseAmount(FormAmount, out var parsed) || parsed <= 0)
             {
-                FormProblem = "That is not an amount: type 250k or 1.5tr, or leave it empty when it changes every month.";
+                FormProblem = "Đây không phải số tiền: gõ 250k hoặc 1.5tr, hoặc để trống nếu mỗi tháng một khác.";
                 return;
             }
             amount = parsed;
@@ -254,7 +248,7 @@ public sealed partial class BillsViewModel : ObservableObject
         {
             if (!WalletText.TryParseAmount(typed, out var parsed) || parsed <= 0)
             {
-                Say("How much was it? Type 450k or 1.2tr.", null);
+                Say("Hết bao nhiêu? Gõ 450k hoặc 1.2tr.", null);
                 return false;
             }
             amount = parsed;
@@ -271,7 +265,7 @@ public sealed partial class BillsViewModel : ObservableObject
             return false;
         }
         var id = row.Id;
-        Say($"Paid {row.Name} · {WalletFormat.Money(payment.Amount)}", () => _book.Unpay(id, payment));
+        Say($"Đã trả {row.Name} · {WalletFormat.Money(payment.Amount)}", () => _book.Unpay(id, payment));
         Refresh();
         return true;
     }
@@ -281,7 +275,7 @@ public sealed partial class BillsViewModel : ObservableObject
         var id = row.Id;
         var bill = row.Bill;
         if (!_book.Delete(id)) return;
-        Say($"Deleted {bill.Name}", () => _book.Restore(id, bill));
+        Say($"Đã xoá {bill.Name}", () => _book.Restore(id, bill));
         Refresh();
     }
 

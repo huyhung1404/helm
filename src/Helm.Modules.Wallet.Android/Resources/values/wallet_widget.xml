@@ -6,7 +6,8 @@
     <color name="wallet_widget_text">#1A1A1A</color>
     <color name="wallet_widget_secondary">#5F5F5F</color>
     <color name="wallet_widget_brand">#047857</color>
-    <string name="wallet_widget_description">Your balance in a ring with what you spent and earned today, this week, this month or in total. Tap to open Wallet.</string>
-    <string name="goal_widget_description">What you are saving for: its photo lights up as you set money aside, fully at 100%. Tap to set money aside.</string>
-    <string name="funds_widget_description">Your funds as honey pots: what is left in each, the ones running low or over first. Tap to open Wallet.</string>
+    <string name="wallet_widget_description">Số dư trong một vòng tròn, kèm chi và thu hôm nay, tuần này, tháng này hoặc tất cả. Chạm để mở Wallet.</string>
+    <string name="goal_widget_description">Thứ Anh đang để dành: ảnh sáng dần khi để dành, sáng hết ở 100%. Chạm để để dành thêm.</string>
+    <string name="funds_widget_description">Các fund như những hũ mật: mỗi hũ còn bao nhiêu, hũ sắp cạn hoặc vượt lên trước. Chạm để mở Wallet.</string>
+    <string name="bill_widget_description">Hoá đơn hằng tháng: một hoá đơn hoặc cả tháng, hoá đơn trễ hạn lên trước. Chạm để mở Wallet.</string>
 </resources>

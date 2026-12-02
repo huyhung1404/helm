@@ -83,7 +83,7 @@ public sealed partial class WalletViewModel
     public bool ShowGoalBoughtPopup => Popup == WalletPopup.GoalBought;
 
     /// <summary>The add and edit forms share one layout; this is its title.</summary>
-    public string FormTitle => Popup == WalletPopup.Edit ? "Edit transaction" : "Add transaction";
+    public string FormTitle => Popup == WalletPopup.Edit ? "Sửa giao dịch" : "Thêm giao dịch";
 
     partial void OnPopupChanged(WalletPopup value)
     {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Helm.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -135,17 +136,17 @@ public sealed class WalletCapture
     {
         if (string.IsNullOrWhiteSpace(text)) return (false, "");
         if (BankNotificationParser.HasOneTimeCode("", text))
-            return (false, "This looks like a one-time code (OTP). Helm never reads or keeps those.");
+            return (false, "Đây có vẻ là mã OTP. Helm không bao giờ đọc hay giữ mã này.");
         var parsed = BankNotificationParser.Parse(bank.Name, "", text, now, zone);
         if (parsed is null)
-            return (false, "Helm cannot read a transaction in this text: it needs a signed amount (like -150,000 or +5,000,000, or an amount with “ghi nợ / ghi có”) and a balance or an account.");
+            return (false, "Helm không đọc được giao dịch trong đoạn này: cần số tiền có dấu (như -150,000 hoặc +5,000,000, hoặc số tiền kèm “ghi nợ / ghi có”) và số dư hoặc số tài khoản.");
         var lines = new List<string>
         {
-            $"{(parsed.Amount < 0 ? "Money out" : "Money in")}: {WalletFormat.Money(parsed.Amount)}",
-            $"Balance after: {(parsed.Balance is { } b ? WalletFormat.Money(b) : "—")}",
-            $"Account: {(parsed.Account.Length > 0 ? parsed.Account : "—")}",
-            $"Description: {(parsed.Description.Length > 0 ? parsed.Description : "—")}",
-            $"When: {TimeZoneInfo.ConvertTime(parsed.OccurredAt, zone):g}",
+            $"{(parsed.Amount < 0 ? "Tiền ra" : "Tiền vào")}: {WalletFormat.Money(parsed.Amount)}",
+            $"Số dư sau: {(parsed.Balance is { } b ? WalletFormat.Money(b) : "—")}",
+            $"Tài khoản: {(parsed.Account.Length > 0 ? parsed.Account : "—")}",
+            $"Nội dung: {(parsed.Description.Length > 0 ? parsed.Description : "—")}",
+            $"Lúc: {TimeZoneInfo.ConvertTime(parsed.OccurredAt, zone).ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture)}",
         };
         return (true, string.Join("\n", lines));
     }

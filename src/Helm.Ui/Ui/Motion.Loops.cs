@@ -153,4 +153,18 @@ public static partial class Motion
         slide.Duration = SlideDuration;
         visual.StartAnimation("Translation", slide);
     }
+
+    /// <summary>
+    /// The same in two directions: a card that moved to another place in a wall (a reorder) glides there from where it
+    /// was, <paramref name="dx"/>, <paramref name="dy"/> pixels away. Only its layer moves.
+    /// </summary>
+    public static void SlideFrom(Control control, double dx, double dy, TimeSpan? duration = null)
+    {
+        if (dx == 0 && dy == 0 || ElementComposition.GetElementVisual(control) is not { } visual) return;
+        var slide = visual.Compositor.CreateVector3DKeyFrameAnimation();
+        slide.InsertKeyFrame(0f, new Vector3D(dx, dy, 0), new LinearEasing());
+        slide.InsertKeyFrame(1f, new Vector3D(0, 0, 0), new CubicEaseOut());
+        slide.Duration = duration ?? TimeSpan.FromMilliseconds(280);
+        visual.StartAnimation("Translation", slide);
+    }
 }

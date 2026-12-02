@@ -343,7 +343,7 @@ public sealed class WalletTests : IDisposable
         Assert.Equal(10_000_000m, s.Income);
         Assert.Equal(1, s.Uncategorized);
         Assert.Equal(100_000m, s.SpentToday);
-        Assert.Equal("Food & drinks", s.Spending[0].Name);
+        Assert.Equal("Ăn uống", s.Spending[0].Name);
         Assert.Equal(400_000m, s.Spending[0].Amount);
         Assert.Equal(0.8, s.Spending[0].Share, 3);
         Assert.Equal(WalletStats.UncategorizedName, s.Spending[1].Name);
@@ -378,11 +378,11 @@ public sealed class WalletTests : IDisposable
 
         var w = WalletWidgetModel.Build(_store, WalletWidgetPeriod.Week, WalletWidgetChart.Categories, _time.Now, Ict);
         Assert.Equal(1_550_000m, w.Balance); // 2M in, 450K out
-        Assert.Equal("Balance", WalletWidgetModel.CenterLabel);
+        Assert.Equal("Số dư", WalletWidgetModel.CenterLabel);
         Assert.Equal("1,550,000 ₫", w.BalanceText.Replace('.', ','));
         Assert.Equal(150_000m, w.Spent);
         Assert.Equal(2_000_000m, w.Earned); // Tuesday 29 September: this week (from Monday), not this month
-        Assert.Equal("−150K · +2M", w.CenterDetail);
+        Assert.Equal("−150k · +2tr", w.CenterDetail);
         Assert.Equal("3", w.BadgeText); // the three captured transactions wait for a category
 
         var month = WalletWidgetModel.Build(_store, WalletWidgetPeriod.Month, WalletWidgetChart.Categories, _time.Now, Ict);
@@ -390,7 +390,7 @@ public sealed class WalletTests : IDisposable
         Assert.Equal(1_550_000m, month.Balance); // the same whatever the tab
         var all = WalletWidgetModel.Build(_store, WalletWidgetPeriod.All, WalletWidgetChart.Categories, _time.Now, Ict);
         Assert.Equal(450_000m, all.Spent);
-        Assert.Equal("Housing", all.Slices[0].Name);
+        Assert.Equal("Nhà ở", all.Slices[0].Name);
         Assert.Equal(WalletStats.UncategorizedName, all.Slices[1].Name);
         Assert.Equal(0, all.Slices[1].Color); // the neutral grey
 
@@ -431,7 +431,7 @@ public sealed class WalletTests : IDisposable
             _store.AddManual(-amount, category, T0, category);
         var w = WalletWidgetModel.Build(_store, WalletWidgetPeriod.Month, WalletWidgetChart.Categories, _time.Now, Ict);
         Assert.Equal(WalletWidgetModel.MaxSlices, w.Slices.Count);
-        Assert.Equal("Other (2)", w.Slices[^1].Name);
+        Assert.Equal("Khác (2)", w.Slices[^1].Name);
         Assert.Equal(300_000m, w.Slices[^1].Amount);
         Assert.Equal(WalletWidgetModel.OtherColor, w.Slices[^1].Color);
         Assert.Equal(1.0, w.Slices.Sum(s => s.Share), 6);
@@ -508,7 +508,7 @@ public sealed class WalletTests : IDisposable
     {
         _store.AddManual(-100_000, "=HYPERLINK(\"x\")", T0, WalletCategories.Food, "a, b");
         var csv = WalletCsv.Build(_store, Ict);
-        Assert.Contains("2026-10-04,09:00,-100000,Food & drinks,\"'=HYPERLINK(\"\"x\"\")\",,,,\"a, b\",manual", csv);
+        Assert.Contains("2026-10-04,09:00,-100000,Ăn uống,\"'=HYPERLINK(\"\"x\"\")\",,,,\"a, b\",manual", csv);
     }
 
     // ---- From notification to transaction ------------------------------------------------------------------------
@@ -598,7 +598,7 @@ public sealed class WalletTests : IDisposable
     {
         var (ok, text) = WalletCapture.Try(BankSources.Techcombank, "TK 1903xxxx0123 So tien GD:-150,000 So du:1,234,567 THANH TOAN QR", T0, Ict);
         Assert.True(ok);
-        Assert.Contains("Money out", text);
+        Assert.Contains("Tiền ra", text);
         Assert.Contains("THANH TOAN QR", text);
         Assert.False(WalletCapture.Try(BankSources.Acb, "hello", T0, Ict).Ok);
     }
@@ -629,7 +629,7 @@ public sealed class WalletTests : IDisposable
         _store.AddCaptured(Parsed(-55_000, "HIGHLANDS COFFEE VINCOM", 2, T0.AddMinutes(-1)), false);
         var vm = ViewModel();
         Assert.Equal(2, vm.ToCategorize.Count);
-        Assert.Equal("2 to categorize", vm.ToCategorizeTitle);
+        Assert.Equal("2 chờ gắn danh mục", vm.ToCategorizeTitle);
         var row = vm.ToCategorize[0];
         Assert.NotEmpty(row.Suggestions);
         row.Suggestions.First(s => s.Id == WalletCategories.Food).PickCommand.Execute(null);
@@ -639,7 +639,7 @@ public sealed class WalletTests : IDisposable
         Assert.Empty(vm.ToCategorize);
         Assert.False(vm.HasSimilar);
         Assert.Equal("115,000 ₫".Replace(",", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator), vm.SpentText);
-        Assert.Equal("Food & drinks", vm.SpendingDonut.Segments.Single().Name);
+        Assert.Equal("Ăn uống", vm.SpendingDonut.Segments.Single().Name);
         Assert.Equal("Food", vm.SpendingDonut.Segments.Single().Icon);
         Assert.True(vm.HasDailyChart);
     }
@@ -656,7 +656,7 @@ public sealed class WalletTests : IDisposable
         vm.AddCommand.Execute(null);
         Assert.False(vm.ShowAddPopup);
         Assert.Single(vm.Days);
-        Assert.Equal("Today", vm.Days[0].Title);
+        Assert.Equal("Hôm nay", vm.Days[0].Title);
         Assert.Equal("pho", vm.Days[0].Rows[0].Title);
 
         vm.PreviousMonthCommand.Execute(null);
@@ -758,7 +758,7 @@ public sealed class WalletTests : IDisposable
         vm.AddCategoryName = "pets";
         vm.AddCommand.Execute(null);
         Assert.True(vm.ShowAddPopup);
-        Assert.Contains("already a category", vm.PopupError);
+        Assert.Contains("Đã có danh mục", vm.PopupError);
         Assert.Single(_store.Transactions());
 
         // A bad time is refused too.
@@ -866,7 +866,7 @@ public sealed class WalletChartTests
         Assert.True(chart.Bars[4].IsEmpty);
         Assert.Equal(3, chart.DefaultIndex); // today
         Assert.Equal(100_000, chart.Reference!.Value, 3);
-        Assert.StartsWith("Today · ", chart.Bars[3].Caption);
+        Assert.StartsWith("Hôm nay · ", chart.Bars[3].Caption);
     }
 
     [Fact]
@@ -883,7 +883,7 @@ public sealed class WalletChartTests
         Assert.Equal(0, chart.Bars[4].Value); // money in
         Assert.Equal(300_000, chart.Bars[4].Value2); // spent
         Assert.True(chart.IsGrouped);
-        Assert.Equal((CashFlowColors.MoneyIn, CashFlowColors.Spent, "Money in", "Spent"), (chart.Color, chart.Color2, chart.Name, chart.Name2));
+        Assert.Equal((CashFlowColors.MoneyIn, CashFlowColors.Spent, "Thu", "Chi"), (chart.Color, chart.Color2, chart.Name, chart.Name2));
         Assert.Null(chart.Bars[5].Command); // the month shown
         chart.Bars[4].Command!.Execute(null);
         Assert.Equal(new DateOnly(2026, 9, 1), opened);
@@ -910,7 +910,7 @@ public sealed class WalletChartTests
         store.AddManual(-12_500_000, "rent", T0, WalletCategories.Housing);
         var summary = WalletStats.Month(store.Transactions(), store.Categories(true), new DateOnly(2026, 10, 1), T0, Ict);
         var rows = WalletCharts.CashFlow(summary);
-        Assert.Equal(["Money in", "Spent", "Net (spent more)"], rows.Select(r => r.Name));
+        Assert.Equal(["Thu", "Chi", "Net (chi nhiều hơn thu)"], rows.Select(r => r.Name));
         Assert.Equal([0.8, 1.0, 0.2], rows.Select(r => Math.Round(r.Fraction, 3)));
         Assert.StartsWith("−", rows[2].AmountText);
         Assert.Equal([CashFlowColors.MoneyIn, CashFlowColors.Spent, CashFlowColors.Net], rows.Select(r => r.Color));
@@ -926,9 +926,9 @@ public sealed class WalletChartTests
         var summary = WalletStats.Month(store.Transactions(), store.Categories(true), new DateOnly(2026, 10, 1), T0, Ict);
         var donut = WalletCharts.Spending(summary, store.Categories(true));
         Assert.Equal(DonutModel.MaxSegments, donut.Segments.Count);
-        Assert.Equal("Health", donut.Segments[0].Name);
+        Assert.Equal("Sức khoẻ", donut.Segments[0].Name);
         Assert.Equal(8, donut.Segments[0].Color);
-        Assert.Equal("Other (2)", donut.Segments[^1].Name);
+        Assert.Equal("Khác (2)", donut.Segments[^1].Name);
         Assert.Equal(-1, donut.Segments[^1].Color);
         Assert.Equal(300_000m, donut.Segments[^1].Amount); // 100k + 200k
         Assert.Equal(1, donut.Segments.Sum(s => s.Share), 6);
@@ -940,7 +940,7 @@ public sealed class WalletChartTests
         var store = Store();
         Assert.True(store.SetCategoryLook(WalletCategories.Food, "DrinkCoffee", 7));
         var food = store.Category(WalletCategories.Food)!;
-        Assert.Equal(("DrinkCoffee", 7, "Food & drinks"), (food.Icon, food.Color, food.Name));
+        Assert.Equal(("DrinkCoffee", 7, "Ăn uống"), (food.Icon, food.Color, food.Name));
         Assert.True(store.RenameCategory(WalletCategories.Food, "Cafe"));
         Assert.Equal("DrinkCoffee", store.Category(WalletCategories.Food)!.Icon); // kept by a rename
         store.SetCategoryLook(WalletCategories.Food, "NoSuchIcon", 99);

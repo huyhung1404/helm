@@ -6,47 +6,64 @@
              x:Class="Helm.Modules.Wallet.Ui.WalletView"
              x:DataType="vm:WalletViewModel">
 
-    <!-- Wallet itself, the same view on every platform: today's line with the tabs (Money · Debts · Goals · Insights) and
-         the gear, then the tab. Every add, edit and detail opens one sheet that follows the view model's pop-up
-         (WalletPopupView); the settings are a sheet behind the gear. -->
+    <!-- Wallet itself, the same view on every platform: the tabs (Tổng quan · Giao dịch · Kiểm kê · Nợ · Goals · Thống kê)
+         and the gear, then the tab; the floating + in the bottom right corner adds. Every add, edit and detail opens one
+         sheet that follows the view model's pop-up (WalletPopupView); the settings are a sheet behind the gear. -->
     <UserControl.Styles>
         <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+        <!-- The floating add: a rounded square in the pill colour; its + turns into an × while its sheet is open -->
+        <Style Selector="Border.pinzone.hot">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+            <Setter Property="BorderThickness" Value="2.5" />
+        </Style>
+        <Style Selector="Button.fab">
+            <Setter Property="Width" Value="60" />
+            <Setter Property="Height" Value="60" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
     </UserControl.Styles>
 
     <Panel>
         <core:Backdrop />
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="Page" Margin="40,28,40,40">
+            <StackPanel x:Name="Page" Margin="40,28,40,110">
 
                 <!-- A phone's page has no app bar: the menu button opens the drawer -->
                 <StackPanel x:Name="MenuRow" IsVisible="False" Margin="0,0,0,12">
-                    <Button Classes="chip" HorizontalAlignment="Left" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Open navigation">
+                    <Button Classes="chip" HorizontalAlignment="Left" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Mở menu">
                         <ic:SymbolIcon Symbol="Navigation" FontSize="16" />
                     </Button>
                 </StackPanel>
 
-                <!-- Today, and which view -->
+                <!-- What waits, and which tab -->
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                     <TextBlock x:Name="TodayLine" Classes="eyebrow" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-                    <StackPanel x:Name="Tabs" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <RadioButton x:Name="MoneyTab" Classes="seg" GroupName="WalletTab" IsChecked="True" Content="Money" IsCheckedChanged="Tab_Changed" />
-                                <RadioButton x:Name="DebtsTab" Classes="seg" GroupName="WalletTab" Content="Debts" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasDebts}" />
-                                <RadioButton x:Name="GoalsTab" Classes="seg" GroupName="WalletTab" Content="Goals" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasGoals}" />
-                                <RadioButton x:Name="InsightsTab" Classes="seg" GroupName="WalletTab" Content="Insights" IsCheckedChanged="Tab_Changed" />
-                            </StackPanel>
-                        </Border>
-                        <Button Classes="chip" Click="Settings_Click" ToolTip.Tip="Wallet settings" AutomationProperties.Name="Wallet settings">
+                    <Grid x:Name="Tabs" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                            <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <RadioButton x:Name="OverviewTab" Classes="seg" GroupName="WalletTab" IsChecked="True" Content="Tổng quan" IsCheckedChanged="Tab_Changed" />
+                                    <RadioButton x:Name="TransactionsTab" Classes="seg" GroupName="WalletTab" Content="Giao dịch" IsCheckedChanged="Tab_Changed" />
+                                    <RadioButton x:Name="ChecksTab" Classes="seg" GroupName="WalletTab" Content="Kiểm kê" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasChecks}" />
+                                    <RadioButton x:Name="DebtsTab" Classes="seg" GroupName="WalletTab" Content="Nợ" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasDebts}" />
+                                    <RadioButton x:Name="GoalsTab" Classes="seg" GroupName="WalletTab" Content="Goals" IsCheckedChanged="Tab_Changed" IsVisible="{Binding HasGoals}" />
+                                    <RadioButton x:Name="InsightsTab" Classes="seg" GroupName="WalletTab" Content="Thống kê" IsCheckedChanged="Tab_Changed" />
+                                </StackPanel>
+                            </Border>
+                        </ScrollViewer>
+                        <Button Grid.Column="1" Classes="chip" VerticalAlignment="Center" Click="Settings_Click" ToolTip.Tip="Cài đặt Wallet" AutomationProperties.Name="Cài đặt Wallet">
                             <ic:SymbolIcon Symbol="Settings" FontSize="16" />
                         </Button>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <Border x:Name="OffBar" Classes="glass" Margin="0,16,0,0" IsVisible="False">
                     <StackPanel>
-                        <TextBlock Text="Wallet is turned off" Classes="head" />
-                        <TextBlock Text="Your transactions, debts and goals are kept, but new ones are not saved. Turn Wallet on in its settings (the gear)." Classes="muted" />
+                        <TextBlock Text="Wallet đang tắt" Classes="head" />
+                        <TextBlock Text="Giao dịch, nợ và goals vẫn được giữ, nhưng khoản mới không được lưu. Bật Wallet trong cài đặt (bánh răng)." Classes="muted" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 
@@ -56,7 +73,7 @@
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissMessageCommand}"
-                                    ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
+                                    ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                             </Button>
                         </Grid>
@@ -66,18 +83,18 @@
                     <Border Classes="glass hero" Margin="0,16,0,0" IsVisible="{Binding NeedsAccess}">
                         <StackPanel Spacing="12">
                             <StackPanel Spacing="4">
-                                <TextBlock Classes="eyebrow" Text="ONE STEP LEFT" />
-                                <TextBlock Text="Turn on notification access" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Classes="muted" FontSize="13"
-                                           Text="To save your transactions by itself, Helm reads your bank's notifications. Nothing else is read or sent anywhere." />
+                                <TextBlock Classes="eyebrow" Text="CÒN MỘT BƯỚC" />
+                                <TextBlock Text="Bật quyền đọc thông báo" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                           Text="Để tự ghi giao dịch, Helm đọc thông báo của ngân hàng. Không đọc gì khác, không gửi đi đâu." />
                             </StackPanel>
-                            <Button Classes="pill" HorizontalAlignment="Stretch" Content="Open notification access" Command="{Binding OpenNotificationAccessCommand}" />
+                            <Button Classes="pill" HorizontalAlignment="Stretch" Content="Mở quyền đọc thông báo" Command="{Binding OpenNotificationAccessCommand}" />
                             <StackPanel Spacing="6" IsVisible="{Binding ShowRestrictedHelp}">
-                                <TextBlock Text="Android blocked it (“Restricted setting”)?" FontWeight="SemiBold" />
-                                <TextBlock Classes="muted" Text="1. Try turning Helm on in Notification access and close the block message. Android only offers the next step after that." />
-                                <TextBlock Classes="muted" Text="2. Open App info, tap ⋮ (top right) → Allow restricted settings, and confirm." />
-                                <TextBlock Classes="muted" Text="3. Open notification access again and turn Helm on." />
-                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Open App info" Command="{Binding OpenAppDetailsCommand}" />
+                                <TextBlock Text="Android chặn (“Cài đặt bị hạn chế”)?" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="1. Thử bật Helm trong Quyền đọc thông báo rồi đóng thông báo chặn. Android chỉ cho bước tiếp theo sau đó." />
+                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="2. Mở Thông tin ứng dụng, chạm ⋮ (góc trên phải) → Cho phép cài đặt bị hạn chế, rồi xác nhận." />
+                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="3. Mở lại quyền đọc thông báo và bật Helm." />
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Mở Thông tin ứng dụng" Command="{Binding OpenAppDetailsCommand}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -87,13 +104,39 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- The notice that goes by itself ("Added 45,000 ₫ · Ăn uống: 1,240,000 ₫ left") -->
-        <Border x:Name="Toast" Classes="toast" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,16,24" IsHitTestVisible="False"
+        <!-- The notice that goes by itself ("Đã thêm 45.000 ₫ · Ăn uống còn 1.240.000 ₫") -->
+        <Border x:Name="Toast" Classes="toast" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16,0,96,30" IsHitTestVisible="False"
                 IsVisible="{Binding HasToast}" core:Motion.EnterOnShow="True">
             <Grid ColumnDefinitions="Auto,*">
                 <ic:SymbolIcon Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource HelmSuccess}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Toast}" TextWrapping="Wrap" VerticalAlignment="Center" />
             </Grid>
         </Border>
+
+        <!-- While a card is carried on the phone: drop it here and it goes on the home screen as a widget -->
+        <Border x:Name="PinZone" Classes="pinzone" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="16,0,16,22" Height="76"
+                CornerRadius="20" BorderThickness="1.5" BorderBrush="{DynamicResource HelmGlassStrokeStrong}" Background="{DynamicResource HelmSheetBackground}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="18,0" VerticalAlignment="Center">
+                <ic:SymbolIcon x:Name="PinIcon" Symbol="Pin" FontSize="24" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock x:Name="PinTitle" Text="Thả vào đây để ghim ra màn hình chính" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="Thành widget thật trên điện thoại" Classes="muted" FontSize="12" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- The floating add: a quick sheet (amount and what for, a category, the day) -->
+        <Button x:Name="Fab" Classes="pill fab" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,40,28" Click="Fab_Click"
+                ToolTip.Tip="Thêm khoản chi hoặc tiền vào" AutomationProperties.Name="Thêm giao dịch">
+            <ic:SymbolIcon x:Name="FabIcon" Symbol="Add" FontSize="26" Foreground="{DynamicResource HelmPillForeground}" RenderTransformOrigin="50%,50%">
+                <ic:SymbolIcon.RenderTransform>
+                    <RotateTransform Angle="0">
+                        <RotateTransform.Transitions>
+                            <Transitions><DoubleTransition Property="Angle" Duration="0:0:0.25" Easing="CubicEaseOut" /></Transitions>
+                        </RotateTransform.Transitions>
+                    </RotateTransform>
+                </ic:SymbolIcon.RenderTransform>
+            </ic:SymbolIcon>
+        </Button>
     </Panel>
 </UserControl>

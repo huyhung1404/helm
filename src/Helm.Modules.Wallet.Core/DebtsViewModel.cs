@@ -75,12 +75,12 @@ public sealed partial class DebtsViewModel : ObservableObject
     /// <summary>What the chosen kind means, under the kind buttons.</summary>
     public string NewKindHelp => (DebtEntryKind)Math.Clamp(NewKindIndex, 0, 2) switch
     {
-        DebtEntryKind.OwesMe => "You lent it: it adds to what they owe you.",
-        DebtEntryKind.IOwe => "You borrowed it: it adds to what you owe them.",
-        _ => "Money paid back: the balance goes back toward 0.",
+        DebtEntryKind.OwesMe => "Anh cho vay: cộng vào số họ nợ Anh.",
+        DebtEntryKind.IOwe => "Anh đi vay: cộng vào số Anh nợ họ.",
+        _ => "Tiền trả nợ: số dư nợ giảm dần về 0.",
     };
 
-    public string NewAmountHint => WalletText.TryParseAmount(NewAmount, out var a) ? "= " + WalletFormat.Money(a) : "Type 150k, 1.5tr";
+    public string NewAmountHint => WalletText.TryParseAmount(NewAmount, out var a) ? "= " + WalletFormat.Money(a) : "Gõ 150k, 1.5tr";
 
     partial void OnNewKindIndexChanged(int value) => OnPropertyChanged(nameof(NewKindHelp));
 
@@ -192,7 +192,7 @@ public sealed partial class DebtsViewModel : ObservableObject
     {
         if (!WalletText.TryParseAmount(NewAmount, out var amount))
         {
-            Say($"“{NewAmount}” is not an amount. Try 150000, 150.000, 150k or 1.5tr.");
+            Say($"“{NewAmount}” không phải số tiền. Thử 150000, 150.000, 150k hoặc 1.5tr.");
             return;
         }
         var kind = (DebtEntryKind)Math.Clamp(NewKindIndex, 0, KindNames.Count - 1);
@@ -202,7 +202,7 @@ public sealed partial class DebtsViewModel : ObservableObject
         ResetNew();
         Refresh();
         Host?.DismissPopupCommand.Execute(null);
-        Host?.ShowToast($"Added to the debt book: {person}");
+        Host?.ShowToast($"Đã ghi vào sổ nợ: {person}");
     }
 
     /// <summary>A problem: in the pop-up when one is open, else on the page.</summary>
@@ -217,7 +217,7 @@ public sealed partial class DebtsViewModel : ObservableObject
     {
         if (person.Trim().Length == 0)
         {
-            Message = "Who is it with? Type a name.";
+            Message = "Nợ với ai? Gõ tên.";
             return false;
         }
         return Try(() => _book.AddFromTransaction(transactionId, person, kind, note));
@@ -227,9 +227,9 @@ public sealed partial class DebtsViewModel : ObservableObject
 
     internal async Task DeleteEntryAsync(DebtPersonViewModel person, DebtEntryRow entry)
     {
-        var detail = $"{entry.KindText} {entry.AmountText} for {person.Name} will be removed from all your devices and the balance changes by that much.";
-        if (entry.FromTransaction) detail += " Its transaction goes back to the ones to categorize.";
-        if (!await _dialogs.ConfirmAsync("Delete this entry?", detail, "Delete")) return;
+        var detail = $"{entry.KindText} {entry.AmountText} với {person.Name} sẽ bị xoá trên mọi thiết bị của Anh, số dư nợ đổi đúng chừng đó.";
+        if (entry.FromTransaction) detail += " Giao dịch của khoản này quay về chờ gắn danh mục.";
+        if (!await _dialogs.ConfirmAsync("Xoá khoản này?", detail, "Xoá")) return;
         Try(() => _book.Delete(entry.Id));
     }
 
@@ -296,7 +296,7 @@ public sealed partial class DebtsViewModel : ObservableObject
             OwedToMeText = WalletFormat.Money(owedToMe);
             IOweText = WalletFormat.Money(iOwe);
             NetText = DebtFormat.Balance(owedToMe - iOwe);
-            OpenSummary = owing.Count == 1 ? "1 person" : $"{owing.Count} people";
+            OpenSummary = $"{owing.Count} người";
             OnPropertyChanged(nameof(HasPeople));
             OnPropertyChanged(nameof(HasNoPeople));
             OnPropertyChanged(nameof(HasSettled));
@@ -311,7 +311,7 @@ public sealed partial class DebtsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not refresh the debt book");
-            Message = "Could not read your debts. Try again in a moment.";
+            Message = "Không đọc được sổ nợ. Anh thử lại sau giây lát.";
         }
     }
 
@@ -424,11 +424,11 @@ public sealed partial class DebtPersonViewModel : ObservableObject
     private void AddEntry() => _owner.OpenAddFor(this);
 
     /// <summary>"Nam owes you", "You owe Linh", "All settled": under the balance in the pop-up.</summary>
-    public string VerbText => IsSettled ? "All settled" : OwedToMe ? $"{Name} owes you" : $"You owe {Name}";
+    public string VerbText => IsSettled ? "Đã xong" : OwedToMe ? $"{Name} nợ Anh" : $"Anh nợ {Name}";
 
     /// <summary>"Due in 3 days", "Overdue by 2 days", "No due date" or "Settled …": the pop-up's line under the name.</summary>
-    public string DueText => _person.SettledAt is { } at ? "Settled " + DebtFormat.WhenRelative(at, _now)
-        : Due is { } due ? DebtFormat.Due(due, _person.HasDueTime, _now) : IsSettled ? "Settled" : "No due date";
+    public string DueText => _person.SettledAt is { } at ? "Đã xong " + DebtFormat.WhenRelative(at, _now)
+        : Due is { } due ? DebtFormat.Due(due, _person.HasDueTime, _now) : IsSettled ? "Đã xong" : "Không có hạn";
 
     public string Initial => Name.Length > 0 ? char.ToUpper(Name[0], CultureInfo.CurrentCulture).ToString() : "?";
 
@@ -439,7 +439,7 @@ public sealed partial class DebtPersonViewModel : ObservableObject
     public bool IsSettled => _person.SettledAt is not null || _person.IsSettled;
 
     /// <summary>"+1,500,000 ₫" when they owe the user, "−200,000 ₫" when the user owes them, "Settled" at 0.</summary>
-    public string BalanceText => IsSettled ? "Settled" : DebtFormat.Balance(_person.Balance);
+    public string BalanceText => IsSettled ? "Đã xong" : DebtFormat.Balance(_person.Balance);
 
     public bool OwedToMe => !IsSettled && _person.Balance > 0;
 
@@ -455,10 +455,10 @@ public sealed partial class DebtPersonViewModel : ObservableObject
         get
         {
             var parts = new List<string>();
-            if (_person.SettledAt is { } at) parts.Add("Settled " + DebtFormat.WhenRelative(at, _now));
-            else if (OwedToMe) parts.Add("Owes me");
-            else if (IOwe) parts.Add("I owe");
-            parts.Add(_person.Entries.Count == 1 ? "1 entry" : $"{_person.Entries.Count} entries");
+            if (_person.SettledAt is { } at) parts.Add("Đã xong " + DebtFormat.WhenRelative(at, _now));
+            else if (OwedToMe) parts.Add("Nợ Anh");
+            else if (IOwe) parts.Add("Anh nợ");
+            parts.Add($"{_person.Entries.Count} khoản");
             if (Due is { } due) parts.Add(DebtFormat.Due(due, _person.HasDueTime, _now));
             return string.Join(" · ", parts);
         }

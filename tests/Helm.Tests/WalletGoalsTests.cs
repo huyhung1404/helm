@@ -134,7 +134,7 @@ public sealed class WalletGoalsTests : IDisposable
         vm.ShowGoalsCommand.Execute(null);
         Assert.True(vm.IsGoalsView);
         Assert.False(vm.IsMoneyView);
-        Assert.Equal("4,350,000 ₫ set aside in 1 goal · still yours", goals.SetAsideText.Replace('.', ','));
+        Assert.Equal("4,350,000 ₫ để dành trong 1 Goal · vẫn là tiền của Anh", goals.SetAsideText.Replace('.', ','));
 
         vm.ShowGoal(pc);
         Assert.Equal(WalletPopup.Goal, vm.Popup);
@@ -167,11 +167,11 @@ public sealed class WalletGoalsTests : IDisposable
 
         var first = GoalWidgetModel.Build(_goals, null, T0, Ict)!;
         Assert.Equal((pc, "33%", false), (first.Id, first.PercentText, first.IsReady));
-        Assert.StartsWith("~665K", first.PaceShort.Replace(',', '.').Replace("665.0K", "665K"), StringComparison.Ordinal);
+        Assert.StartsWith("~665k", first.PaceShort, StringComparison.Ordinal);
 
         var chosen = GoalWidgetModel.Build(_goals, keyboard, T0, Ict)!;
         Assert.True(chosen.IsReady);
-        Assert.Equal("Enough saved", chosen.LeftShort);
+        Assert.Equal("Đã đủ tiền", chosen.LeftShort);
         _goals.Buy(keyboard, 1_850_000, null, Ict);
         Assert.Equal(pc, GoalWidgetModel.Build(_goals, keyboard, T0, Ict)!.Id);
     }

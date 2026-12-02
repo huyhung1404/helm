@@ -21,7 +21,7 @@ internal sealed class WindowsWalletPageHost(WalletViewModel viewModel) : IWallet
     {
     }
 
-    public string QuickCaptureHint => "In Quick Capture (Win+Alt+N), type /s 50k coffee for money out or /s +2tr bonus for money in.";
+    public string QuickCaptureHint => "Trong Quick Capture (Win+Alt+N), gõ /s 50k cà phê để ghi chi hoặc /s +2tr thưởng để ghi thu.";
 
     public void ExportCsv(string csv) => _ = ExportCsvAsync(csv);
 

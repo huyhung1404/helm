@@ -33,7 +33,7 @@ public sealed record BudgetStatus(decimal Budget, decimal Spent, decimal Left, i
 /// <summary>The statistics of the Wallet pages and widget. Pure functions over the transactions, tested in the core.</summary>
 public static class WalletStats
 {
-    public const string UncategorizedName = "To categorize";
+    public const string UncategorizedName = "Chờ gắn danh mục";
 
     public static MonthSummary Month(IEnumerable<SyncedItem<WalletTransaction>> transactions, IReadOnlyList<CategoryInfo> categories,
         DateOnly month, DateTimeOffset now, TimeZoneInfo zone)

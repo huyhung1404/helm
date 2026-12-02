@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.BillSheet"
+             x:DataType="vm:BillsViewModel">
+
+    <!-- A bill opened from its card (or a new one from the add card): this month paid or not, "Đã trả" (asks how much
+         when it varies), edit, delete; what the last Đã trả did, with Hoàn tác. -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+    </UserControl.Styles>
+
+    <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="44" Height="44" CornerRadius="13" Margin="0,0,12,0" Background="{DynamicResource HelmGlassHover}" VerticalAlignment="Top">
+                <ic:SymbolIcon Symbol="Receipt" FontSize="22" Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Classes="eyebrow" Text="HOÁ ĐƠN" />
+                <TextBlock x:Name="Title" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="Detail" Classes="muted" FontSize="13" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="2" Classes="chip" VerticalAlignment="Top" Click="Close_Click" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <!-- What the last Đã trả or Xoá did, with Hoàn tác -->
+        <Border Classes="glass" Padding="12,6,6,6" IsVisible="{Binding HasMessage}" core:Motion.EnterOnShow="True">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="act" Margin="6,0,0,0" Content="Hoàn tác" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+            </Grid>
+        </Border>
+
+        <!-- The bill: pay, edit, delete -->
+        <StackPanel x:Name="RowPart" Spacing="10" IsVisible="{Binding !IsEditing}">
+            <Grid x:Name="AskAmount" ColumnDefinitions="*,Auto" ColumnSpacing="8" core:Motion.EnterOnShow="True">
+                <TextBox x:Name="PayBox" Classes="glass amount" FontSize="15" PlaceholderText="Tháng này bao nhiêu? 450k" AutomationProperties.Name="Tháng này bao nhiêu" />
+                <Button Grid.Column="1" Classes="ghost" Content="Huỷ" Click="CancelPay_Click" />
+            </Grid>
+            <Button x:Name="PayButton" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Pay_Click">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <ic:SymbolIcon Symbol="Checkmark" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Đã trả tháng này" Foreground="{DynamicResource HelmPillForeground}" />
+                </StackPanel>
+            </Button>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Edit_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="Edit" FontSize="14" />
+                        <TextBlock Text="Sửa" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Delete_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
+                        <TextBlock Text="Xoá" Foreground="{DynamicResource HelmDanger}" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <!-- Add or edit: the name, the amount (empty: it varies), the day it is due -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsEditing}" core:Motion.EnterOnShow="True">
+            <TextBox Classes="glass" Text="{Binding FormName}" PlaceholderText="Tên, ví dụ Tiền điện" MaxLength="60" AutomationProperties.Name="Tên hoá đơn" />
+            <Grid ColumnDefinitions="*,96" ColumnSpacing="8">
+                <TextBox Classes="glass amount" FontSize="14" FontWeight="Normal" Text="{Binding FormAmount}" PlaceholderText="Số tiền (trống: mỗi tháng một khác)"
+                         AutomationProperties.Name="Số tiền mỗi tháng" />
+                <TextBox Grid.Column="1" Classes="glass" Text="{Binding FormDayText}" PlaceholderText="Ngày" MaxLength="2" ToolTip.Tip="Ngày tới hạn trong tháng"
+                         AutomationProperties.Name="Ngày tới hạn" />
+            </Grid>
+            <TextBlock Text="{Binding FormAmountHint}" Classes="hint" Margin="2,0,0,0" />
+            <TextBlock Text="{Binding FormProblem}" Classes="muted late" IsVisible="{Binding HasFormProblem}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Huỷ" Click="CancelEdit_Click" />
+                <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" Content="Lưu" Click="Save_Click" />
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

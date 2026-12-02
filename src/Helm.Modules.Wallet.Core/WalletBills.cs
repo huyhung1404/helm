@@ -106,13 +106,13 @@ public sealed class BillBook
     public string Add(string name, decimal? amount, int dueDay, string? categoryId = null)
     {
         name = DebtLedger.Clean(name);
-        if (name.Length == 0) throw new ArgumentException("Name the bill.", nameof(name));
-        if (dueDay is < 1 or > 31) throw new ArgumentException("The due day is 1 to 31.", nameof(dueDay));
-        if (amount is { } a && (a <= 0 || a > WalletLimits.MaxAmount)) throw new ArgumentException("That amount is not a bill's.", nameof(amount));
+        if (name.Length == 0) throw new ArgumentException("Đặt tên cho hoá đơn.", nameof(name));
+        if (dueDay is < 1 or > 31) throw new ArgumentException("Ngày hạn từ 1 đến 31.", nameof(dueDay));
+        if (amount is { } a && (a <= 0 || a > WalletLimits.MaxAmount)) throw new ArgumentException("Số tiền này không hợp lệ cho hoá đơn.", nameof(amount));
         lock (_gate)
         {
             if (Find(name) is { } existing && TextSearch.Fold(existing.Value.Name) == TextSearch.Fold(name))
-                throw new InvalidOperationException($"There is already a bill {existing.Value.Name}.");
+                throw new InvalidOperationException($"Đã có hoá đơn {existing.Value.Name}.");
             var today = WalletFormat.LocalDay(Now, TimeZoneInfo.Local);
             var month = new DateOnly(today.Year, today.Month, 1);
             var bill = new WalletBill { Name = WalletLimits.Clip(name, WalletLimits.Note), Amount = amount, DueDay = dueDay, CategoryId = categoryId, CreatedAt = Now };
@@ -124,14 +124,14 @@ public sealed class BillBook
     public void Update(string id, string name, decimal? amount, int dueDay)
     {
         name = DebtLedger.Clean(name);
-        if (name.Length == 0) throw new ArgumentException("Name the bill.", nameof(name));
-        if (dueDay is < 1 or > 31) throw new ArgumentException("The due day is 1 to 31.", nameof(dueDay));
-        if (amount is { } a && (a <= 0 || a > WalletLimits.MaxAmount)) throw new ArgumentException("That amount is not a bill's.", nameof(amount));
+        if (name.Length == 0) throw new ArgumentException("Đặt tên cho hoá đơn.", nameof(name));
+        if (dueDay is < 1 or > 31) throw new ArgumentException("Ngày hạn từ 1 đến 31.", nameof(dueDay));
+        if (amount is { } a && (a <= 0 || a > WalletLimits.MaxAmount)) throw new ArgumentException("Số tiền này không hợp lệ cho hoá đơn.", nameof(amount));
         lock (_gate)
         {
-            var bill = _bills.Get(id) ?? throw new InvalidOperationException("That bill no longer exists.");
+            var bill = _bills.Get(id) ?? throw new InvalidOperationException("Hoá đơn này không còn nữa.");
             if (_bills.All().Any(b => b.Id != id && TextSearch.Fold(b.Value.Name) == TextSearch.Fold(name)))
-                throw new InvalidOperationException($"There is already a bill {name}.");
+                throw new InvalidOperationException($"Đã có hoá đơn {name}.");
             _bills.Upsert(id, bill with { Name = WalletLimits.Clip(name, WalletLimits.Note), Amount = amount, DueDay = dueDay });
         }
     }
@@ -150,8 +150,8 @@ public sealed class BillBook
     {
         lock (_gate)
         {
-            var bill = _bills.Get(id) ?? throw new InvalidOperationException("That bill no longer exists.");
-            var paid = amount ?? bill.Amount ?? throw new InvalidOperationException($"{bill.Name} changes every month: how much was it?");
+            var bill = _bills.Get(id) ?? throw new InvalidOperationException("Hoá đơn này không còn nữa.");
+            var paid = amount ?? bill.Amount ?? throw new InvalidOperationException($"{bill.Name} mỗi tháng một khác: lần này hết bao nhiêu?");
             var at = when ?? Now;
             var day = WalletFormat.LocalDay(at, TimeZoneInfo.Local);
             var here = new DateOnly(day.Year, day.Month, 1);
@@ -159,7 +159,7 @@ public sealed class BillBook
                 .Where(m => !bill.PaidMonths.Contains(m))
                 .OrderBy(m => Math.Abs(bill.DueIn(m).DayNumber - day.DayNumber)).ThenBy(m => m)
                 .First();
-            if (bill.PaidMonths.Contains(paidFor)) throw new InvalidOperationException($"{bill.Name} is already paid for {paidFor:MMMM}.");
+            if (bill.PaidMonths.Contains(paidFor)) throw new InvalidOperationException($"{bill.Name} đã trả cho tháng {paidFor.Month}.");
             var transaction = _wallet.AddManual(-paid, bill.Name, at, bill.CategoryId ?? _wallet.SureCategory(bill.Name, -paid));
             _bills.Upsert(id, bill with
             {

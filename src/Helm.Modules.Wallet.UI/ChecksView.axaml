@@ -1,0 +1,227 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:ui="using:Helm.Modules.Wallet.Ui"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.ChecksView"
+             x:DataType="vm:ChecksViewModel">
+
+    <!-- Kiểm kê: for each account what Helm counts (the last stock-take + the transactions since) against what is really
+         there; a difference is written down right in its row (a few transactions, or the rest in one tap); Lưu makes the
+         counted money the new starting point. -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+        <Style Selector="Border.checkrow.matched">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="Border.checkrow.short">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="Border.difftag">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Background" Value="{DynamicResource HelmPillBackground}" />
+        </Style>
+        <Style Selector="Border.difftag TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource HelmPillForeground}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.difftag.ok">
+            <Setter Property="Background" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="Border.difftag.bad">
+            <Setter Property="Background" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="Border.difftag.ok TextBlock">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Border.difftag.bad TextBlock">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Helm.Modules.Wallet.UI/WalletTemplates.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Classes="display" Text="Kiểm kê" Margin="0,22,0,4" />
+        <TextBlock Classes="muted" FontSize="14" Margin="0,0,0,18" TextWrapping="Wrap">
+            <Run Text="{Binding LastText}" /><Run Text=" · Nhập số tiền đang có trong từng tài khoản, Helm so với số đã ghi." />
+        </TextBlock>
+
+        <!-- The whole picture: what Helm counts, what is there, the difference -->
+        <Border Classes="glass hero" Padding="22,18" Margin="0,0,0,16">
+            <Grid x:Name="Totals" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="eyebrow" Text="HELM ĐÃ GHI" />
+                    <TextBlock Classes="stat" Text="{Binding ExpectedTotalText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Classes="eyebrow" Text="THỰC CÓ" />
+                    <TextBlock Classes="stat" Text="{Binding ActualTotalText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel x:Name="GapPart" Grid.Column="2" Spacing="2">
+                    <TextBlock Classes="eyebrow" Text="CHÊNH LỆCH" />
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ic:SymbolIcon Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="22" Margin="0,0,6,0" Foreground="{DynamicResource HelmSuccess}"
+                                       IsVisible="{Binding AllMatched}" VerticalAlignment="Center" core:Motion.EnterOnShow="True" />
+                        <TextBlock Grid.Column="1" Classes="stat" Classes.danger="{Binding GapTotalIsShort}" Text="{Binding GapTotalText}" TextWrapping="Wrap" FontSize="20" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Money held in goals is still in the accounts: counted as it is, never taken off -->
+        <Border Classes="glass" Padding="16,10" Margin="0,0,0,16" IsVisible="{Binding HasGoalsHeld}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <ic:SymbolIcon Symbol="Savings" FontSize="20" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center">
+                    <Run Text="{Binding GoalsHeldText}" FontWeight="SemiBold" /><Run Text=": vẫn nằm trong các tài khoản dưới đây, Helm đã tính. Anh đếm cả số tiền đó, đừng trừ ra." />
+                </TextBlock>
+            </Grid>
+        </Border>
+
+        <!-- Every transaction waiting for a category: a stock-take is a good moment to file them -->
+        <StackPanel x:Name="ToTagPart" Margin="0,0,0,18">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,0,0,4">
+                <TextBlock Classes="head" Text="Chờ gắn danh mục" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="tag accent" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock x:Name="ToTagCount" /></Border>
+            </Grid>
+            <TextBlock Classes="muted" FontSize="13" Margin="2,0,0,12" TextWrapping="Wrap"
+                       Text="Khoản thiếu ghi lúc kiểm kê cũng chờ ở đây. Chạm một danh mục để gắn, chạm giao dịch để làm việc khác." />
+            <ItemsControl x:Name="ToTagList" ItemTemplate="{StaticResource ToCategorizeCard}" />
+            <TextBlock x:Name="ToTagMore" Classes="muted" FontSize="12" Margin="2,0,0,0" />
+        </StackPanel>
+
+        <!-- One card per account -->
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CheckRow">
+                    <Border Classes="glass checkrow" Classes.matched="{Binding IsMatched}" Classes.short="{Binding IsShort}" Padding="16,14">
+                        <StackPanel Spacing="12">
+                            <!-- Which account, and what Helm counts -->
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                <Border Classes="tile">
+                                    <ic:SymbolIcon Symbol="{Binding Icon, Converter={x:Static ui:WalletConverters.Symbol}}" FontSize="20" Foreground="{DynamicResource HelmEyebrow}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SinceText}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="0">
+                                    <TextBlock Text="Helm đã ghi" Classes="muted" FontSize="11" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding ExpectedText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- What is really there, and the difference -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <TextBox Classes="glass amount" FontSize="16" Text="{Binding ActualText}" PlaceholderText="Số tiền thật, ví dụ 3.450.000"
+                                         AutomationProperties.Name="{Binding Name, StringFormat='Số tiền thật trong {0}'}" />
+                                <Border Grid.Column="1" Classes="difftag" Classes.ok="{Binding IsMatched}" Classes.bad="{Binding IsShort}" VerticalAlignment="Center"
+                                        IsVisible="{Binding HasActual}" core:Motion.EnterOnShow="True">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <ic:SymbolIcon Symbol="Checkmark" FontSize="13" IsVisible="{Binding IsMatched}" Foreground="White" />
+                                        <TextBlock Text="{Binding DiffText}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Both amounts on one scale -->
+                            <StackPanel Spacing="5" IsVisible="{Binding HasActual}">
+                                <ui:FlowBar Height="6" Value="{Binding ExpectedShare}" Maximum="1" Tone="Muted" ToolTip.Tip="Helm đã ghi" />
+                                <ui:FlowBar Height="6" Value="{Binding ActualShare}" Maximum="1" Tone="Accent" ToolTip.Tip="Thực có" />
+                            </StackPanel>
+
+                            <!-- A difference: write down what is missing, right here -->
+                            <StackPanel Spacing="8" IsVisible="{Binding HasGap}" core:Motion.EnterOnShow="True" core:Motion.FromTop="True">
+                                <Border Classes="glass" Padding="14,6,6,6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Classes="bare" Text="{Binding MoveText}" PlaceholderText="Khoản còn thiếu: 45k cà phê, +200k tiền vào — Enter"
+                                                 VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ghi một khoản vào {0}'}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding AddMoveCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                        <Button Grid.Column="1" Classes="pill" Width="36" Height="36" MinHeight="36" Padding="0" Command="{Binding AddMoveCommand}"
+                                                ToolTip.Tip="Ghi khoản này" AutomationProperties.Name="Ghi khoản này">
+                                            <ic:SymbolIcon Symbol="Add" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding WriteRestCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ic:SymbolIcon Symbol="ArrowDownload" FontSize="14" />
+                                        <TextBlock Text="{Binding RestText}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Another account (MoMo, a piggy bank) -->
+        <Border Classes="glass" Padding="14,6,6,6" Margin="0,12,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ic:SymbolIcon Symbol="Wallet" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Classes="bare" Text="{Binding NewAccountName}" PlaceholderText="Thêm tài khoản khác: MoMo, heo đất… — Enter" MaxLength="60"
+                         VerticalAlignment="Center" AutomationProperties.Name="Tên tài khoản mới">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding AddAccountCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="2" Classes="chip" Command="{Binding AddAccountCommand}" ToolTip.Tip="Thêm tài khoản" AutomationProperties.Name="Thêm tài khoản">
+                    <ic:SymbolIcon Symbol="Add" FontSize="16" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <TextBlock Text="{Binding Problem}" Classes="muted late" Margin="2,10,0,0" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" />
+
+        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,16,0,0" IsEnabled="{Binding CanSave}" Command="{Binding SaveCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                <ic:SymbolIcon Symbol="Save" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                <TextBlock Text="{Binding SaveText}" Foreground="{DynamicResource HelmPillForeground}" />
+            </StackPanel>
+        </Button>
+        <TextBlock Classes="muted" FontSize="12" Margin="2,8,0,0" TextWrapping="Wrap"
+                   Text="Lưu: số Anh vừa nhập thành mốc mới. Lần sau Helm tính từ mốc này cộng các giao dịch sau đó." />
+
+        <!-- The stock-takes before -->
+        <StackPanel Margin="0,28,0,0" IsVisible="{Binding HasHistory}">
+            <TextBlock Classes="head" Text="Các lần trước" Margin="0,0,0,10" />
+            <Border Classes="glass" Padding="16,6">
+                <ItemsControl ItemsSource="{Binding History}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CheckHistoryRow">
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="{Binding When}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Total}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

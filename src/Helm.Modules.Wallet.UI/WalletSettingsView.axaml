@@ -17,9 +17,9 @@
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
                 <TextBlock Classes="eyebrow" Text="WALLET" />
-                <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Cài đặt" FontSize="22" FontWeight="SemiBold" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close settings">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng cài đặt">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
@@ -27,10 +27,10 @@
         <!-- On or off: off keeps every transaction (read only) and stops saving new ones -->
         <Border Classes="glass">
             <DockPanel>
-                <ToggleSwitch x:Name="EnableSwitch" DockPanel.Dock="Right" OnContent="" OffContent="" AutomationProperties.Name="Wallet on or off" />
+                <ToggleSwitch x:Name="EnableSwitch" DockPanel.Dock="Right" OnContent="" OffContent="" AutomationProperties.Name="Bật hoặc tắt Wallet" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Wallet is on" Classes="head" />
-                    <TextBlock Text="Off keeps your transactions, debts and goals but makes them read only, and stops saving new ones." Classes="secondary" />
+                    <TextBlock Text="Wallet đang bật" Classes="head" />
+                    <TextBlock Text="Tắt thì vẫn giữ giao dịch, nợ và goals nhưng chỉ xem được, và không lưu khoản mới." Classes="secondary" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -40,48 +40,48 @@
             <Grid ColumnDefinitions="Auto,*">
                 <ic:SymbolIcon Symbol="Phone" FontSize="20" Margin="0,0,12,0" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="Bank notifications are read on your phone" Classes="head" />
+                    <TextBlock Text="Thông báo ngân hàng được đọc trên điện thoại" Classes="head" />
                     <TextBlock Classes="secondary"
-                               Text="Helm on your Android phone reads Techcombank's and ACB's balance notifications (their apps or SMS) and saves each transaction; they sync here. Set it up in Wallet's settings on the phone." />
+                               Text="Helm trên điện thoại Android đọc thông báo số dư của Techcombank và ACB (ứng dụng hoặc SMS) và lưu từng giao dịch; chúng đồng bộ về đây. Cài đặt trong phần cài đặt Wallet trên điện thoại." />
                 </StackPanel>
             </Grid>
         </Border>
         <Border Classes="glass" IsVisible="{Binding CanListen}">
             <StackPanel Spacing="12">
                 <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ListenEnabled}" OnContent="" OffContent="" AutomationProperties.Name="Read bank notifications" />
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ListenEnabled}" OnContent="" OffContent="" AutomationProperties.Name="Đọc thông báo ngân hàng" />
                     <StackPanel VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="Read bank notifications" Classes="head" />
+                        <TextBlock Text="Đọc thông báo ngân hàng" Classes="head" />
                         <TextBlock Classes="secondary"
-                                   Text="Each balance change your bank's app or SMS tells you about is saved as a transaction, once. Only the banks below are read; nothing leaves your devices except through Helm's encrypted sync." />
+                                   Text="Mỗi lần ứng dụng hay SMS ngân hàng báo số dư thay đổi được lưu thành một giao dịch, một lần. Chỉ đọc các ngân hàng dưới đây; không gì rời thiết bị của Anh ngoài đồng bộ mã hoá của Helm." />
                     </StackPanel>
                 </DockPanel>
                 <StackPanel Spacing="12" IsEnabled="{Binding ListenEnabled}">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Notification access" />
+                        <TextBlock Text="Quyền đọc thông báo" />
                         <TextBlock Text="{Binding AccessText}" Classes="secondary" Classes.accent="{Binding HasNotificationAccess}" />
-                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Open notification access" Command="{Binding OpenNotificationAccessCommand}" />
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Mở quyền đọc thông báo" Command="{Binding OpenNotificationAccessCommand}" />
                     </StackPanel>
                     <StackPanel Spacing="8">
-                        <TextBlock Text="If Android says “Restricted setting”" />
+                        <TextBlock Text="Nếu Android báo “Cài đặt bị hạn chế”" />
                         <TextBlock Classes="secondary"
-                                   Text="Android 13 and later block notification access for apps installed from a file. First try turning Helm on in Notification access and close the block message (Android only offers the next step after that). Then open App info, tap ⋮ (top right) → Allow restricted settings, confirm, and turn Helm on in Notification access again." />
+                                   Text="Android 13 trở lên chặn quyền đọc thông báo với ứng dụng cài từ file. Trước hết thử bật Helm trong Quyền đọc thông báo rồi đóng thông báo chặn (Android chỉ cho bước tiếp theo sau đó). Rồi mở Thông tin ứng dụng, chạm ⋮ (góc trên phải) → Cho phép cài đặt bị hạn chế, xác nhận, và bật lại Helm trong Quyền đọc thông báo." />
                         <TextBlock Classes="secondary"
-                                   Text="On Xiaomi, OPPO, Samsung and others, also set Battery to No restrictions (or turn on Autostart) in App info, or the phone may stop Helm from listening." />
-                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Open App info" Command="{Binding OpenAppDetailsCommand}" />
+                                   Text="Trên Xiaomi, OPPO, Samsung…, đặt thêm Pin thành Không hạn chế (hoặc bật Tự khởi chạy) trong Thông tin ứng dụng, không thì máy có thể chặn Helm." />
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Mở Thông tin ứng dụng" Command="{Binding OpenAppDetailsCommand}" />
                     </StackPanel>
                     <DockPanel>
                         <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding TechcombankEnabled}" OnContent="" OffContent="" AutomationProperties.Name="Techcombank" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Techcombank" />
-                            <TextBlock Text="The Techcombank Mobile app and SMS from Techcombank." Classes="secondary" />
+                            <TextBlock Text="Ứng dụng Techcombank Mobile và SMS từ Techcombank." Classes="secondary" />
                         </StackPanel>
                     </DockPanel>
                     <DockPanel>
                         <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AcbEnabled}" OnContent="" OffContent="" AutomationProperties.Name="ACB" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="ACB" />
-                            <TextBlock Text="The ACB ONE app and SMS from ACB." Classes="secondary" />
+                            <TextBlock Text="Ứng dụng ACB ONE và SMS từ ACB." Classes="secondary" />
                         </StackPanel>
                     </DockPanel>
                 </StackPanel>
@@ -91,34 +91,26 @@
         <!-- After a payment (the phone): the "What was it?" notification and what is filed by itself -->
         <Border Classes="glass" IsVisible="{Binding CanListen}">
             <StackPanel Spacing="12">
-                <TextBlock Text="After a payment" Classes="head" />
+                <TextBlock Text="Sau mỗi khoản chi" Classes="head" />
                 <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AskForCategory}" OnContent="" OffContent="" AutomationProperties.Name="Ask what it was" />
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AskForCategory}" OnContent="" OffContent="" AutomationProperties.Name="Hỏi đó là khoản gì" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Ask what it was" />
-                        <TextBlock Text="A quiet notification with the likeliest categories as buttons: one tap files it." Classes="secondary" />
+                        <TextBlock Text="Hỏi đó là khoản gì" />
+                        <TextBlock Text="Một thông báo im lặng có sẵn các danh mục dễ đúng nhất: một chạm là gắn." Classes="secondary" />
                     </StackPanel>
                 </DockPanel>
                 <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AutoCategorize}" OnContent="" OffContent="" AutomationProperties.Name="Categorize by itself" />
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AutoCategorize}" OnContent="" OffContent="" AutomationProperties.Name="Tự gắn danh mục" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Categorize by itself" />
-                        <TextBlock Text="A transaction with the same description as earlier ones you all put in one category goes there too, marked auto." Classes="secondary" />
+                        <TextBlock Text="Tự gắn danh mục" />
+                        <TextBlock Text="Giao dịch có mô tả giống các khoản trước Anh đều gắn một danh mục sẽ tự vào đó, đánh dấu tự động." Classes="secondary" />
                     </StackPanel>
                 </DockPanel>
                 <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AskForMissing}" OnContent="" OffContent="" AutomationProperties.Name="Ask about missing payments" />
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WarnFunds}" OnContent="" OffContent="" AutomationProperties.Name="Cảnh báo về funds" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Ask about missing payments" />
-                        <TextBlock Classes="secondary"
-                                   Text="Some banks say nothing about a payment made in their app (Techcombank). When the next balance shows money that moved without a notification, a notification offers to write it down." />
-                    </StackPanel>
-                </DockPanel>
-                <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WarnFunds}" OnContent="" OffContent="" AutomationProperties.Name="Warn about funds" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Warn about funds" />
-                        <TextBlock Text="A notification when a fund passes its warning share, is used up or goes over: once each, every month." Classes="secondary" />
+                        <TextBlock Text="Cảnh báo về funds" />
+                        <TextBlock Text="Báo khi một fund qua ngưỡng cảnh báo, hết hoặc vượt: mỗi lần một thông báo, mỗi tháng." Classes="secondary" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
@@ -128,12 +120,12 @@
         <Border Classes="glass">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Monthly budget" Classes="head" />
+                    <TextBlock Text="Ngân sách tháng" Classes="head" />
                     <TextBlock Classes="secondary"
-                               Text="What you mean to spend in a month at most: Wallet and its widget show what is left, and per day. Empty for none. While you have funds, they are the budget." />
+                               Text="Mức chi tối đa trong tháng: Wallet và widget hiện số còn lại, và mỗi ngày được bao nhiêu. Để trống nếu không dùng. Khi có funds thì funds là ngân sách." />
                 </StackPanel>
-                <TextBox Classes="glass amount" FontSize="15" FontWeight="Normal" Text="{Binding MonthlyBudgetText, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. 10tr"
-                         AutomationProperties.Name="Monthly budget">
+                <TextBox Classes="glass amount" FontSize="15" FontWeight="Normal" Text="{Binding MonthlyBudgetText, UpdateSourceTrigger=LostFocus}" PlaceholderText="ví dụ 10tr"
+                         AutomationProperties.Name="Ngân sách tháng">
                     <TextBox.InnerRightContent>
                         <TextBlock Text="₫" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" Margin="0,0,14,0" />
                     </TextBox.InnerRightContent>
@@ -145,9 +137,9 @@
         <Border Classes="glass">
             <StackPanel Spacing="12">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Categories" Classes="head" />
+                    <TextBlock Text="Danh mục" Classes="head" />
                     <TextBlock Classes="secondary"
-                               Text="Rename them, give them an icon and a colour (tap the icon), hide the ones you do not use, or add your own. Between my accounts counts neither as spending nor as money in." />
+                               Text="Đổi tên, chọn biểu tượng và màu (chạm vào biểu tượng), ẩn danh mục không dùng, hoặc thêm của riêng Anh. Chuyển giữa tài khoản không tính là chi hay thu." />
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding CategoryRows}">
                     <ItemsControl.ItemTemplate>
@@ -155,36 +147,36 @@
                             <StackPanel Spacing="8" Margin="0,0,0,8">
                                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
                                     <Button Classes="flat" Padding="1" Command="{Binding ToggleLookCommand}" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                            ToolTip.Tip="Change the icon and colour" AutomationProperties.Name="Change the icon and colour">
+                                            ToolTip.Tip="Đổi biểu tượng và màu" AutomationProperties.Name="Đổi biểu tượng và màu">
                                         <ui:CategoryBadge Icon="{Binding Icon}" Color="{Binding Color}" Size="38" />
                                     </Button>
                                     <TextBox Grid.Column="1" Classes="glass" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" KeyDown="Rename_KeyDown"
-                                             AutomationProperties.Name="Category name">
+                                             AutomationProperties.Name="Tên danh mục">
                                         <TextBox.InnerRightContent>
                                             <TextBlock Text="{Binding KindText, Converter={x:Static ui:WalletConverters.KindName}}" Classes="secondary" VerticalAlignment="Center" Margin="0,0,12,0" />
                                         </TextBox.InnerRightContent>
                                     </TextBox>
                                     <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsShown}" OnContent="" OffContent="" VerticalAlignment="Center"
-                                                  ToolTip.Tip="Shown in the pickers" AutomationProperties.Name="{Binding Name, StringFormat='Show {0}'}" />
+                                                  ToolTip.Tip="Hiện trong danh sách chọn" AutomationProperties.Name="{Binding Name, StringFormat='Hiện {0}'}" />
                                     <Button Grid.Column="3" Classes="chip" VerticalAlignment="Center" Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}"
-                                            ToolTip.Tip="Delete this category" AutomationProperties.Name="{Binding Name, StringFormat='Delete {0}'}">
+                                            ToolTip.Tip="Xoá danh mục này" AutomationProperties.Name="{Binding Name, StringFormat='Xoá {0}'}">
                                         <ic:SymbolIcon Symbol="Delete" FontSize="16" Foreground="{DynamicResource HelmDanger}" />
                                     </Button>
                                 </Grid>
                                 <Border Classes="glass" Margin="48,0,0,0" IsVisible="{Binding IsEditingLook}" core:Motion.EnterOnShow="True" core:Motion.FromTop="True">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="Colour" Classes="secondary" />
+                                        <TextBlock Text="Màu" Classes="secondary" />
                                         <ItemsControl ItemsSource="{Binding ColorChoices}">
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate DataType="vm:ColorChoice">
-                                                    <Button Classes="flat" Padding="3" Margin="0,0,4,4" Command="{Binding PickCommand}" CornerRadius="16" AutomationProperties.Name="Colour">
+                                                    <Button Classes="flat" Padding="3" Margin="0,0,4,4" Command="{Binding PickCommand}" CornerRadius="16" AutomationProperties.Name="Màu">
                                                         <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Color, Converter={x:Static ui:WalletConverters.Ink}}" />
                                                     </Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBlock Text="Icon" Classes="secondary" />
+                                        <TextBlock Text="Biểu tượng" Classes="secondary" />
                                         <ItemsControl ItemsSource="{Binding IconChoices}">
                                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
@@ -203,26 +195,26 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <TextBox Classes="glass" PlaceholderText="A new category" Text="{Binding NewCategoryName}" AutomationProperties.Name="New category name">
+                    <TextBox Classes="glass" PlaceholderText="Một danh mục mới" Text="{Binding NewCategoryName}" AutomationProperties.Name="Tên danh mục mới">
                         <TextBox.KeyBindings>
                             <KeyBinding Gesture="Enter" Command="{Binding AddCategoryCommand}" />
                         </TextBox.KeyBindings>
                     </TextBox>
                     <ComboBox Grid.Column="1" Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:WalletViewModel.KindNames}"
-                              SelectedIndex="{Binding NewCategoryKindIndex}" AutomationProperties.Name="New category kind" />
+                              SelectedIndex="{Binding NewCategoryKindIndex}" AutomationProperties.Name="Loại danh mục mới" />
                 </Grid>
-                <Button Classes="pill" HorizontalAlignment="Stretch" Content="Add category" Command="{Binding AddCategoryCommand}" />
+                <Button Classes="pill" HorizontalAlignment="Stretch" Content="Thêm danh mục" Command="{Binding AddCategoryCommand}" />
             </StackPanel>
         </Border>
 
         <!-- Display -->
         <Border Classes="glass">
             <StackPanel Spacing="6">
-                <TextBlock Text="Display" Classes="head" Margin="0,0,0,6" />
-                <TextBlock Text="Transactions shown at first" />
+                <TextBlock Text="Hiển thị" Classes="head" Margin="0,0,0,6" />
+                <TextBlock Text="Số giao dịch hiện lúc đầu" />
                 <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static core:ListPager.SizeNames}" SelectedIndex="{Binding TransactionPageIndex}"
-                          AutomationProperties.Name="Transactions shown at first" />
-                <TextBlock Text="The month's newest first; Show more adds as many again. Fewer keeps Wallet smooth to scroll." Classes="secondary" />
+                          AutomationProperties.Name="Số giao dịch hiện lúc đầu" />
+                <TextBlock Text="Mới nhất trong tháng trước; Xem thêm hiện thêm chừng ấy nữa. Ít hơn thì cuộn mượt hơn." Classes="secondary" />
             </StackPanel>
         </Border>
 
@@ -230,29 +222,29 @@
         <Border Classes="glass" IsVisible="{Binding HasWidget}">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Home-screen widget" Classes="head" />
+                    <TextBlock Text="Widget màn hình chính" Classes="head" />
                     <TextBlock Classes="secondary"
-                               Text="Your balance in a ring, with what you spent and earned today, this week, this month or in total. A red dot counts the transactions waiting for a category. You can also add it from the launcher's widget list." />
+                               Text="Số dư trong một vòng tròn, kèm chi và thu hôm nay, tuần này, tháng này hoặc tất cả. Chấm đỏ đếm giao dịch chờ gắn danh mục. Cũng có thể thêm từ danh sách widget của launcher." />
                 </StackPanel>
-                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Add to the home screen" Command="{Binding PinWidgetCommand}" IsVisible="{Binding CanPinWidget}" />
+                <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Thêm vào màn hình chính" Command="{Binding PinWidgetCommand}" IsVisible="{Binding CanPinWidget}" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="6">
-                    <TextBlock Text="Ring" />
-                    <TextBlock Grid.Column="1" Text="Text" />
+                    <TextBlock Text="Vòng" />
+                    <TextBlock Grid.Column="1" Text="Chữ" />
                     <ComboBox Grid.Row="1" Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:WalletViewModel.WidgetChartNames}" SelectedIndex="{Binding WidgetChartIndex}"
-                              AutomationProperties.Name="Widget ring" />
+                              AutomationProperties.Name="Vòng widget" />
                     <ComboBox Grid.Row="1" Grid.Column="1" Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:WalletViewModel.WidgetTextNames}"
-                              SelectedIndex="{Binding WidgetTextIndex}" AutomationProperties.Name="Widget text colour" />
+                              SelectedIndex="{Binding WidgetTextIndex}" AutomationProperties.Name="Màu chữ widget" />
                 </Grid>
-                <TextBlock Text="Background" />
+                <TextBlock Text="Nền" />
                 <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:WalletViewModel.WidgetBackgroundNames}" SelectedIndex="{Binding WidgetBackgroundIndex}"
-                          AutomationProperties.Name="Widget background" />
-                <TextBlock Text="{Binding WidgetOpacity, StringFormat='Opacity {0}%'}" />
-                <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding WidgetOpacity}" AutomationProperties.Name="Widget opacity" />
+                          AutomationProperties.Name="Nền widget" />
+                <TextBlock Text="{Binding WidgetOpacity, StringFormat='Độ đậm {0}%'}" />
+                <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding WidgetOpacity}" AutomationProperties.Name="Độ đậm widget" />
                 <DockPanel>
-                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WidgetHideBalance}" OnContent="" OffContent="" AutomationProperties.Name="Hide the balance" />
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WidgetHideBalance}" OnContent="" OffContent="" AutomationProperties.Name="Ẩn số dư" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Hide the balance" />
-                        <TextBlock Text="Dots instead of the balance, for anyone who sees your home screen." Classes="secondary" />
+                        <TextBlock Text="Ẩn số dư" />
+                        <TextBlock Text="Hiện dấu chấm thay cho số dư, phòng người khác nhìn màn hình chính." Classes="secondary" />
                     </StackPanel>
                 </DockPanel>
             </StackPanel>
@@ -265,13 +257,13 @@
         <Border Classes="glass">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Try a notification" Classes="head" />
-                    <TextBlock Text="Paste a bank notification to see what Helm reads in it: the amount, the balance, the account and the description." Classes="secondary" />
+                    <TextBlock Text="Thử một thông báo" Classes="head" />
+                    <TextBlock Text="Dán một thông báo ngân hàng để xem Helm đọc được gì: số tiền, số dư, tài khoản và mô tả." Classes="secondary" />
                 </StackPanel>
                 <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:WalletViewModel.TestBankNames}" SelectedIndex="{Binding TestBankIndex}"
-                          AutomationProperties.Name="Bank" />
+                          AutomationProperties.Name="Ngân hàng" />
                 <TextBox Classes="glass" Text="{Binding TestText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64"
-                         PlaceholderText="TK 1903xxxx0123 So tien GD:-150,000 So du:1,234,567 THANH TOAN QR…" AutomationProperties.Name="Notification text" />
+                         PlaceholderText="TK 1903xxxx0123 So tien GD:-150,000 So du:1,234,567 THANH TOAN QR…" AutomationProperties.Name="Nội dung thông báo" />
                 <Border Classes="glass" IsVisible="{Binding HasTestResult}" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                     <Grid ColumnDefinitions="Auto,*">
                         <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="16" Margin="0,0,8,0" Foreground="{DynamicResource HelmSuccess}" IsVisible="{Binding TestOk}" VerticalAlignment="Top" />
@@ -284,11 +276,11 @@
         <Border Classes="glass" IsVisible="{Binding CanListen}">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Notifications Helm could not read" Classes="head" />
+                    <TextBlock Text="Thông báo Helm chưa đọc được" Classes="head" />
                     <TextBlock Classes="secondary"
-                               Text="Your bank's notifications that talk about money but that Helm did not understand, kept on this phone only. Copy one and add it by hand." />
+                               Text="Thông báo ngân hàng nói về tiền mà Helm chưa hiểu, chỉ giữ trên điện thoại này. Sao chép một cái rồi ghi tay." />
                 </StackPanel>
-                <TextBlock Text="None." Classes="secondary" IsVisible="{Binding !HasUnread}" />
+                <TextBlock Text="Chưa có." Classes="secondary" IsVisible="{Binding !HasUnread}" />
                 <ItemsControl ItemsSource="{Binding Unread}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="vm:UnreadRow">
@@ -301,7 +293,7 @@
                                         </TextBlock>
                                         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                                     </StackPanel>
-                                    <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Copy" Command="{Binding CopyCommand}" />
+                                    <Button Classes="ghost" HorizontalAlignment="Stretch" Content="Sao chép" Command="{Binding CopyCommand}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -310,7 +302,7 @@
                 <Button Classes="ghost" HorizontalAlignment="Stretch" Command="{Binding ClearUnreadCommand}" IsVisible="{Binding HasUnread}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
-                        <TextBlock Text="Clear the list" Foreground="{DynamicResource HelmDanger}" />
+                        <TextBlock Text="Xoá danh sách" Foreground="{DynamicResource HelmDanger}" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -320,13 +312,13 @@
         <Border Classes="glass">
             <StackPanel Spacing="10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Export" Classes="head" />
-                    <TextBlock Text="Every transaction with its date, amount, category, description, bank and note, as CSV for a spreadsheet." Classes="secondary" />
+                    <TextBlock Text="Xuất" Classes="head" />
+                    <TextBlock Text="Mọi giao dịch kèm ngày, số tiền, danh mục, mô tả, ngân hàng và ghi chú, dạng CSV cho bảng tính." Classes="secondary" />
                 </StackPanel>
                 <Button x:Name="ExportButton" Classes="ghost" HorizontalAlignment="Stretch">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ic:SymbolIcon Symbol="TableSimple" FontSize="14" />
-                        <TextBlock x:Name="ExportText" Text="Export…" />
+                        <TextBlock x:Name="ExportText" Text="Xuất…" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -335,7 +327,7 @@
             <Grid ColumnDefinitions="Auto,*">
                 <ic:SymbolIcon Symbol="Flash" FontSize="18" Margin="0,0,12,0" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" Spacing="2">
-                    <TextBlock Text="Add spending from anywhere" Classes="head" />
+                    <TextBlock Text="Ghi chi tiêu từ bất cứ đâu" Classes="head" />
                     <TextBlock x:Name="QuickCaptureText" Classes="secondary" />
                 </StackPanel>
             </Grid>
@@ -345,6 +337,6 @@
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
         </Border>
 
-        <Button x:Name="DoneButton" Classes="pill" HorizontalAlignment="Stretch" Content="Done" />
+        <Button x:Name="DoneButton" Classes="pill" HorizontalAlignment="Stretch" Content="Xong" />
     </StackPanel>
 </UserControl>

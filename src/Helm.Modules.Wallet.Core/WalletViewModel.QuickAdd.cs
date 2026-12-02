@@ -19,11 +19,12 @@ public sealed partial class WalletViewModel
         get
         {
             if (QuickText.Trim().Length == 0) return "";
-            if (!SpendCaptureTarget.TryRead(QuickText, out var amount, out var description)) return "Start with the amount, e.g. 45k cà phê, or +2tr for money in.";
-            var category = _store.SureCategory(description, amount) is { } id ? _store.Category(id)?.Name : null;
-            var parts = new List<string> { $"{(amount < 0 ? "Spending" : "Money in")} {WalletFormat.Money(Math.Abs(amount))}" };
+            if (!SpendCaptureTarget.TryRead(QuickText, out var amount, out var description)) return "Bắt đầu bằng số tiền, ví dụ 45k cà phê, hoặc +2tr khi là tiền vào.";
+            amount = QuickSigned(amount);
+            var category = QuickCategory(description, amount) is { } id ? _store.Category(id)?.Name : null;
+            var parts = new List<string> { $"{(amount < 0 ? "Chi" : "Thu")} {WalletFormat.Money(Math.Abs(amount))}" };
             if (description.Length > 0) parts.Add(description);
-            parts.Add(category ?? "to categorize");
+            parts.Add(category ?? "chờ gắn danh mục");
             return string.Join(" · ", parts);
         }
     }
@@ -52,20 +53,29 @@ public sealed partial class WalletViewModel
         }
         try
         {
-            var category = _store.SureCategory(description, amount);
-            _store.AddManual(amount, description, _store.Now, category);
+            amount = QuickSigned(amount);
+            var category = QuickCategory(description, amount);
+            var when = QuickWhen;
+            _store.AddManual(amount, description, when, category);
             QuickText = "";
+            _quickCategoryId = null;
+            QuickDaysAgo = 0;
             Message = null;
-            // Added now: the current month shows it.
-            _month = WalletFormat.MonthOf(_store.Now, _zone);
+            // Added now: the month it went in shows it.
+            _month = WalletFormat.MonthOf(when, _zone);
             Refresh();
-            ShowToast($"Added {WalletFormat.Money(Math.Abs(amount))}" + (category is { } c ? FundNote(c) : ""));
+            RefreshQuickPicks();
+            ShowToast($"Đã thêm {WalletFormat.Money(Math.Abs(amount))}" + (category is { } c ? FundNote(c) : ""));
+            QuickAdded?.Invoke();
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            Report(ex, "Could not save the transaction.");
+            Report(ex, "Không lưu được giao dịch.");
         }
     }
+
+    /// <summary>The quick add saved a transaction (the floating add's sheet closes).</summary>
+    public event Action? QuickAdded;
 
     /// <summary>The quick add's options: the full form (kind, category, day, note) with what was typed in it.</summary>
     [RelayCommand]

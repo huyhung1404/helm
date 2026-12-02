@@ -39,12 +39,12 @@ public sealed class WalletBillsViewTests
         Assert.False(_vm.IsEditing);
         Assert.Equal([water.Id, internet.Id], _vm.Rows.Select(r => r.Id));
         Assert.Equal(WalletFormat.Money(250_000), internet.AmountText);
-        Assert.Equal("Due on the 20th", internet.DueText);
-        Assert.Equal("Due in 17 days", internet.StateText);
+        Assert.Equal("Hạn ngày 20", internet.DueText);
+        Assert.Equal("Còn 17 ngày", internet.StateText);
         Assert.True(internet.CanPay);
-        Assert.Equal("varies", water.AmountText);
+        Assert.Equal("mỗi tháng một khác", water.AmountText);
         Assert.True(water.Varies);
-        Assert.Equal("0 of 2 paid this month", _vm.SummaryText);
+        Assert.Equal("Đã trả 0/2 tháng này", _vm.SummaryText);
     }
 
     [Fact]
@@ -53,13 +53,13 @@ public sealed class WalletBillsViewTests
         var rent = Add("Tiền nhà", "5tr", 1);
 
         Assert.False(rent.IsLate);
-        Assert.StartsWith("From ", rent.StateText);
+        Assert.StartsWith("Từ tháng ", rent.StateText);
         Assert.Equal("", _vm.SummaryText);
 
         rent.PayCommand.Execute(null);
         Assert.True(rent.IsPaid);
         Assert.Contains(new DateOnly(2026, 11, 1), _bills.Get(rent.Id)!.PaidMonths);
-        Assert.Equal("1 of 1 paid this month", _vm.SummaryText);
+        Assert.Equal("Đã trả 1/1 tháng này", _vm.SummaryText);
     }
 
     [Fact]
@@ -73,10 +73,10 @@ public sealed class WalletBillsViewTests
         Assert.Equal(-250_000, spent.Amount);
         Assert.Equal("Internet", spent.Description);
         Assert.True(internet.IsPaid);
-        Assert.Equal("Paid", internet.StateText);
+        Assert.Equal("Đã trả", internet.StateText);
         Assert.False(internet.CanPay);
-        Assert.Equal($"Paid Internet · {WalletFormat.Money(250_000)}", _vm.Message);
-        Assert.Equal("1 of 1 paid this month", _vm.SummaryText);
+        Assert.Equal($"Đã trả Internet · {WalletFormat.Money(250_000)}", _vm.Message);
+        Assert.Equal("Đã trả 1/1 tháng này", _vm.SummaryText);
 
         Assert.True(_vm.CanUndo);
         _vm.UndoCommand.Execute(null);
@@ -98,14 +98,14 @@ public sealed class WalletBillsViewTests
         power.PayAmount = "abc";
         power.PayCommand.Execute(null);
         Assert.True(power.IsAskingAmount);
-        Assert.StartsWith("How much was it?", _vm.Message);
+        Assert.StartsWith("Hết bao nhiêu?", _vm.Message);
 
         power.PayAmount = "452k";
         power.PayCommand.Execute(null);
 
         Assert.False(power.IsAskingAmount);
         Assert.Equal(-452_000, Assert.Single(_wallet.Transactions()).Value.Amount);
-        Assert.Equal($"varies · last {WalletFormat.Money(452_000)}", power.AmountText);
+        Assert.Equal($"mỗi tháng một khác · lần trước {WalletFormat.Money(452_000)}", power.AmountText);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class WalletBillsViewTests
         internet.PayCommand.Execute(null);
 
         internet.EditCommand.Execute(null);
-        Assert.Equal("Edit bill", _vm.FormTitle);
+        Assert.Equal("Sửa hoá đơn", _vm.FormTitle);
         Assert.Equal("Internet", _vm.FormName);
         Assert.Equal(20, _vm.FormDay);
         _vm.FormName = "Internet FPT";
@@ -129,7 +129,7 @@ public sealed class WalletBillsViewTests
 
         row.DeleteCommand.Execute(null);
         Assert.Empty(_vm.Rows);
-        Assert.Equal("Deleted Internet FPT", _vm.Message);
+        Assert.Equal("Đã xoá Internet FPT", _vm.Message);
         _vm.UndoCommand.Execute(null);
         Assert.Equal("Internet FPT", Assert.Single(_vm.Rows).Name);
         Assert.True(_vm.Rows[0].IsPaid);
@@ -144,17 +144,17 @@ public sealed class WalletBillsViewTests
         _vm.FormName = "internet";
         _vm.FormDay = 5;
         _vm.SaveEditCommand.Execute(null);
-        Assert.Equal("There is already a bill Internet.", _vm.FormProblem);
+        Assert.Equal("Đã có hoá đơn Internet.", _vm.FormProblem);
 
         _vm.FormName = "Gym";
         _vm.FormAmount = "lots";
         _vm.SaveEditCommand.Execute(null);
-        Assert.StartsWith("That is not an amount", _vm.FormProblem);
+        Assert.StartsWith("Đây không phải số tiền", _vm.FormProblem);
 
         _vm.FormAmount = "300k";
         _vm.FormDayText = "40";
         _vm.SaveEditCommand.Execute(null);
-        Assert.Equal("The due day is 1 to 31.", _vm.FormProblem);
+        Assert.Equal("Ngày hạn từ 1 đến 31.", _vm.FormProblem);
         Assert.True(_vm.IsEditing);
         Assert.Single(_vm.Rows);
     }

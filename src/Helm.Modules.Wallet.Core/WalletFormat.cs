@@ -56,9 +56,9 @@ public static class WalletFormat
     {
         culture ??= CultureInfo.CurrentCulture;
         var a = Math.Abs(amount);
-        if (a >= 1_000_000_000) return $"{(a / 1_000_000_000).ToString("0.#", culture)}B {Currency}";
-        if (a >= 1_000_000) return $"{(a / 1_000_000).ToString("0.#", culture)}M {Currency}";
-        if (a >= 10_000) return $"{(a / 1_000).ToString("0", culture)}K {Currency}";
+        if (a >= 1_000_000_000) return $"{(a / 1_000_000_000).ToString("0.#", culture)} tỷ {Currency}";
+        if (a >= 1_000_000) return $"{(a / 1_000_000).ToString("0.#", culture)}tr {Currency}";
+        if (a >= 10_000) return $"{(a / 1_000).ToString("0", culture)}k {Currency}";
         return Money(a, culture);
     }
 
@@ -67,27 +67,27 @@ public static class WalletFormat
     {
         culture ??= CultureInfo.CurrentCulture;
         var a = Math.Abs(amount);
-        if (a >= 1_000_000) return $"{(a / 1_000_000).ToString("0.##", culture)}M {Currency}";
+        if (a >= 1_000_000) return $"{(a / 1_000_000).ToString("0.##", culture)}tr {Currency}";
         if (a >= 1_000) return $"{Math.Round(a / 1_000).ToString("0", culture)}k {Currency}";
         return Money(a, culture);
     }
 
     /// <summary>"October 2026".</summary>
-    public static string Month(DateOnly month, CultureInfo? culture = null) =>
-        month.ToString("MMMM yyyy", culture ?? CultureInfo.CurrentCulture);
+    public static string Month(DateOnly month, CultureInfo? culture = null) => $"tháng {month.Month}/{month.Year}";
 
     /// <summary>"Today", "Yesterday", "Mon 28 Sep", "28 Sep 2025".</summary>
     public static string Day(DateOnly day, DateOnly today, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.CurrentCulture;
-        if (day == today) return "Today";
-        if (day == today.AddDays(-1)) return "Yesterday";
-        return day.Year == today.Year ? day.ToString("ddd d MMM", culture) : day.ToString("d MMM yyyy", culture);
+        if (day == today) return "Hôm nay";
+        if (day == today.AddDays(-1)) return "Hôm qua";
+        var name = day.DayOfWeek == DayOfWeek.Sunday ? "CN" : $"T{(int)day.DayOfWeek + 1}";
+        return day.Year == today.Year ? $"{name}, {day.ToString("dd/MM", CultureInfo.InvariantCulture)}" : day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
     }
 
     /// <summary>"14:30" (culture short time).</summary>
     public static string Time(DateTimeOffset at, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(at, zone).ToString("t", CultureInfo.CurrentCulture);
+        TimeZoneInfo.ConvertTime(at, zone).ToString("HH:mm", CultureInfo.InvariantCulture);
 
     /// <summary>"1 transaction", "3 transactions".</summary>
     public static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";

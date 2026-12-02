@@ -98,7 +98,7 @@ public sealed partial class GoalRow : ObservableObject
 
     public bool HasSaved => Goal?.Saved > 0;
 
-    public string StateText => State switch { GoalState.Bought => "Bought", GoalState.GaveUp => "Given up", _ => IsReady ? "Ready" : "" };
+    public string StateText => State switch { GoalState.Bought => "Đã mua", GoalState.GaveUp => "Đã bỏ", _ => IsReady ? "Đủ tiền" : "" };
 
     partial void OnNameChanged(string value) => OnPropertyChanged(nameof(Initial));
 
@@ -132,21 +132,21 @@ public sealed partial class GoalRow : ObservableObject
         SavedShort = WalletFormat.Short(goal.Saved);
         PriceText = WalletFormat.Money(goal.Price);
         PriceShort = WalletFormat.Short(goal.Price);
-        LeftText = goal.IsReady ? "Enough saved" : $"{WalletFormat.Money(goal.Left)} to go";
-        LeftShort = goal.IsReady ? "Enough saved" : $"{WalletFormat.Short(goal.Left)} to go";
+        LeftText = goal.IsReady ? "Đã đủ tiền" : $"Còn thiếu {WalletFormat.Money(goal.Left)}";
+        LeftShort = goal.IsReady ? "Đã đủ tiền" : $"Còn thiếu {WalletFormat.Short(goal.Left)}";
         PaceText = GoalMath.PerWeek(goal, today) is { } week && goal.Due is { } due
-            ? $"~{WalletFormat.Money(week)} a week until {due.ToString("d MMM", CultureInfo.CurrentCulture)}"
-            : goal.Due is { } late && goal.IsSaving && !goal.IsReady && late < today ? $"Meant for {late.ToString("d MMM", CultureInfo.CurrentCulture)}" : "";
-        var ended = goal.EndedAt is { } at ? WalletFormat.LocalDay(at, zone).ToString("d MMM yyyy", CultureInfo.CurrentCulture) : "";
+            ? $"~{WalletFormat.Money(week)}/tuần đến {due.ToString("dd/MM", CultureInfo.InvariantCulture)}"
+            : goal.Due is { } late && goal.IsSaving && !goal.IsReady && late < today ? $"Hẹn mua {late.ToString("dd/MM", CultureInfo.InvariantCulture)}" : "";
+        var ended = goal.EndedAt is { } at ? WalletFormat.LocalDay(at, zone).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
         EndedText = goal.State switch
         {
-            GoalState.Bought => $"Bought for {WalletFormat.Money(goal.Paid ?? goal.Price)} · {ended}",
-            GoalState.GaveUp => $"Given up {ended} · {WalletFormat.Money(goal.Saved)} went back to the balance",
+            GoalState.Bought => $"Đã mua, giá {WalletFormat.Money(goal.Paid ?? goal.Price)} · {ended}",
+            GoalState.GaveUp => $"Đã bỏ {ended} · {WalletFormat.Money(goal.Saved)} đã về lại số dư",
             _ => "",
         };
         Color = goal.Color;
         var entries = goal.Entries.Reverse()
-            .Select(e => new GoalEntryRow(WalletFormat.LocalDay(e.At, zone).ToString("d MMM yyyy", CultureInfo.CurrentCulture),
+            .Select(e => new GoalEntryRow(WalletFormat.LocalDay(e.At, zone).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 (e.Amount < 0 ? "−" : "+") + WalletFormat.Money(Math.Abs(e.Amount)), e.Amount < 0))
             .ToList();
         if (!Entries.SequenceEqual(entries))
@@ -296,7 +296,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         AvailableText = (_available < 0 ? "−" : "") + WalletFormat.Money(Math.Abs(_available));
         var held = _book.SetAside();
         var count = saving.Count(r => r.Goal.Saved > 0);
-        SetAsideText = held > 0 ? $"{WalletFormat.Money(held)} set aside in {WalletFormat.Count(count, "goal")} · still yours" : "";
+        SetAsideText = held > 0 ? $"{WalletFormat.Money(held)} để dành trong {count} Goal · vẫn là tiền của Anh" : "";
         PutChanged();
         OnPropertyChanged(nameof(SelectedIsOnWidget));
         OnPropertyChanged(nameof(CanShowSelectedOnWidget));
@@ -358,11 +358,11 @@ public sealed partial class GoalsViewModel : ObservableObject
         get
         {
             if (Selected?.Goal is not { } g) return "";
-            if (!WalletText.TryParseAmount(PutAmount, out var amount) || amount <= 0) return $"Available {AvailableText}";
+            if (!WalletText.TryParseAmount(PutAmount, out var amount) || amount <= 0) return $"Có thể dùng {AvailableText}";
             var put = Math.Min(amount, g.Left);
-            if (put > _available) return _available > 0 ? $"Only {WalletFormat.Money(_available)} is available" : "There is no money available to set aside";
+            if (put > _available) return _available > 0 ? $"Chỉ còn {WalletFormat.Money(_available)} có thể dùng" : "Không còn tiền để dành thêm";
             var after = GoalMath.Percent(g with { Entries = [.. g.Entries, new GoalEntry { Amount = put }] });
-            return amount > g.Left ? $"Only {WalletFormat.Money(g.Left)} to go: that much is set aside ({after})" : $"= {WalletFormat.Money(put)} · {after} after";
+            return amount > g.Left ? $"Chỉ còn thiếu {WalletFormat.Money(g.Left)}: để dành đúng số đó ({after})" : $"= {WalletFormat.Money(put)} · sau đó {after}";
         }
     }
 
@@ -383,7 +383,7 @@ public sealed partial class GoalsViewModel : ObservableObject
     public double SelectedPercent => (Selected?.Share ?? 0) * 100;
 
     /// <summary>"The rest · 250K": puts in all that is missing.</summary>
-    public string RestText => Selected?.Goal is { Left: > 0 } g ? "The rest · " + WalletFormat.Short(g.Left) : "";
+    public string RestText => Selected?.Goal is { Left: > 0 } g ? "Phần còn lại · " + WalletFormat.Short(g.Left) : "";
 
     public bool HasRest => RestText.Length > 0;
 
@@ -420,7 +420,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         if (Selected is not { } row) return;
         if (!WalletText.TryParseAmount(PutAmount, out var amount) || amount <= 0)
         {
-            _owner.PopupError = "Enter the amount to set aside, e.g. 200k.";
+            _owner.PopupError = "Nhập số tiền để dành, ví dụ 200k.";
             return;
         }
         try
@@ -430,8 +430,8 @@ public sealed partial class GoalsViewModel : ObservableObject
             PutAmount = "";
             Changed();
             var ready = _book.Get(row.Id)?.IsReady == true;
-            Offer($"Set aside {WalletFormat.Money(entry.Amount)} for {row.Name}.", () => _book.Remove(row.Id, entry));
-            _owner.ShowToast(ready && !wasReady ? $"All saved for {row.Name}: go get it!" : $"Set aside {WalletFormat.Money(entry.Amount)} · {GoalMath.Percent(_book.Get(row.Id)!)}");
+            Offer($"Đã để dành {WalletFormat.Money(entry.Amount)} cho {row.Name}.", () => _book.Remove(row.Id, entry));
+            _owner.ShowToast(ready && !wasReady ? $"Đủ tiền cho {row.Name} rồi: mua thôi!" : $"Đã để dành {WalletFormat.Money(entry.Amount)} · {GoalMath.Percent(_book.Get(row.Id)!)}");
             if (ready) _owner.ClosePopupCommand.Execute(null);
         }
         catch (InvalidOperationException ex)
@@ -444,8 +444,8 @@ public sealed partial class GoalsViewModel : ObservableObject
 
     public string TakeHint => Selected?.Goal is not { } g ? ""
         : WalletText.TryParseAmount(TakeAmount, out var a) && a > 0
-            ? a > g.Saved ? $"Only {WalletFormat.Money(g.Saved)} is set aside" : $"= {WalletFormat.Money(a)}, back in your balance at once"
-            : $"{WalletFormat.Money(g.Saved)} is set aside";
+            ? a > g.Saved ? $"Mới để dành {WalletFormat.Money(g.Saved)}" : $"= {WalletFormat.Money(a)}, về lại số dư ngay"
+            : $"Đã để dành {WalletFormat.Money(g.Saved)}";
 
     partial void OnTakeAmountChanged(string value)
     {
@@ -467,14 +467,14 @@ public sealed partial class GoalsViewModel : ObservableObject
         if (Selected is not { } row) return;
         if (!WalletText.TryParseAmount(TakeAmount, out var amount) || amount <= 0)
         {
-            _owner.PopupError = "Enter the amount to take out.";
+            _owner.PopupError = "Nhập số tiền cần rút.";
             return;
         }
         try
         {
             var entry = _book.TakeOut(row.Id, amount);
             Changed();
-            Offer($"Took {WalletFormat.Money(amount)} out of {row.Name}: it is back in your balance.", () => _book.Remove(row.Id, entry));
+            Offer($"Đã rút {WalletFormat.Money(amount)} khỏi {row.Name}: tiền về lại số dư.", () => _book.Remove(row.Id, entry));
             _owner.DismissPopupCommand.Execute(null);
         }
         catch (InvalidOperationException ex)
@@ -493,11 +493,11 @@ public sealed partial class GoalsViewModel : ObservableObject
         get
         {
             if (Selected?.Goal is not { } g) return "";
-            if (!WalletText.TryParseAmount(BoughtAmount, out var paid) || paid <= 0) return "Type what you paid";
+            if (!WalletText.TryParseAmount(BoughtAmount, out var paid) || paid <= 0) return "Gõ số tiền đã trả";
             var rest = g.Saved - paid;
-            return rest > 0 ? $"One spending of {WalletFormat.Money(paid)}. The {WalletFormat.Money(rest)} left over goes back to your balance."
-                : rest < 0 ? $"One spending of {WalletFormat.Money(paid)}. The extra {WalletFormat.Money(-rest)} comes off your balance."
-                : $"One spending of {WalletFormat.Money(paid)}, all from the money set aside.";
+            return rest > 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)}. {WalletFormat.Money(rest)} còn dư về lại số dư."
+                : rest < 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)}. {WalletFormat.Money(-rest)} trả thêm trừ vào số dư."
+                : $"Ghi một khoản chi {WalletFormat.Money(paid)}, lấy hết từ tiền để dành.";
         }
     }
 
@@ -531,7 +531,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         if (Selected is not { } row) return;
         if (!WalletText.TryParseAmount(BoughtAmount, out var paid) || paid <= 0)
         {
-            _owner.PopupError = "Enter what it cost.";
+            _owner.PopupError = "Nhập giá đã mua.";
             return;
         }
         var category = BoughtPicks.FirstOrDefault(p => p.IsSelected);
@@ -539,7 +539,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         {
             _book.Buy(row.Id, paid, category?.Id, _zone);
             Changed();
-            Offer($"Bought {row.Name} for {WalletFormat.Money(paid)}{(category is null ? "" : " · " + category.Name)}. Enjoy it!", () => _book.Reopen(row.Id));
+            Offer($"Đã mua {row.Name} với {WalletFormat.Money(paid)}{(category is null ? "" : " · " + category.Name)}. Tận hưởng nhé!", () => _book.Reopen(row.Id));
             _owner.ClosePopupCommand.Execute(null);
             _owner.Refresh();
         }
@@ -556,13 +556,13 @@ public sealed partial class GoalsViewModel : ObservableObject
     {
         if (Selected is not { IsSaving: true } row) return;
         var saved = row.Goal.Saved;
-        var message = saved > 0 ? $"The {WalletFormat.Money(saved)} set aside goes back to your balance. You can undo it right after." : "Nothing is set aside for it yet.";
-        if (!await _dialogs.ConfirmAsync($"Give up {row.Name}?", message, "Give up")) return;
+        var message = saved > 0 ? $"{WalletFormat.Money(saved)} đã để dành sẽ về lại số dư. Anh có thể hoàn tác ngay sau đó." : "Chưa để dành gì cho nó.";
+        if (!await _dialogs.ConfirmAsync($"Bỏ {row.Name}?", message, "Bỏ")) return;
         try
         {
             _book.GiveUp(row.Id);
             Changed();
-            Offer(saved > 0 ? $"Gave up {row.Name}: {WalletFormat.Money(saved)} is back in your balance." : $"Gave up {row.Name}.", () => _book.Reopen(row.Id));
+            Offer(saved > 0 ? $"Đã bỏ {row.Name}: {WalletFormat.Money(saved)} về lại số dư." : $"Đã bỏ {row.Name}.", () => _book.Reopen(row.Id));
             _owner.ClosePopupCommand.Execute(null);
         }
         catch (InvalidOperationException ex)
@@ -577,8 +577,8 @@ public sealed partial class GoalsViewModel : ObservableObject
     {
         row ??= Selected;
         if (row is not { IsSaving: false }) return;
-        var note = row.IsBought ? "Its purchase stays in your transactions." : "No money moves.";
-        if (!await _dialogs.ConfirmAsync($"Delete {row.Name}?", note, "Delete")) return;
+        var note = row.IsBought ? "Khoản mua vẫn nằm trong giao dịch." : "Không có tiền nào bị chuyển.";
+        if (!await _dialogs.ConfirmAsync($"Xoá {row.Name}?", note, "Xoá")) return;
         try
         {
             _book.Delete(row.Id);
@@ -586,7 +586,7 @@ public sealed partial class GoalsViewModel : ObservableObject
             _undo = null;
             if (Selected == row) _owner.ClosePopupCommand.Execute(null);
             Changed();
-            _owner.ShowToast($"Deleted {row.Name}");
+            _owner.ShowToast($"Đã xoá {row.Name}");
         }
         catch (InvalidOperationException ex)
         {
@@ -605,7 +605,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BlobTooLargeException or SyncAuthException or SyncRequestException)
         {
-            _owner.Message = "The goal is saved, but its photo could not be: " + ex.Message;
+            _owner.Message = "Đã lưu Goal, nhưng không lưu được ảnh: " + ex.Message;
         }
     }
 
@@ -630,7 +630,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         await undo();
         Changed();
         _owner.Refresh();
-        _owner.ShowToast("Undone");
+        _owner.ShowToast("Đã hoàn tác");
     }
 
     [RelayCommand]
@@ -652,7 +652,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedIsOnWidget));
         OnPropertyChanged(nameof(CanShowSelectedOnWidget));
         WidgetChanged?.Invoke(this, EventArgs.Empty);
-        _owner.ShowToast($"The Goal widget shows {row.Name}");
+        _owner.ShowToast($"Widget Goal giờ hiện {row.Name}");
     }
 
     /// <summary>The goals changed here: the page and the widget follow.</summary>
@@ -664,19 +664,19 @@ public sealed partial class GoalsViewModel : ObservableObject
 
     // ---- The goal form -------------------------------------------------------------------------------------------
 
-    public string FormTitle => FormId is null ? "New goal" : "Edit goal";
+    public string FormTitle => FormId is null ? "Goal mới" : "Sửa Goal";
 
-    public string FormSaveText => FormId is null ? "Start saving" : "Save";
+    public string FormSaveText => FormId is null ? "Bắt đầu để dành" : "Lưu";
 
     public bool FormIsNew => FormId is null;
 
     public bool HasFormPhoto => FormPhoto is not null;
 
-    public string FormPriceHint => WalletText.TryParseAmount(FormPrice, out var a) && a > 0 ? "= " + WalletFormat.Money(a) : "Type 12tr, 12.990.000";
+    public string FormPriceHint => WalletText.TryParseAmount(FormPrice, out var a) && a > 0 ? "= " + WalletFormat.Money(a) : "Gõ 12tr, 12.990.000";
 
     public string FormStartHint => WalletText.TryParseAmount(FormStart, out var a) && a > 0
-        ? $"= {WalletFormat.Money(a)}, set aside now (available {AvailableText})"
-        : "Money you already keep for it; it comes off your balance now";
+        ? $"= {WalletFormat.Money(a)}, để dành ngay (có thể dùng {AvailableText})"
+        : "Tiền Anh đã để riêng cho nó; trừ khỏi số dư ngay";
 
     public string FormPaceHint
     {
@@ -686,7 +686,7 @@ public sealed partial class GoalsViewModel : ObservableObject
             var start = WalletText.TryParseAmount(FormStart, out var s) ? s : 0;
             var saved = FormId is { } id && _book.Get(id) is { } g ? g.Saved : start;
             var goal = new WalletGoal { Price = price, Due = DateOnly.FromDateTime(due), Entries = [new GoalEntry { Amount = saved }] };
-            return GoalMath.PerWeek(goal, WalletFormat.LocalDay(_book.Wallet.Now, _zone)) is { } week ? $"About {WalletFormat.Money(week)} a week to have it by then." : "";
+            return GoalMath.PerWeek(goal, WalletFormat.LocalDay(_book.Wallet.Now, _zone)) is { } week ? $"Khoảng {WalletFormat.Money(week)}/tuần để có nó đúng hạn." : "";
         }
     }
 
@@ -757,7 +757,7 @@ public sealed partial class GoalsViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or UnauthorizedAccessException)
         {
-            _owner.PopupError = "That picture could not be read: " + ex.Message;
+            _owner.PopupError = "Không đọc được ảnh này: " + ex.Message;
         }
     }
 
@@ -773,18 +773,18 @@ public sealed partial class GoalsViewModel : ObservableObject
     {
         if (FormName.Trim().Length == 0)
         {
-            _owner.PopupError = "Name what you are saving for.";
+            _owner.PopupError = "Anh để dành để mua gì?";
             return;
         }
         if (!WalletText.TryParseAmount(FormPrice, out var price) || price <= 0)
         {
-            _owner.PopupError = "Enter its price, e.g. 12tr.";
+            _owner.PopupError = "Nhập giá, ví dụ 12tr.";
             return;
         }
         var start = 0m;
         if (FormIsNew && FormStart.Trim().Length > 0 && (!WalletText.TryParseAmount(FormStart, out start) || start < 0))
         {
-            _owner.PopupError = "Enter the money already saved, or leave it empty.";
+            _owner.PopupError = "Nhập số tiền đã có, hoặc để trống.";
             return;
         }
         DateOnly? due = FormDue is { } d ? DateOnly.FromDateTime(d) : null;
@@ -805,7 +805,7 @@ public sealed partial class GoalsViewModel : ObservableObject
             var isNew = FormIsNew;
             _owner.ClosePopupCommand.Execute(null);
             Changed();
-            _owner.ShowToast(isNew ? $"Saving for {FormName.Trim()}" : "Goal saved");
+            _owner.ShowToast(isNew ? $"Bắt đầu để dành cho {FormName.Trim()}" : "Đã lưu Goal");
             if (removed) _book.RemovePhoto(id);
             else if (photo is not null) await SavePhotoAsync(id, photo);
         }

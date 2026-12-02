@@ -15,10 +15,10 @@ public interface IWalletPageHost
     void ExportCsv(string csv);
 
     /// <summary>The export button's words ("Export…" on Windows, "Share CSV" on a phone).</summary>
-    string ExportText => "Export…";
+    string ExportText => "Xuất…";
 
     /// <summary>How Quick Capture opens on this platform, for the "Add spending from anywhere" line.</summary>
-    string QuickCaptureHint => "In Quick Capture, type /s 50k coffee for money out or /s +2tr bonus for money in.";
+    string QuickCaptureHint => "Trong Quick Capture, gõ /s 50k cà phê để ghi chi hoặc /s +2tr thưởng để ghi thu.";
 
     /// <summary>Settings only this platform has, as cards in the settings sheet. Null: none.</summary>
     Control? CreatePlatformSettings() => null;

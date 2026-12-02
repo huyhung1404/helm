@@ -192,13 +192,13 @@ public static class WalletCharts
             var date = new DateOnly(month.Year, month.Month, d);
             var future = isCurrent && d > today.Day;
             var label = d == 1 || d % 5 == 0 && d <= days - 2 || d == days ? d.ToString(CultureInfo.CurrentCulture) : "";
-            var what = spent[d] > 0 ? $"{WalletFormat.Money(spent[d])} · {WalletFormat.Count(counts[d], "payment")}" : future ? "still to come" : "nothing spent";
+            var what = spent[d] > 0 ? $"{WalletFormat.Money(spent[d])} · {counts[d]} khoản" : future ? "chưa tới" : "không chi";
             bars.Add(new ChartBar(label, (double)spent[d], $"{WalletFormat.Day(date, today)} · {what}", true, future));
         }
         var lastSpent = Array.FindLastIndex(spent, s => s > 0);
         var defaultIndex = isCurrent ? today.Day - 1 : lastSpent > 0 ? lastSpent - 1 : days - 1;
         double? reference = budget > 0 ? (double)(budget / days) : null;
-        return new BarChartModel(bars, reference, budget > 0 ? $"Budget a day {WalletFormat.Short(budget / days)}" : "", defaultIndex);
+        return new BarChartModel(bars, reference, budget > 0 ? $"Ngân sách/ngày {WalletFormat.Short(budget / days)}" : "", defaultIndex);
     }
 
     /// <summary>
@@ -214,17 +214,17 @@ public static class WalletCharts
         {
             var m = month.AddMonths(-i);
             var s = WalletStats.Month(transactions, categories, m, now, zone);
-            var label = m.ToString("MMM", CultureInfo.CurrentCulture);
+            var label = $"T{m.Month}";
             var command = open is null || i == 0 ? null : new RelayCommand(() => open(m));
-            bars.Add(new ChartBar(label, (double)s.Income, $"{WalletFormat.Month(m)} · in {WalletFormat.Short(s.Income)}, spent {WalletFormat.Short(s.Spent)}, net {WalletFormat.Short(s.Net)}",
+            bars.Add(new ChartBar(label, (double)s.Income, $"Tháng {m.Month}/{m.Year} · thu {WalletFormat.Short(s.Income)}, chi {WalletFormat.Short(s.Spent)}, Net {WalletFormat.Short(s.Net)}",
                 i == 0, false, command, (double)s.Spent));
         }
         return new BarChartModel(bars, null, "", count - 1)
         {
             Color = CashFlowColors.MoneyIn,
             Color2 = CashFlowColors.Spent,
-            Name = "Money in",
-            Name2 = "Spent",
+            Name = "Thu",
+            Name2 = "Chi",
         };
     }
 
@@ -239,9 +239,9 @@ public static class WalletCharts
         double Fraction(decimal v) => max == 0 ? 0 : (double)(Math.Abs(v) / max);
         return
         [
-            new("Money in", "MoneyHand", CashFlowColors.MoneyIn, WalletFormat.Money(summary.Income), Fraction(summary.Income)),
-            new("Spent", "Payment", CashFlowColors.Spent, WalletFormat.Money(summary.Spent), Fraction(summary.Spent)),
-            new(net < 0 ? "Net (spent more)" : "Net (saved)", "Savings", CashFlowColors.Net, WalletFormat.Signed(net), Fraction(net)),
+            new("Thu", "MoneyHand", CashFlowColors.MoneyIn, WalletFormat.Money(summary.Income), Fraction(summary.Income)),
+            new("Chi", "Payment", CashFlowColors.Spent, WalletFormat.Money(summary.Spent), Fraction(summary.Spent)),
+            new(net < 0 ? "Net (chi nhiều hơn thu)" : "Net (để dành được)", "Savings", CashFlowColors.Net, WalletFormat.Signed(net), Fraction(net)),
         ];
     }
 
@@ -261,9 +261,9 @@ public static class WalletCharts
         {
             var rest = rows.Skip(shown.Count).ToList();
             var amount = rest.Sum(r => r.Amount);
-            segments.Add(Segment($"Other ({rest.Count})", "MoreHorizontal", -1, amount, (double)(amount / summary.Spent), rest.Sum(r => r.Count)));
+            segments.Add(Segment($"Khác ({rest.Count})", "MoreHorizontal", -1, amount, (double)(amount / summary.Spent), rest.Sum(r => r.Count)));
         }
-        return new DonutModel(segments, WalletFormat.Short(summary.Spent), "spent");
+        return new DonutModel(segments, WalletFormat.Short(summary.Spent), "đã chi");
     }
 
     private static DonutSegment Segment(string name, string icon, int color, decimal amount, double share, int count) =>

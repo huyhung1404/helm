@@ -24,13 +24,13 @@
         <Grid ColumnDefinitions="*,Auto" Margin="0,22,0,16">
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Classes="display" Text="Goals" />
-                <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="Save up for something you want to buy." />
+                <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="Để dành dần cho thứ Anh muốn mua." />
             </StackPanel>
             <Button Grid.Column="1" Classes="pill" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding OpenAddCommand}" IsVisible="{Binding !HasNoGoals}"
-                    ToolTip.Tip="Something to save up for" AutomationProperties.Name="New goal">
+                    ToolTip.Tip="Một thứ để dành mua" AutomationProperties.Name="Goal mới">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Add" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
-                    <TextBlock Classes="label" Text="New goal" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Classes="label" Text="Goal mới" Foreground="{DynamicResource HelmPillForeground}" />
                 </StackPanel>
             </Button>
         </Grid>
@@ -39,8 +39,8 @@
         <Border Classes="glass" Padding="16,6,8,6" Margin="0,0,0,12" IsVisible="{Binding HasUndo}" core:Motion.EnterOnShow="True">
             <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Text="{Binding UndoText}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Classes="act" Margin="8,0,0,0" Content="Undo" Command="{Binding UndoCommand}" />
-                <Button Grid.Column="2" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissUndoCommand}" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
+                <Button Grid.Column="1" Classes="act" Margin="8,0,0,0" Content="Hoàn tác" Command="{Binding UndoCommand}" />
+                <Button Grid.Column="2" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissUndoCommand}" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                     <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                 </Button>
             </Grid>
@@ -50,7 +50,7 @@
         <Border Classes="glass" Margin="0,0,0,18" IsVisible="{Binding !HasNoGoals}">
             <Grid x:Name="BalanceGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Balance you can spend" Classes="muted" />
+                    <TextBlock Text="Số dư có thể tiêu" Classes="muted" />
                     <TextBlock Classes="stat" Classes.danger="{Binding IsAvailableNegative}" Text="{Binding AvailableText}" />
                 </StackPanel>
                 <Grid x:Name="SetAsideLine" Grid.Column="1" ColumnDefinitions="Auto,*" VerticalAlignment="Center" MaxWidth="360" Margin="16,0,0,0"
@@ -66,34 +66,34 @@
             <StackPanel Spacing="18">
                 <StackPanel Spacing="6">
                     <TextBlock Classes="eyebrow" Text="START HERE" />
-                    <TextBlock Text="Save up for something you want" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="Để dành cho thứ Anh muốn" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                 </StackPanel>
                 <UniformGrid x:Name="FirstRunSteps" Columns="3">
                     <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="1" />
-                            <TextBlock Text="Name it and its price" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="Đặt tên và giá" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Classes="muted" Text="A mini PC, a trip to Đà Lạt. Add a photo if you like." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="2" />
-                            <TextBlock Text="Set small amounts aside" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Classes="muted" Text="They leave your balance but are not spending. Give up and they all come back." />
+                            <TextBlock Text="Để dành từng ít một" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" Text="Tiền rời số dư nhưng không tính là chi. Bỏ goal thì tiền quay lại hết." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="3" />
-                            <TextBlock Text="Buy it" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" Text="The photo lights up as you go. At 100%, “I bought it” writes the purchase." />
+                            <TextBlock Text="Mua" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" Text="Ảnh sáng dần theo số tiền. Tới 100%, “Tôi đã mua” ghi khoản mua." />
                         </StackPanel>
                     </Border>
                 </UniformGrid>
-                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenAddCommand}" AutomationProperties.Name="Start my first goal">
+                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenAddCommand}" AutomationProperties.Name="Tạo goal đầu tiên">
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                        <TextBlock Text="Start my first goal" Foreground="{DynamicResource HelmPillForeground}" />
+                        <TextBlock Text="Tạo goal đầu tiên" Foreground="{DynamicResource HelmPillForeground}" />
                         <ic:SymbolIcon Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
                     </StackPanel>
                 </Button>
@@ -106,12 +106,12 @@
 
         <!-- Bought and given up, folded away -->
         <StackPanel IsVisible="{Binding HasFinished}" Margin="0,8,0,0">
-            <Button Classes="flat" HorizontalAlignment="Left" Padding="4,8" Click="ToggleFinished_Click" AutomationProperties.Name="Bought and given up">
+            <Button Classes="flat" HorizontalAlignment="Left" Padding="4,8" Click="ToggleFinished_Click" AutomationProperties.Name="Đã mua và đã bỏ">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Panel x:Name="FinishedChevron" Width="12" Height="12" Classes="turn">
                         <ic:SymbolIcon Symbol="ChevronRight" FontSize="12" Foreground="{DynamicResource HelmSecondaryText}" />
                     </Panel>
-                    <TextBlock Text="Bought and given up" Classes="muted" FontSize="13" />
+                    <TextBlock Text="Đã mua và đã bỏ" Classes="muted" FontSize="13" />
                 </StackPanel>
             </Button>
             <ItemsControl x:Name="FinishedList" ItemsSource="{Binding Finished}" ItemTemplate="{StaticResource FinishedGoalCard}" IsVisible="False"

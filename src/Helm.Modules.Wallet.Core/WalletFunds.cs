@@ -207,8 +207,8 @@ public sealed class FundBook
     private static WalletFund Check(WalletFund fund)
     {
         var name = WalletLimits.Clip(fund.Name, NameLength);
-        if (name.Length == 0) throw new ArgumentException("Give the fund a name.", nameof(fund));
-        if (fund.Amount <= 0) throw new ArgumentException("Enter the fund's amount.", nameof(fund));
+        if (name.Length == 0) throw new ArgumentException("Đặt tên cho fund.", nameof(fund));
+        if (fund.Amount <= 0) throw new ArgumentException("Nhập số tiền của fund.", nameof(fund));
         return fund with
         {
             Name = name,
@@ -369,12 +369,12 @@ public static class FundAlerts
     private static Warning Describe(FundState s, FundStatus level)
     {
         var name = s.Fund.Name;
-        var of = $"{WalletFormat.Money(s.Spent)} of {WalletFormat.Money(s.Budget)}";
+        var of = $"{WalletFormat.Money(s.Spent)} / {WalletFormat.Money(s.Budget)}";
         return level switch
         {
-            FundStatus.Over => new(s.Id, level, $"{name} is over", $"Over by {WalletFormat.Money(-s.Left)} this month ({of})."),
-            FundStatus.UsedUp => new(s.Id, level, $"{name} is used up", $"{WalletFormat.Money(Math.Max(0, s.Left))} left ({of})."),
-            _ => new(s.Id, level, $"{name} is running low", $"{WalletFormat.Money(s.Left)} left · {Math.Round(s.Share * 100):0}% spent ({of})."),
+            FundStatus.Over => new(s.Id, level, $"{name} đã vượt", $"Tháng này vượt {WalletFormat.Money(-s.Left)} ({of})."),
+            FundStatus.UsedUp => new(s.Id, level, $"{name} đã hết", $"Còn {WalletFormat.Money(Math.Max(0, s.Left))} ({of})."),
+            _ => new(s.Id, level, $"{name} sắp cạn", $"Còn {WalletFormat.Money(s.Left)} · đã chi {Math.Round(s.Share * 100):0}% ({of})."),
         };
     }
 }

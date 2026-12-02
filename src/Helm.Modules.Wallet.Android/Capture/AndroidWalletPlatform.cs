@@ -44,7 +44,13 @@ internal sealed class AndroidWalletPlatform : IWalletPlatform
 
     public bool CanPinWidget => WalletWidgets.CanRequestPin(Context);
 
-    public void PinWidget() => WalletWidgets.RequestPin(Context);
+    public void PinWidget(WalletWidgetKind kind = WalletWidgetKind.Wallet, string? item = null) => WalletWidgets.RequestPin(Context, kind switch
+    {
+        WalletWidgetKind.Funds => typeof(FundsWidgetProvider),
+        WalletWidgetKind.Goal => typeof(GoalWidgetProvider),
+        WalletWidgetKind.Bills => typeof(BillWidgetProvider),
+        _ => typeof(WalletWidgetProvider),
+    }, item);
 
     private static bool Start(Intent intent)
     {

@@ -38,10 +38,10 @@ public sealed class WalletContentPage : UserControl, IFullPage, IWalletPageHost
     }
 
 
-    public string ExportText => "Share CSV";
+    public string ExportText => "Chia sẻ CSV";
 
     public string QuickCaptureHint =>
-        "In Quick Capture (Share → Save to Helm, or the Quick Settings tile), type /s 50k coffee for money out or /s +2tr bonus for money in.";
+        "Trong Quick Capture (Chia sẻ → Lưu vào Helm, hoặc ô Cài đặt nhanh), gõ /s 50k cà phê để ghi chi hoặc /s +2tr thưởng để ghi thu.";
 
     /// <summary>
     /// Asks for notifications (Android 13+, once), reads notification access again and wakes the listener if Android let

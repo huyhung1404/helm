@@ -173,7 +173,7 @@ public sealed class WalletFundsTests : IDisposable
         funds.OpenAddCommand.Execute(null);
         Assert.True(vm.ShowFundFormPopup);
         funds.SaveFormCommand.Execute(null);
-        Assert.Equal("Give the fund a name.", vm.PopupError);
+        Assert.Equal("Đặt tên cho fund.", vm.PopupError);
 
         funds.FormName = "Eating";
         funds.FormAmount = "900k";
@@ -184,7 +184,7 @@ public sealed class WalletFundsTests : IDisposable
         Assert.Equal((1.0, "100%"), (jar.LeftShare, jar.PercentText));
 
         Assert.Single(vm.ToCategorize).Suggestions.First(s => s.Id == WalletCategories.Food).PickCommand.Execute(null);
-        Assert.Contains("Eating: 841,000".Replace(",", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator), vm.Toast);
+        Assert.Contains("Eating: còn 841,000".Replace(",", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator), vm.Toast);
         Assert.Same(jar, Assert.Single(funds.Rows)); // the same jar, so its water drops smoothly
         Assert.Equal(841_000m / 900_000m, (decimal)jar.LeftShare, 3);
         Assert.False(funds.HasOutside);
@@ -200,7 +200,7 @@ public sealed class WalletFundsTests : IDisposable
         var funds = vm.Funds!;
         var jar = funds.Rows.Single(r => r.Id == home);
         Assert.True(jar.IsOver);
-        Assert.Equal("1 over", funds.AlertText);
+        Assert.Equal("1 vượt", funds.AlertText);
 
         jar.OpenCommand.Execute(null);
         Assert.True(vm.ShowFundPopup);
@@ -211,7 +211,7 @@ public sealed class WalletFundsTests : IDisposable
         funds.SaveCoverCommand.Execute(null);
         Assert.True(vm.ShowFundPopup); // back to the fund
         Assert.Equal(FundStatus.UsedUp, jar.Status);
-        Assert.Equal("1 used up", funds.AlertText);
+        Assert.Equal("1 đã hết", funds.AlertText);
         Assert.Equal(1_658_000m, State(funds.Rows.Single(r => r.Id != home).Id).Left);
     }
 
@@ -229,13 +229,13 @@ public sealed class WalletFundsTests : IDisposable
 
         Spend(20_000, WalletCategories.Food, 20); // 80%
         var low = Assert.Single(Due());
-        Assert.Equal((FundStatus.Low, "Eating is running low"), (low.Level, low.Title));
+        Assert.Equal((FundStatus.Low, "Eating sắp cạn"), (low.Level, low.Title));
         Assert.Empty(Due()); // once
 
         Spend(300_000, WalletCategories.Food, 21); // 1.1M of 1M
         var over = Assert.Single(Due());
-        Assert.Equal("Eating is over", over.Title);
-        Assert.Contains("Over by 100,000".Replace(",", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator), over.Text);
+        Assert.Equal("Eating đã vượt", over.Title);
+        Assert.Contains("vượt 100,000".Replace(",", System.Globalization.CultureInfo.CurrentCulture.NumberFormat.NumberGroupSeparator), over.Text);
 
         var health = _funds.Add("Health", 2_000_000, true, October, [WalletCategories.Health]);
         _funds.Move(health, eating, 500_000, October); // back under its warning share
@@ -257,9 +257,9 @@ public sealed class WalletFundsTests : IDisposable
         var model = FundsWidgetModel.Build(_funds, _wallet, 2, _time.GetUtcNow(), Ict);
         Assert.Equal(["Home & bills", "Eating"], model.Jars.Select(j => j.Name));
         Assert.True(model.Jars[0].IsOver);
-        Assert.EndsWith(" over", model.Jars[0].AmountText);
+        Assert.StartsWith("vượt ", model.Jars[0].AmountText);
         Assert.Equal(1, model.Hidden);
-        Assert.StartsWith("+1 more · Outside funds", model.Footer);
-        Assert.Equal("Funds · October", model.Title);
+        Assert.StartsWith("+1 fund nữa · Ngoài fund", model.Footer);
+        Assert.Equal("Funds · tháng 10", model.Title);
     }
 }

@@ -10,10 +10,10 @@ namespace Helm.Modules.Wallet.Ui;
 public partial class TransactionSheet : UserControl
 {
     /// <summary>The add form's kinds; a move between my own accounts is "Transfer" (the line under it says what it means).</summary>
-    public static IReadOnlyList<string> AddKinds { get; } = ["Spending", "Money in", "Transfer"];
+    public static IReadOnlyList<string> AddKinds { get; } = ["Chi", "Thu", "Chuyển khoản"];
 
     /// <summary>The editor's kinds (a transfer is a category, picked in the details).</summary>
-    public static IReadOnlyList<string> EditKinds { get; } = ["Spending", "Money in"];
+    public static IReadOnlyList<string> EditKinds { get; } = ["Chi", "Thu"];
 
     /// <summary>For the XAML loader and the previewer only.</summary>
     public TransactionSheet() => InitializeComponent();

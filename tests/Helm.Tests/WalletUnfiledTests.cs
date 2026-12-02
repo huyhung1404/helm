@@ -25,9 +25,8 @@ public sealed class WalletUnfiledTests
     [Fact]
     public async Task A_waiting_transaction_comes_with_the_categories_that_fit_and_the_ones_filed_like_it()
     {
-        var food = _wallet.AddCategory("Ăn uống", CategoryKind.Expense);
-        _wallet.AddCategory("Đi lại", CategoryKind.Expense);
-        _wallet.AddCategory("Lương", CategoryKind.Income);
+        // Helm's own categories: "Ăn uống" and "Đi lại" for spending, "Lương" for money in.
+        var food = WalletCategories.Food;
         _wallet.AddManual(-45_000, "Pho bo Ly Quoc Su", _time.Now.AddDays(-3), food);
         _wallet.AddManual(-60_000, "Bun cha Huong Lien", _time.Now.AddDays(-2), food);
         var waiting = _wallet.AddManual(-50_000, "Pho ga Nam Ngu", _time.Now.AddHours(-1), null);
@@ -75,7 +74,7 @@ public sealed class WalletUnfiledTests
     [Fact]
     public void The_phone_clears_the_questions_of_transactions_filed_elsewhere_lately()
     {
-        var food = _wallet.AddCategory("Ăn uống", CategoryKind.Expense);
+        var food = WalletCategories.Food;
         var filed = _wallet.AddManual(-50_000, "Pho", _time.Now.AddHours(-1), null);
         var waiting = _wallet.AddManual(-20_000, "Tra da", _time.Now.AddMinutes(-30), null);
         var old = _wallet.AddManual(-90_000, "Lau", _time.Now.AddDays(-5), food);

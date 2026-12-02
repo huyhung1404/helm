@@ -59,24 +59,24 @@ public sealed record WalletWidgetModel(
     /// <summary>The colour of the spending slice of the balance ring (orange, apart from the balance's teal).</summary>
     public const int SpentColor = 2;
 
-    public static IReadOnlyList<string> ChartNames { get; } = ["Spending by category", "Balance and spending"];
+    public static IReadOnlyList<string> ChartNames { get; } = ["Chi theo danh mục", "Số dư và chi tiêu"];
 
     /// <summary>The tab's full name ("Today", "Week", ...).</summary>
     public static string TabName(WalletWidgetPeriod period) => period switch
     {
-        WalletWidgetPeriod.Today => "Today",
-        WalletWidgetPeriod.Week => "Week",
-        WalletWidgetPeriod.Month => "Month",
-        _ => "All",
+        WalletWidgetPeriod.Today => "Hôm nay",
+        WalletWidgetPeriod.Week => "Tuần",
+        WalletWidgetPeriod.Month => "Tháng",
+        _ => "Tất cả",
     };
 
     /// <summary>The tab's name where four tabs share a narrow column ("D", "W", "M", "All").</summary>
     public static string ShortTabName(WalletWidgetPeriod period) => period switch
     {
-        WalletWidgetPeriod.Today => "D",
-        WalletWidgetPeriod.Week => "W",
-        WalletWidgetPeriod.Month => "M",
-        _ => "All",
+        WalletWidgetPeriod.Today => "N",
+        WalletWidgetPeriod.Week => "T",
+        WalletWidgetPeriod.Month => "Th",
+        _ => "Tất cả",
     };
 
     /// <summary>The period after this one, for the small widget's single button.</summary>
@@ -85,23 +85,23 @@ public sealed record WalletWidgetModel(
     /// <summary>"Today", "This week", "This month", "All time".</summary>
     public string PeriodName => Period switch
     {
-        WalletWidgetPeriod.Today => "Today",
-        WalletWidgetPeriod.Week => "This week",
-        WalletWidgetPeriod.Month => "This month",
-        _ => "All time",
+        WalletWidgetPeriod.Today => "Hôm nay",
+        WalletWidgetPeriod.Week => "Tuần này",
+        WalletWidgetPeriod.Month => "Tháng này",
+        _ => "Từ trước tới nay",
     };
 
     /// <summary>"today", "this week", "this month", "in total": after "Spent".</summary>
     public string PeriodWords => Period switch
     {
-        WalletWidgetPeriod.Today => "today",
-        WalletWidgetPeriod.Week => "this week",
-        WalletWidgetPeriod.Month => "this month",
-        _ => "in total",
+        WalletWidgetPeriod.Today => "hôm nay",
+        WalletWidgetPeriod.Week => "tuần này",
+        WalletWidgetPeriod.Month => "tháng này",
+        _ => "từ trước tới nay",
     };
 
     /// <summary>The words above the amount in the ring: always the balance (the widget's main figure).</summary>
-    public const string CenterLabel = "Balance";
+    public const string CenterLabel = "Số dư";
 
     /// <summary>"−1.7M · +500K" under the balance on the small widget; empty when there is nothing to say.</summary>
     public string CenterDetail
@@ -125,7 +125,7 @@ public sealed record WalletWidgetModel(
 
     public bool IsEmpty => Slices.Count == 0;
 
-    public string EmptyText => $"Nothing spent {PeriodWords}";
+    public string EmptyText => $"Chưa chi gì {PeriodWords}";
 
     /// <summary>The first and last local day of a period (the first is null for All).</summary>
     public static (DateOnly? From, DateOnly To) Range(WalletWidgetPeriod period, DateOnly today) => period switch
@@ -163,8 +163,8 @@ public sealed record WalletWidgetModel(
             var total = held + summary.Spent;
             slices = total <= 0 ? [] : new[]
                 {
-                    new WalletWidgetSlice($"Spent {model.PeriodWords}", summary.Spent, (double)(summary.Spent / total), SpentColor),
-                    new WalletWidgetSlice("Balance", held, (double)(held / total), BalanceColor),
+                    new WalletWidgetSlice($"Chi {model.PeriodWords}", summary.Spent, (double)(summary.Spent / total), SpentColor),
+                    new WalletWidgetSlice("Số dư", held, (double)(held / total), BalanceColor),
                 }
                 .Where(s => s.Amount > 0)
                 .ToList();
@@ -182,7 +182,7 @@ public sealed record WalletWidgetModel(
         {
             var rest = rows.Skip(shown.Count).ToList();
             var amount = rest.Sum(r => r.Amount);
-            list.Add(new WalletWidgetSlice($"Other ({rest.Count})", amount, (double)(amount / summary.Spent), OtherColor));
+            list.Add(new WalletWidgetSlice($"Khác ({rest.Count})", amount, (double)(amount / summary.Spent), OtherColor));
         }
         return new WalletWidgetModel(period, balance, summary.Spent, summary.Income, list, toCategorize);
     }

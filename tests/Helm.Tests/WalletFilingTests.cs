@@ -157,7 +157,7 @@ public sealed class WalletFilingTests : IDisposable
         var tool = Tool("wallet_update_transaction");
         Assert.NotNull(tool.Undo);
 
-        var result = await tool.Run(Args(new { id, category = "food & drinks", description = "Ăn trưa với Nam" }), CancellationToken.None);
+        var result = await tool.Run(Args(new { id, category = "ăn uống", description = "Ăn trưa với Nam" }), CancellationToken.None);
         var json = JsonDocument.Parse(JsonSerializer.Serialize(result, new JsonSerializerOptions(JsonSerializerDefaults.Web))).RootElement.Clone();
         var updated = _store.Get(id)!;
         Assert.Equal(WalletCategories.Food, updated.CategoryId);
@@ -174,8 +174,8 @@ public sealed class WalletFilingTests : IDisposable
     {
         var id = New(-120_000, "X");
         var tool = Tool("wallet_update_transaction");
-        await Assert.ThrowsAsync<McpToolException>(() => tool.Run(Args(new { id = "nope", category = "Food & drinks" }), CancellationToken.None));
-        await Assert.ThrowsAsync<McpToolException>(() => tool.Run(Args(new { id, category = "Salary" }), CancellationToken.None));
+        await Assert.ThrowsAsync<McpToolException>(() => tool.Run(Args(new { id = "nope", category = "Ăn uống" }), CancellationToken.None));
+        await Assert.ThrowsAsync<McpToolException>(() => tool.Run(Args(new { id, category = "Lương" }), CancellationToken.None));
         await Assert.ThrowsAsync<McpToolException>(() => tool.Run(Args(new { id }), CancellationToken.None));
         Assert.Null(_store.Get(id)!.CategoryId);
     }

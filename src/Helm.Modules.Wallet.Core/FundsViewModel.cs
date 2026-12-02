@@ -87,38 +87,38 @@ public sealed partial class FundRow : ObservableObject
         State = state;
         var f = state.Fund;
         Name = f.Name;
-        KindText = f.EveryMonth ? "Every month" : WalletFormat.Month(month) + " only";
-        KindShort = f.EveryMonth ? "Monthly" : month.ToString("MMM", CultureInfo.CurrentCulture) + " only";
+        KindText = f.EveryMonth ? "Hằng tháng" : "Chỉ " + WalletFormat.Month(month);
+        KindShort = f.EveryMonth ? "Hằng tháng" : $"Chỉ T{month.Month}";
         Color = f.Color;
         Status = state.Status;
         var over = state.Left < 0;
         BigText = WalletFormat.Money(Math.Abs(state.Left));
         BigShort = WalletFormat.Short(Math.Abs(state.Left));
-        BigLabel = over ? "over" : "left";
+        BigLabel = over ? "vượt" : "còn";
         LeftShare = state.LeftShare;
-        PercentText = over ? "Over" : $"{Math.Round(state.LeftShare * 100):0}%";
+        PercentText = over ? "Vượt" : $"{Math.Round(state.LeftShare * 100):0}%";
         SpentPercent = Math.Clamp(state.Share * 100, 0, 100);
-        OfText = $"{WalletFormat.Money(state.Spent)} of {WalletFormat.Money(state.Budget)}";
-        OfShort = $"{WalletFormat.Short(state.Spent)} of {WalletFormat.Short(state.Budget)}";
+        OfText = $"{WalletFormat.Money(state.Spent)} / {WalletFormat.Money(state.Budget)}";
+        OfShort = $"{WalletFormat.Short(state.Spent)} / {WalletFormat.Short(state.Budget)}";
         AmountText = WalletFormat.Money(state.Budget);
         SpentText = WalletFormat.Money(state.Spent);
         StatusText = state.Status switch
         {
-            FundStatus.Over => $"Over by {WalletFormat.Money(-state.Left)}",
-            FundStatus.UsedUp => $"Used up · {Math.Round(state.Share * 100):0}% spent",
-            FundStatus.Low when state.RunsOutOn is { } day => $"Running low · may run out ~{day.ToString("d MMM", CultureInfo.CurrentCulture)}",
-            FundStatus.Low => $"Running low · {Math.Round(state.Share * 100):0}% spent",
-            _ => state.Spent == 0 ? "Not touched yet" : "On track",
+            FundStatus.Over => $"Vượt {WalletFormat.Money(-state.Left)}",
+            FundStatus.UsedUp => $"Đã hết · đã chi {Math.Round(state.Share * 100):0}%",
+            FundStatus.Low when state.RunsOutOn is { } day => $"Sắp cạn · có thể hết ~{day.ToString("dd/MM", CultureInfo.InvariantCulture)}",
+            FundStatus.Low => $"Sắp cạn · đã chi {Math.Round(state.Share * 100):0}%",
+            _ => state.Spent == 0 ? "Chưa chi gì" : "Đang ổn",
         };
         var daysLeft = month.Year == today.Year && month.Month == today.Month ? DateTime.DaysInMonth(month.Year, month.Month) - today.Day + 1 : 0;
         var perDay = state.Left > 0 && daysLeft > 0 ? state.Left / daysLeft : 0;
         perDay = perDay >= 1000 ? decimal.Floor(perDay / 1000) * 1000 : decimal.Floor(perDay);
         PerDayText = perDay > 0
-            ? $"You can spend about {WalletFormat.Money(perDay)} a day here for the {WalletFormat.Count(daysLeft, "day")} left."
-            : over ? "Anything more spent here takes it further over." : daysLeft > 0 ? "Nothing left here this month." : "";
-        CarryText = !f.EveryMonth ? "Ends with the month"
-            : f.CarryOver ? state.Carried == 0 ? "Leftover carries over" : $"{WalletFormat.Signed(state.Carried)} carried in"
-            : "Starts fresh each month";
+            ? $"Anh tiêu được khoảng {WalletFormat.Money(perDay)}/ngày ở đây trong {daysLeft} ngày còn lại."
+            : over ? "Chi thêm ở đây là vượt thêm." : daysLeft > 0 ? "Tháng này ở đây đã hết tiền." : "";
+        CarryText = !f.EveryMonth ? "Hết tháng là hết"
+            : f.CarryOver ? state.Carried == 0 ? "Tiền dư chuyển sang tháng sau" : $"{WalletFormat.Signed(state.Carried)} từ tháng trước"
+            : "Mỗi tháng bắt đầu lại";
         var chips = f.Categories.Select(id => categories.FirstOrDefault(c => c.Id == id)).OfType<CategoryInfo>()
             .Select(c => new CategoryChoice(c.Id, c.Name, c.Icon, c.Color)).ToList();
         if (!Categories.SequenceEqual(chips))
@@ -126,7 +126,7 @@ public sealed partial class FundRow : ObservableObject
             Categories.Clear();
             foreach (var c in chips) Categories.Add(c);
         }
-        CategoriesText = chips.Count == 0 ? "No categories yet" : string.Join(", ", chips.Select(c => c.Name));
+        CategoriesText = chips.Count == 0 ? "Chưa có danh mục" : string.Join(", ", chips.Select(c => c.Name));
     }
 }
 
@@ -172,6 +172,9 @@ public sealed partial class FundsViewModel : ObservableObject
 
     // Totals
     [ObservableProperty] private string _leftText = "";
+
+    /// <summary>"4,1tr" in the overview's ring.</summary>
+    [ObservableProperty] private string _leftShort = "";
     [ObservableProperty] private string _totalText = "";
     [ObservableProperty] private double _usedPercent;
     [ObservableProperty] private string _usedPercentText = "";
@@ -273,19 +276,20 @@ public sealed partial class FundsViewModel : ObservableObject
         var spent = states.Sum(s => s.Spent);
         LeftText = WalletFormat.Money(states.Sum(s => s.Left));
         TotalIsOver = states.Sum(s => s.Left) < 0;
+        LeftShort = (TotalIsOver ? "−" : "") + WalletFormat.Compact(Math.Abs(states.Sum(s => s.Left)));
         TotalText = WalletFormat.Money(total);
         UsedPercent = total > 0 ? Math.Min(100, (double)(spent * 100 / total)) : 0;
-        UsedPercentText = $"{Math.Round(UsedPercent):0}% used";
+        UsedPercentText = $"đã dùng {Math.Round(UsedPercent):0}%";
         var counts = new List<string>();
         void Count(FundStatus status, string word)
         {
             var n = states.Count(s => s.Status == status);
             if (n > 0) counts.Add($"{n} {word}");
         }
-        Count(FundStatus.Over, "over");
-        Count(FundStatus.UsedUp, "used up");
-        Count(FundStatus.Low, "running low");
-        AlertText = counts.Count == 0 ? "All funds on track" : string.Join(" · ", counts);
+        Count(FundStatus.Over, "vượt");
+        Count(FundStatus.UsedUp, "đã hết");
+        Count(FundStatus.Low, "sắp cạn");
+        AlertText = counts.Count == 0 ? "Các fund đều ổn" : string.Join(" · ", counts);
         AlertLevel = states.Count == 0 ? FundStatus.OnTrack : states.Max(s => s.Status);
 
         var outside = _book.Outside(transactions, month, _zone);
@@ -312,36 +316,36 @@ public sealed partial class FundsViewModel : ObservableObject
         if (_book.FundOf(categoryId, month) is not { } fund) return "";
         var state = _book.States(transactions, month, now, _zone).FirstOrDefault(s => s.Id == fund.Id);
         if (state is null) return "";
-        return state.Left < 0 ? $" · {fund.Value.Name} is over by {WalletFormat.Money(-state.Left)}" : $" · {fund.Value.Name}: {WalletFormat.Money(state.Left)} left";
+        return state.Left < 0 ? $" · {fund.Value.Name} vượt {WalletFormat.Money(-state.Left)}" : $" · {fund.Value.Name}: còn {WalletFormat.Money(state.Left)}";
     }
 
     // ---- The fund form -------------------------------------------------------------------------------------------
 
     public ObservableCollection<CategoryPick> FormPicks { get; } = [];
 
-    public string FormTitle => FormId is null ? "Add fund" : "Edit fund";
+    public string FormTitle => FormId is null ? "Thêm fund" : "Sửa fund";
 
-    public string FormSaveText => FormId is null ? "Add fund" : "Save";
+    public string FormSaveText => FormId is null ? "Thêm fund" : "Lưu";
 
     public bool FormEveryMonth => FormKindIndex == 0;
 
     public string FormAmountHint => WalletText.TryParseAmount(FormAmount, out var a)
-        ? "= " + WalletFormat.Money(a) + (FormEveryMonth ? " every month" : " for " + WalletFormat.Month(_month))
-        : "Type 2tr, 500k";
+        ? "= " + WalletFormat.Money(a) + (FormEveryMonth ? " mỗi tháng" : " cho " + WalletFormat.Month(_month))
+        : "Gõ 2tr, 500k";
 
     public string FormKindHelp => FormEveryMonth
-        ? "Comes back every month with the same amount."
-        : $"Only for {WalletFormat.Month(_month)}: it ends with the month.";
+        ? "Tháng nào cũng có lại đúng số tiền này."
+        : $"Chỉ cho {WalletFormat.Month(_month)}: hết tháng là hết.";
 
     public string FormCarryHelp => FormCarryIndex == 1
-        ? "What is left, or overspent, moves into next month's fund."
-        : "Every month starts again at the full amount.";
+        ? "Phần còn dư, hoặc chi lố, chuyển sang fund tháng sau."
+        : "Tháng nào cũng bắt đầu lại với đủ số tiền.";
 
-    public static IReadOnlyList<string> FormKindNames { get; } = ["Every month", "This month only"];
+    public static IReadOnlyList<string> FormKindNames { get; } = ["Hằng tháng", "Chỉ tháng này"];
 
-    public static IReadOnlyList<string> FormCarryNames { get; } = ["Start fresh", "Carry leftover"];
+    public static IReadOnlyList<string> FormCarryNames { get; } = ["Bắt đầu lại", "Chuyển phần dư"];
 
-    public static IReadOnlyList<string> FormAlertNames { get; } = ["At 80%", "At 90%", "Only when over"];
+    public static IReadOnlyList<string> FormAlertNames { get; } = ["Tới 80%", "Tới 90%", "Chỉ khi vượt"];
 
     partial void OnFormIdChanged(string? value)
     {
@@ -394,7 +398,7 @@ public sealed partial class FundsViewModel : ObservableObject
             FormPicks.Add(new CategoryPick(c.Id, c.Name, c.Icon, c.Color, TogglePick)
             {
                 IsSelected = picked.Contains(c.Id),
-                Note = owner is null ? "" : "in " + owner.Value.Name,
+                Note = owner is null ? "" : "đang ở " + owner.Value.Name,
             });
         }
         _owner.ShowPopup(WalletPopup.FundForm, stack: id is not null);
@@ -407,12 +411,12 @@ public sealed partial class FundsViewModel : ObservableObject
     {
         if (FormName.Trim().Length == 0)
         {
-            _owner.PopupError = "Give the fund a name.";
+            _owner.PopupError = "Đặt tên cho fund.";
             return;
         }
         if (!WalletText.TryParseAmount(FormAmount, out var amount) || amount <= 0)
         {
-            _owner.PopupError = "Enter the fund's amount, e.g. 2tr or 500k.";
+            _owner.PopupError = "Nhập số tiền của fund, ví dụ 2tr hoặc 500k.";
             return;
         }
         var categories = FormPicks.Where(p => p.IsSelected).Select(p => p.Id).ToList();
@@ -424,14 +428,14 @@ public sealed partial class FundsViewModel : ObservableObject
                 _book.Update(id, FormName, amount, FormEveryMonth, categories, FormCarryIndex == 1, alert);
                 _owner.DismissPopupCommand.Execute(null);
                 _owner.Refresh();
-                _owner.ShowToast("Fund saved");
+                _owner.ShowToast("Đã lưu fund");
             }
             else
             {
                 var added = _book.Add(FormName, amount, FormEveryMonth, _month, categories, FormCarryIndex == 1, alert);
                 _owner.ClosePopupCommand.Execute(null);
                 _owner.Refresh();
-                _owner.ShowToast($"Fund added: {_book.Get(added)?.Name}");
+                _owner.ShowToast($"Đã thêm fund: {_book.Get(added)?.Name}");
             }
         }
         catch (ArgumentException ex)
@@ -450,7 +454,7 @@ public sealed partial class FundsViewModel : ObservableObject
 
     public bool HasNoCoverChoices => CoverChoices.Count == 0;
 
-    public string CoverHint => WalletText.TryParseAmount(CoverAmount, out var a) ? "= " + WalletFormat.Money(a) : "Type an amount, like 342k";
+    public string CoverHint => WalletText.TryParseAmount(CoverAmount, out var a) ? "= " + WalletFormat.Money(a) : "Gõ số tiền, ví dụ 342k";
 
     /// <summary>"Home & bills: 0 ₫ left" and "Da Lat trip: 1,658,000 ₫ left" after the move.</summary>
     public string CoverPreview
@@ -459,7 +463,7 @@ public sealed partial class FundsViewModel : ObservableObject
         {
             if (Selected is not { } to || CoverFrom is not { } fromId || !_rows.TryGetValue(fromId, out var from)) return "";
             if (!WalletText.TryParseAmount(CoverAmount, out var a) || a <= 0) return "";
-            static string Left(string name, decimal left) => left >= 0 ? $"{name}: {WalletFormat.Money(left)} left" : $"{name}: over by {WalletFormat.Money(-left)}";
+            static string Left(string name, decimal left) => left >= 0 ? $"{name}: còn {WalletFormat.Money(left)}" : $"{name}: vượt {WalletFormat.Money(-left)}";
             return Left(to.Name, to.State.Left + a) + "\n" + Left(from.Name, from.State.Left - a);
         }
     }
@@ -484,7 +488,7 @@ public sealed partial class FundsViewModel : ObservableObject
         if (Selected is not { } to) return;
         var sources = Rows.Where(r => r.Id != to.Id && r.State.Left > 0).OrderByDescending(r => r.State.Left).ToList();
         CoverChoices.Clear();
-        foreach (var r in sources) CoverChoices.Add(new FundChoice(r.Id, $"{r.Name} · {r.BigShort} left", PickCover));
+        foreach (var r in sources) CoverChoices.Add(new FundChoice(r.Id, $"{r.Name} · còn {r.BigShort}", PickCover));
         OnPropertyChanged(nameof(HasNoCoverChoices));
         CoverFrom = sources.FirstOrDefault()?.Id;
         foreach (var c in CoverChoices) c.IsSelected = c.Id == CoverFrom;
@@ -504,12 +508,12 @@ public sealed partial class FundsViewModel : ObservableObject
         if (Selected is not { } to) return;
         if (CoverFrom is not { } fromId || !_rows.TryGetValue(fromId, out var from))
         {
-            _owner.PopupError = "Pick the fund it comes from.";
+            _owner.PopupError = "Chọn fund để lấy tiền.";
             return;
         }
         if (!WalletText.TryParseAmount(CoverAmount, out var amount) || amount <= 0)
         {
-            _owner.PopupError = "Enter the amount to move.";
+            _owner.PopupError = "Nhập số tiền cần chuyển.";
             return;
         }
         try
@@ -517,7 +521,7 @@ public sealed partial class FundsViewModel : ObservableObject
             _book.Move(fromId, to.Id, amount, _month);
             _owner.DismissPopupCommand.Execute(null);
             _owner.Refresh();
-            _owner.ShowToast($"Moved {WalletFormat.Money(amount)} from {from.Name} to {to.Name}");
+            _owner.ShowToast($"Đã chuyển {WalletFormat.Money(amount)} từ {from.Name} sang {to.Name}");
         }
         catch (InvalidOperationException ex)
         {
@@ -531,14 +535,14 @@ public sealed partial class FundsViewModel : ObservableObject
     private async Task DeleteSelectedAsync()
     {
         if (Selected is not { } row) return;
-        if (!await _dialogs.ConfirmAsync($"Delete {row.Name}?", "Its categories move to Outside funds. No transaction is changed.", "Delete")) return;
+        if (!await _dialogs.ConfirmAsync($"Xoá {row.Name}?", "Các danh mục của nó chuyển ra ngoài fund. Không giao dịch nào bị đổi.", "Xoá")) return;
         try
         {
             _book.Delete(row.Id);
             Selected = null;
             _owner.ClosePopupCommand.Execute(null);
             _owner.Refresh();
-            _owner.ShowToast($"Deleted {row.Name}");
+            _owner.ShowToast($"Đã xoá {row.Name}");
         }
         catch (InvalidOperationException ex)
         {

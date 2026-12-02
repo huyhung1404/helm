@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:ui="using:Helm.Modules.Wallet.Ui"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.QuickAddSheet"
+             x:DataType="vm:WalletViewModel">
+
+    <!-- The floating add's sheet: Chi or Thu, "45k cà phê" (the cursor is there), a category in one tap, the day; Enter or
+         Lưu saves and closes. "Đủ chi tiết" opens the whole form with what was typed. -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Helm.Modules.Wallet.UI/WalletTemplates.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="16">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="THÊM NHANH" />
+                <TextBlock x:Name="Title" Text="Khoản chi" FontSize="20" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" VerticalAlignment="Top" Click="Close_Click" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <RadioButton x:Name="Spend" Classes="seg" GroupName="QuickKind" IsChecked="True" Content="Chi" IsCheckedChanged="Kind_Changed" />
+                <RadioButton x:Name="Income" Classes="seg" GroupName="QuickKind" Content="Thu" IsCheckedChanged="Kind_Changed" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="6">
+            <TextBox x:Name="Box" Classes="glass" FontSize="18" MinHeight="52" Text="{Binding QuickText}" PlaceholderText="45k cà phê"
+                     AutomationProperties.Name="Số tiền và mô tả">
+                <TextBox.InnerLeftContent>
+                    <ic:SymbolIcon Symbol="Money" FontSize="18" Margin="14,0,4,0" Foreground="{DynamicResource HelmEyebrow}" />
+                </TextBox.InnerLeftContent>
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding QuickAddCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+            <TextBlock Text="{Binding QuickHint}" Classes="hint" Classes.ok="{Binding QuickReads}" Margin="4,0,0,0" TextWrapping="Wrap" IsVisible="{Binding HasQuickHint}"
+                       core:Motion.EnterOnShow="True" core:Motion.FromTop="True" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+            <TextBlock Classes="eyebrow" Text="DANH MỤC" />
+            <ItemsControl ItemsSource="{Binding QuickPicks}" ItemTemplate="{StaticResource PickChip}" Margin="0,0,-8,-8">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Không chọn: Helm gắn theo mô tả, hoặc để chờ ở Tổng quan." />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+            <TextBlock Classes="eyebrow" Text="NGÀY" />
+            <WrapPanel>
+                <Button Classes="chip" Classes.selected="{Binding QuickIsToday}" Margin="0,0,8,0" Content="Hôm nay" Command="{Binding QuickDayCommand}" CommandParameter="0" />
+                <Button Classes="chip" Classes.selected="{Binding QuickIsYesterday}" Margin="0,0,8,0" Content="Hôm qua" Command="{Binding QuickDayCommand}" CommandParameter="1" />
+                <Button Classes="chip" Classes.selected="{Binding QuickIsTwoDaysAgo}" Content="Hôm kia" Command="{Binding QuickDayCommand}" CommandParameter="2" />
+            </WrapPanel>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
+            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Details_Click">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="Options" FontSize="14" />
+                    <TextBlock Text="Đủ chi tiết" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding QuickAddCommand}">
+                <TextBlock Text="Lưu" Foreground="{DynamicResource HelmPillForeground}" />
+            </Button>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -49,11 +49,11 @@
                                IsVisible="{Binding IsCategorized}" />
                     <Panel Classes="waitingtag">
                         <Border Classes="tag accent" IsVisible="{Binding !IsCategorized}">
-                            <TextBlock Text="To categorize" />
+                            <TextBlock Text="Chờ gắn" />
                         </Border>
                     </Panel>
-                    <Border Grid.Column="1" Classes="tag" IsVisible="{Binding IsAuto}" ToolTip.Tip="Filed by itself, like earlier ones with this description">
-                        <TextBlock Text="auto" />
+                    <Border Grid.Column="1" Classes="tag" IsVisible="{Binding IsAuto}" ToolTip.Tip="Helm tự gắn, giống các khoản trước có mô tả này">
+                        <TextBlock Text="tự động" />
                     </Border>
                     <TextBlock Grid.Column="2" Text="{Binding Details}" Classes="muted" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </Grid>
@@ -87,16 +87,16 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
                 <WrapPanel Margin="0,-4,0,0">
-                    <Button Classes="act" Command="{Binding OpenDebtFormCommand}" IsVisible="{Binding CanBeDebt}" AutomationProperties.Name="Lent, borrowed or paid back">
+                    <Button Classes="act" Command="{Binding OpenDebtFormCommand}" IsVisible="{Binding CanBeDebt}" AutomationProperties.Name="Cho vay, đi vay hoặc trả nợ">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ic:SymbolIcon Symbol="PersonMoney" FontSize="14" />
-                            <TextBlock Text="Lent, borrowed…" />
+                            <TextBlock Text="Cho vay, đi vay…" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="act" Command="{Binding OpenCommand}" AutomationProperties.Name="Another category">
+                    <Button Classes="act" Command="{Binding OpenCommand}" AutomationProperties.Name="Danh mục khác">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="14" />
-                            <TextBlock Text="Another category" />
+                            <TextBlock Text="Danh mục khác" />
                         </StackPanel>
                     </Button>
                 </WrapPanel>
@@ -127,7 +127,7 @@
                     <ic:SymbolIcon Symbol="Warning" FontSize="12" Margin="0,0,4,0" Foreground="{DynamicResource HelmDanger}" VerticalAlignment="Center"
                                    IsVisible="{Binding !IsOnTrack}" />
                     <TextBlock Grid.Column="1" Classes="muted" TextWrapping="NoWrap" Classes.danger="{Binding IsOver}">
-                        <Run Text="{Binding BigShort}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding BigLabel}" />
+                        <Run Text="{Binding BigLabel}" /><Run Text=" " /><Run Text="{Binding BigShort}" FontWeight="SemiBold" />
                     </TextBlock>
                 </Grid>
             </StackPanel>
@@ -194,7 +194,7 @@
                         <TextBlock Text="{Binding PercentText}" Classes="onPhoto" FontSize="26" Margin="14,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
                         <Border Classes="tag" Background="{DynamicResource HelmSheetBackground}" IsVisible="{Binding IsReady}" Margin="0,10,10,0"
                                 HorizontalAlignment="Right" VerticalAlignment="Top">
-                            <TextBlock Text="Ready to buy" Foreground="{DynamicResource HelmSuccess}" />
+                            <TextBlock Text="Đủ tiền mua" Foreground="{DynamicResource HelmSuccess}" />
                         </Border>
                     </Panel>
                     <StackPanel Margin="14,12,14,14" Spacing="3">
@@ -204,7 +204,7 @@
                         </Grid>
                         <TextBlock>
                             <Run Text="{Binding SavedText}" FontWeight="SemiBold" />
-                            <Run Text="saved" Foreground="{DynamicResource HelmSecondaryText}" />
+                            <Run Text="đã để dành" Foreground="{DynamicResource HelmSecondaryText}" />
                         </TextBlock>
                         <ProgressBar Classes="goal" Classes.ready="{Binding IsReady}" Value="{Binding Percent}" Margin="0,6,0,4" />
                         <TextBlock Text="{Binding LeftText}" Classes="muted" />

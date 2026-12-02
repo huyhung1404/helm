@@ -13,7 +13,7 @@ public static class WalletIds
 
     public const string DisplayName = "Wallet";
 
-    public const string Description = "Track your spending: the transactions in your bank's notifications (Techcombank, ACB) are saved by themselves; give each a category and see where the money goes. The debt book keeps who owes whom.";
+    public const string Description = "Theo dõi chi tiêu: giao dịch trong thông báo ngân hàng (Techcombank, ACB) tự được lưu; gắn danh mục cho từng khoản để thấy tiền đi đâu. Sổ nợ ghi ai nợ ai.";
 }
 
 public static class WalletCoreServices
@@ -48,6 +48,9 @@ public static class WalletCoreServices
         services.AddSingleton(sp => new DebtBook(sp.GetRequiredService<ISyncedCollection<WalletDebt>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton(sp => new FundBook(sp.GetRequiredService<ISyncedCollection<WalletFund>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton(sp => new GoalBook(sp.GetRequiredService<ISyncedCollection<WalletGoal>>(), sp.GetRequiredService<WalletStore>(), sp.GetService<BlobStore>()));
+        // A stock-take is one record; the oldest go by themselves (CheckBook.Keep).
+        services.AddSyncedCollection(new SyncedCollectionOptions<WalletCheck> { Name = CheckBook.Collection });
+        services.AddSingleton(sp => new CheckBook(sp.GetRequiredService<ISyncedCollection<WalletCheck>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton(sp => new BillBook(sp.GetRequiredService<ISyncedCollection<WalletBill>>(), sp.GetRequiredService<WalletStore>()));
         services.AddSingleton<WalletCapture>();
         // Quick Capture: "/s 50k coffee" and "/d Nam 200k".

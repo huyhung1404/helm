@@ -1,0 +1,411 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Modules.Wallet"
+             xmlns:ui="using:Helm.Modules.Wallet.Ui"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Modules.Wallet.Ui.OverviewView"
+             x:DataType="vm:WalletViewModel">
+
+    <!-- Tổng quan: a wall of upright cards, one thing each (what waits for a category, this month's spending, a bill, a
+         goal, a fund…), like a list of what needs a look. A tap on a card opens what it is about; dragging a card (a
+         phone: hold it first) puts it elsewhere and the order is kept. A card that is new goes where Helm suggests. -->
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Helm.Modules.Wallet.UI/WalletStyles.axaml" />
+        <Style Selector="Border.ovcard">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="CornerRadius" Value="16" />
+        </Style>
+        <Style Selector="Border.ovcard.lifted">
+            <Setter Property="BoxShadow" Value="{DynamicResource HelmHeroShadow}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
+        </Style>
+        <Style Selector="Border.ovcard.late">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="Panel.cardbox :is(Control).roomy"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox.roomy :is(Control).roomy"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="Panel.cardbox.roomy :is(Control).notroomy"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox :is(Control).wide"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox.w2 :is(Control).wide"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="Panel.cardbox.w2 :is(Control).notwide"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox :is(Control).tall"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox.h2 :is(Control).tall"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="Panel.cardbox.h2 :is(Control).nottall"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Panel.cardbox Border.resize">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Panel.cardbox:pointerover Border.resize">
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow Panel.cardbox Border.resize">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="Button.cardhit">
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="TextBlock.big">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.cardname">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="MaxLines" Value="2" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="Border.state">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        </Style>
+        <Style Selector="Border.state TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.state.bad">
+            <Setter Property="Background" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="Border.state.good">
+            <Setter Property="Background" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="Border.state.bad TextBlock">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Border.state.good TextBlock">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Helm.Modules.Wallet.UI/WalletTemplates.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <UserControl.DataTemplates>
+        <!-- Each card lays itself out for its size: the wall gives its box the classes w2 (two cells wide or more), h2 (two
+             tall or more) and roomy (either). Parts marked roomy / wide / tall show only then; notroomy / notwide / nottall
+             only otherwise. -->
+
+        <!-- Đã chi: the amount; with room, against last month; the days as columns -->
+        <DataTemplate DataType="vm:SpentCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Đã chi tháng này: mở giao dịch">
+                    <Grid RowDefinitions="Auto,Auto,Auto,*">
+                        <TextBlock Classes="eyebrow" Text="ĐÃ CHI THÁNG NÀY" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="1" Classes="big notroomy" Text="{Binding Wallet.SpentShort}" Margin="0,4,0,0" />
+                        <TextBlock Grid.Row="1" Classes="big roomy" FontSize="28" Text="{Binding Wallet.SpentText}" Margin="0,4,0,0" />
+                        <TextBlock Grid.Row="2" Classes="muted roomy" FontSize="12" Text="{Binding Wallet.CompareText}" TextWrapping="Wrap" MaxLines="2"
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                        <ui:SparkBars Grid.Row="3" Model="{Binding Wallet.DailyChart}" Margin="0,12,0,0" />
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- Thu vào: the amount; with room, money in against money out -->
+        <DataTemplate DataType="vm:IncomeCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Thu vào tháng này: mở giao dịch">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto">
+                        <TextBlock Classes="eyebrow" Text="THU VÀO" />
+                        <TextBlock Grid.Row="1" Classes="big income" Text="{Binding Wallet.IncomeShort}" Margin="0,4,0,0" />
+                        <ui:FlowBar Grid.Row="3" Classes="notroomy" Height="8" Value="{Binding Wallet.IncomeAmount}" Maximum="{Binding Wallet.FlowMaxAmount}" Tone="Income" />
+                        <StackPanel Grid.Row="3" Classes="roomy" Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="muted" FontSize="12" Text="Thu" />
+                                <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding Wallet.IncomeShort}" />
+                            </Grid>
+                            <ui:FlowBar Height="8" Value="{Binding Wallet.IncomeAmount}" Maximum="{Binding Wallet.FlowMaxAmount}" Tone="Income" />
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                                <TextBlock Classes="muted" FontSize="12" Text="Chi" />
+                                <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding Wallet.SpentShort}" />
+                            </Grid>
+                            <ui:FlowBar Height="8" Value="{Binding Wallet.SpentAmount}" Maximum="{Binding Wallet.FlowMaxAmount}" Tone="Accent" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- Net: money in less spent; with room, both of them -->
+        <DataTemplate DataType="vm:NetCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Net tháng này: mở thống kê">
+                    <Panel>
+                        <ic:SymbolIcon Symbol="ArrowTrendingDown" FontSize="54" Opacity="0.16" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding Wallet.IsNetNegative}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-6" />
+                        <ic:SymbolIcon Symbol="ArrowTrending" FontSize="54" Opacity="0.16" Foreground="{DynamicResource HelmSuccess}" IsVisible="{Binding !Wallet.IsNetNegative}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-6" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="eyebrow" Text="NET" />
+                            <TextBlock Classes="big" Classes.danger="{Binding Wallet.IsNetNegative}" Classes.income="{Binding !Wallet.IsNetNegative}" Text="{Binding Wallet.NetShort}" />
+                            <TextBlock Classes="muted" FontSize="12" Text="Thu trừ chi" />
+                            <TextBlock Classes="muted roomy" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap">
+                                <Run Text="Thu " /><Run Text="{Binding Wallet.IncomeShort}" FontWeight="SemiBold" /><Run Text=" · chi " /><Run Text="{Binding Wallet.SpentShort}" FontWeight="SemiBold" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Panel>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- Funds còn: every fund together as a ring; beside its numbers when the card is low, above them when tall -->
+        <DataTemplate DataType="vm:FundsLeftCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Funds còn lại: mở thống kê">
+                    <Panel>
+                        <Grid Classes="tall" RowDefinitions="Auto,*,Auto">
+                            <TextBlock Classes="eyebrow" Text="FUNDS CÒN" />
+                            <Panel Grid.Row="1" Margin="6,12">
+                                <ui:RingGauge Percent="{Binding Wallet.Funds.UsedPercent, FallbackValue=0}" Pace="{Binding Wallet.BudgetPacePercent}"
+                                              IsOver="{Binding Wallet.Funds.TotalIsOver, FallbackValue=False}" Thickness="11" />
+                                <TextBlock Text="{Binding Wallet.Funds.LeftShort, FallbackValue=''}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Classes.danger="{Binding Wallet.Funds.TotalIsOver, FallbackValue=False}" />
+                            </Panel>
+                            <TextBlock Grid.Row="2" Classes="muted" FontSize="12" HorizontalAlignment="Center" Text="{Binding Wallet.Funds.UsedPercentText, FallbackValue=''}" />
+                        </Grid>
+                        <Grid Classes="nottall" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                            <ui:RingGauge Width="64" Height="64" VerticalAlignment="Center" Percent="{Binding Wallet.Funds.UsedPercent, FallbackValue=0}"
+                                          IsOver="{Binding Wallet.Funds.TotalIsOver, FallbackValue=False}" Thickness="8" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="eyebrow" Text="FUNDS CÒN" />
+                                <TextBlock Text="{Binding Wallet.Funds.LeftShort, FallbackValue=''}" FontSize="18" FontWeight="SemiBold"
+                                           Classes.danger="{Binding Wallet.Funds.TotalIsOver, FallbackValue=False}" />
+                                <TextBlock Classes="muted" FontSize="12" Text="{Binding Wallet.Funds.UsedPercentText, FallbackValue=''}" />
+                            </StackPanel>
+                        </Grid>
+                    </Panel>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- Chờ gắn danh mục: how many; with room, the first ones -->
+        <DataTemplate DataType="vm:ToTagCard">
+            <Border Classes="glass lift ovcard" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Giao dịch chờ gắn danh mục">
+                    <Grid RowDefinitions="Auto,Auto,*,Auto">
+                        <TextBlock Classes="eyebrow" Text="CHỜ GẮN DANH MỤC" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Row="1" Text="{Binding Count}" FontSize="40" FontWeight="SemiBold" Foreground="{DynamicResource HelmEyebrow}" IsVisible="{Binding !IsDone}" />
+                        <ic:SymbolIcon Grid.Row="1" Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="38" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                       Foreground="{DynamicResource HelmSuccess}" IsVisible="{Binding IsDone}" />
+                        <Panel Grid.Row="2" Classes="roomy" Margin="0,8,0,8">
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding FirstTitles}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" LineHeight="19"
+                                       IsVisible="{Binding !IsDone}" />
+                            <TextBlock Classes="muted" FontSize="12" Text="Đã gắn hết. Khoản mới sẽ chờ ở đây." TextWrapping="Wrap" IsVisible="{Binding IsDone}" />
+                        </Panel>
+                        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" IsVisible="{Binding !IsDone}">
+                            <TextBlock Text="Chạm để gắn" Classes="accent" FontWeight="SemiBold" FontSize="13" />
+                            <ic:SymbolIcon Grid.Column="1" Symbol="ArrowRight" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,18,0" />
+                        </Grid>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- One fund: its honey pot beside the numbers, or above them on a tall card -->
+        <DataTemplate DataType="vm:FundCard">
+            <Border Classes="glass lift ovcard">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="{Binding Fund.Name}" AutomationProperties.HelpText="{Binding Fund.StatusText}">
+                    <Panel>
+                        <Grid Classes="nottall" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <ui:FundJar Width="40" Height="48" VerticalAlignment="Center" Level="{Binding Fund.LeftShare}" Color="{Binding Fund.Color}" Status="{Binding Fund.Status}"
+                                        Text="{Binding Fund.PercentText}" TextSize="10" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="eyebrow" Text="FUND" />
+                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding Fund.Name}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted" FontSize="12" Classes.danger="{Binding Fund.IsOver}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Fund.BigLabel}" /><Run Text=" " /><Run Text="{Binding Fund.BigShort}" FontWeight="SemiBold" />
+                                </TextBlock>
+                                <ui:FlowBar Classes="wide" Height="6" Margin="0,4,0,0" Value="{Binding Fund.SpentPercent}" Maximum="100"
+                                            Tone="{Binding Fund.IsOver, Converter={x:Static ui:WalletConverters.OverTone}}" />
+                                <TextBlock Classes="muted wide" FontSize="11" Text="{Binding Fund.OfShort}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Classes="tall" RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="3">
+                            <TextBlock Classes="eyebrow" Text="FUND" />
+                            <Viewbox Grid.Row="1" Margin="0,10" MaxHeight="150">
+                                <ui:FundJar Width="64" Height="76" Level="{Binding Fund.LeftShare}" Color="{Binding Fund.Color}" Status="{Binding Fund.Status}"
+                                            Text="{Binding Fund.PercentText}" TextSize="13" />
+                            </Viewbox>
+                            <TextBlock Grid.Row="2" FontSize="15" FontWeight="SemiBold" Text="{Binding Fund.Name}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Row="3" Classes="muted" FontSize="12" HorizontalAlignment="Center" Classes.danger="{Binding Fund.IsOver}">
+                                <Run Text="{Binding Fund.BigLabel}" /><Run Text=" " /><Run Text="{Binding Fund.BigShort}" FontWeight="SemiBold" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="4" Classes="muted" FontSize="11" HorizontalAlignment="Center" Text="{Binding Fund.OfShort}" />
+                        </Grid>
+                    </Panel>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- One bill: small, the name over its state; wide, a row with its icon and the state at the right; tall, its day too -->
+        <DataTemplate DataType="vm:BillCard">
+            <Border Classes="glass lift ovcard" Classes.late="{Binding Bill.IsLate}">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="{Binding Bill.Name}" AutomationProperties.HelpText="{Binding Bill.StateText}">
+                    <Grid RowDefinitions="Auto,*">
+                        <!-- The top line on every size: what it is at the left, where it stands pinned at the right -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                                <ic:SymbolIcon Symbol="Receipt" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Classes="eyebrow wide" Text="HOÁ ĐƠN" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                            <Border Grid.Column="1" Classes="state" VerticalAlignment="Top" Classes.bad="{Binding Bill.IsLate}" Classes.good="{Binding Bill.IsPaid}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <ic:SymbolIcon Symbol="Checkmark" FontSize="11" Foreground="White" IsVisible="{Binding Bill.IsPaid}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Bill.StateText}" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <!-- Small: the name and the amount under it -->
+                        <StackPanel Grid.Row="1" Classes="notwide" VerticalAlignment="Bottom" Spacing="3">
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Bill.Name}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Bill.AmountText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted tall" FontSize="12" Text="{Binding Bill.DueText}" TextWrapping="NoWrap" />
+                        </StackPanel>
+                        <!-- Wide: its icon, then the name over "amount · day" -->
+                        <Grid Grid.Row="1" Classes="wide" ColumnDefinitions="Auto,*" ColumnSpacing="14" VerticalAlignment="Center" Margin="0,6,0,0">
+                            <Border Width="44" Height="44" CornerRadius="14" VerticalAlignment="Center" Background="{DynamicResource HelmGlassHover}">
+                                <ic:SymbolIcon Symbol="Receipt" FontSize="22" Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Bill.Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Bill.AmountText}" /><Run Text=" · " /><Run Text="{Binding Bill.DueText}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+
+        <!-- One goal: tall, its picture on top; low, the picture beside the numbers -->
+        <DataTemplate DataType="vm:GoalCard">
+            <Border Classes="glass lift ovcard">
+                <Panel>
+                    <Button Classes="rowhit cardhit tall" Padding="0" AutomationProperties.Name="{Binding Goal.Name}">
+                        <Grid RowDefinitions="*,Auto">
+                            <Panel>
+                                <ui:GoalPicture Photo="{Binding Goal.Photo}" Share="{Binding Goal.Share}" Color="{Binding Goal.Color}" Initial="{Binding Goal.Initial}" CornerRadius="15" />
+                                <TextBlock Text="{Binding Goal.PercentText}" Classes="onPhoto" FontSize="22" Margin="14,0,0,10" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                <Border Classes="tag" Background="{DynamicResource HelmSheetBackground}" IsVisible="{Binding Goal.IsReady}" Margin="0,10,10,0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock Text="Đủ tiền" Foreground="{DynamicResource HelmSuccess}" />
+                                </Border>
+                            </Panel>
+                            <StackPanel Grid.Row="1" Margin="16,12,16,14" Spacing="3">
+                                <TextBlock Classes="eyebrow" Text="GOAL" />
+                                <TextBlock Text="{Binding Goal.Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Goal.SavedShort}" FontWeight="SemiBold" /><Run Text=" / " /><Run Text="{Binding Goal.PriceShort}" />
+                                </TextBlock>
+                                <TextBlock Classes="muted wide" FontSize="12" Text="{Binding Goal.LeftShort}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                    <Button Classes="rowhit cardhit nottall" AutomationProperties.Name="{Binding Goal.Name}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                            <Border Width="72" Height="72" CornerRadius="14" ClipToBounds="True" VerticalAlignment="Center">
+                                <Panel>
+                                    <ui:GoalPicture Photo="{Binding Goal.Photo}" Share="{Binding Goal.Share}" Color="{Binding Goal.Color}" Initial="{Binding Goal.Initial}" CornerRadius="14" />
+                                </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="eyebrow" Text="GOAL" />
+                                <TextBlock Text="{Binding Goal.Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <ui:FlowBar Height="6" Margin="0,3,0,2" Value="{Binding Goal.Share}" Maximum="1" Tone="Accent" />
+                                <TextBlock Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Goal.PercentText}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding Goal.SavedShort}" /><Run Text=" / " /><Run Text="{Binding Goal.PriceShort}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </Panel>
+            </Border>
+        </DataTemplate>
+
+        <!-- The last card: a bill, a fund or a goal more -->
+        <DataTemplate DataType="vm:AddCard">
+            <Border Classes="glass lift ovcard" Background="Transparent" BorderBrush="{DynamicResource HelmGlassStroke}">
+                <Button Classes="rowhit cardhit" AutomationProperties.Name="Thêm hoá đơn, fund hoặc goal">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+                        <Border Width="40" Height="40" CornerRadius="20" BorderThickness="1.5" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                            <ic:SymbolIcon Symbol="Add" FontSize="20" Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="Thêm thẻ" FontWeight="SemiBold" />
+                            <TextBlock Text="Hoá đơn, fund, goal" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <StackPanel>
+        <ui:MonthBar Margin="0,22,0,6" />
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18" IsVisible="{Binding !IsFirstRun}">
+            <TextBlock Classes="muted" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="Việc cần để ý, việc quan trọng trước. Kéo thẻ để đổi chỗ, kéo góc dưới phải để đổi kích thước." />
+            <Button Grid.Column="1" Classes="ghost" Margin="12,0,0,0" Click="Suggest_Click" ToolTip.Tip="Xếp mọi thẻ theo mức cần để ý lúc này"
+                    AutomationProperties.Name="Xếp theo đề xuất">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="Sparkle" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" />
+                    <TextBlock x:Name="SuggestText" Text="Xếp theo đề xuất" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- First run: the way in, step by step -->
+        <Border Classes="glass hero enter" IsVisible="{Binding IsFirstRun}" Margin="0,0,0,16" Padding="28,26">
+            <StackPanel Spacing="18">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="eyebrow" Text="BẮT ĐẦU" />
+                    <TextBlock Text="Biết tiền của Anh đi đâu" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+                <UniformGrid x:Name="FirstRunSteps" Columns="3">
+                    <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="1" />
+                            <TextBlock Text="Ghi khoản chi" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Nút + ở góc dưới: gõ 45k cà phê. Trên điện thoại, Helm tự ghi theo thông báo ngân hàng." />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="2" />
+                            <TextBlock Text="Gắn danh mục" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Một chạm. Helm học và tự gắn những khoản giống vậy." />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="3" />
+                            <TextBlock Text="Kiểm kê" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Thỉnh thoảng nhập số tiền thật, Helm chỉ ra phần còn thiếu." />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenAddCommand}">
+                    <TextBlock Text="Ghi khoản đầu tiên" Foreground="{DynamicResource HelmPillForeground}" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <ui:CardWall x:Name="Wall" IsVisible="{Binding !IsFirstRun}" />
+    </StackPanel>
+</UserControl>

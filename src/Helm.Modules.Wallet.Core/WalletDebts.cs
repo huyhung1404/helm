@@ -154,7 +154,7 @@ public static class DebtLedger
             rows.Add(new DebtLedgerEntry(id, debt, running));
         }
         var name = ordered.Select(e => e.Value.Person).FirstOrDefault(n => n.Length > 0) ?? "";
-        return new DebtPerson(key, name.Length > 0 ? Clean(name) : "(no name)", settledAt is null ? running : 0, rows, settledAt);
+        return new DebtPerson(key, name.Length > 0 ? Clean(name) : "(không tên)", settledAt is null ? running : 0, rows, settledAt);
     }
 }
 
@@ -236,16 +236,16 @@ public sealed class DebtBook
         lock (_gate)
         {
             person = DebtLedger.Clean(person);
-            if (person.Length == 0) throw new ArgumentException("Who is it with? A debt needs a person.", nameof(person));
+            if (person.Length == 0) throw new ArgumentException("Nợ với ai? Khoản nợ cần có tên người.", nameof(person));
             amount = Math.Abs(decimal.Round(amount, 2));
-            if (amount == 0) throw new ArgumentException("Enter an amount.", nameof(amount));
-            if (amount > WalletLimits.MaxAmount) throw new ArgumentException("That amount is too large.", nameof(amount));
+            if (amount == 0) throw new ArgumentException("Nhập số tiền.", nameof(amount));
+            if (amount > WalletLimits.MaxAmount) throw new ArgumentException("Số tiền quá lớn.", nameof(amount));
             WalletTransaction? transaction = null;
             if (transactionId is not null)
             {
-                transaction = _wallet.Get(transactionId) ?? throw new InvalidOperationException("That transaction no longer exists.");
+                transaction = _wallet.Get(transactionId) ?? throw new InvalidOperationException("Giao dịch này không còn nữa.");
                 if (ForTransaction(transactionId) is { } linked)
-                    throw new InvalidOperationException($"This transaction is already in the debt book ({linked.Value.Person}).");
+                    throw new InvalidOperationException($"Giao dịch này đã có trong sổ nợ ({linked.Value.Person}).");
             }
 
             var open = OpenOf(person);
@@ -254,7 +254,7 @@ public sealed class DebtBook
             if (open.Count > 0) person = open.OrderBy(d => d.Value.CreatedAt).First().Value.Person;
             var direction = kind switch
             {
-                DebtEntryKind.Repayment when balance == 0 => throw new InvalidOperationException($"{person} has nothing to repay: the balance is 0."),
+                DebtEntryKind.Repayment when balance == 0 => throw new InvalidOperationException($"{person} không có gì để trả: số dư nợ là 0."),
                 DebtEntryKind.Repayment => balance > 0 ? DebtDirection.IOwe : DebtDirection.TheyOweMe,
                 DebtEntryKind.IOwe => DebtDirection.IOwe,
                 _ => DebtDirection.TheyOweMe,
@@ -287,7 +287,7 @@ public sealed class DebtBook
     /// <summary>A transaction's money as a debt entry of <paramref name="person"/> (see <see cref="Add"/>).</summary>
     public string AddFromTransaction(string transactionId, string person, DebtEntryKind kind, string note = "")
     {
-        var transaction = _wallet.Get(transactionId) ?? throw new InvalidOperationException("That transaction no longer exists.");
+        var transaction = _wallet.Get(transactionId) ?? throw new InvalidOperationException("Giao dịch này không còn nữa.");
         return Add(person, Math.Abs(transaction.Amount), kind, note, transactionId: transactionId);
     }
 

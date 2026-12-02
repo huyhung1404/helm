@@ -79,6 +79,7 @@ internal static class WalletWidgets
     {
         FundsWidgets.RefreshAll(context);
         GoalWidgets.RefreshAll(context);
+        BillWidgets.RefreshAll(context);
         var manager = AppWidgetManager.GetInstance(context);
         if (manager is null) return;
         var ids = manager.GetAppWidgetIds(new ComponentName(context, Java.Lang.Class.FromType(typeof(WalletWidgetProvider))));
@@ -93,13 +94,24 @@ internal static class WalletWidgets
         catch (Exception) { return false; }
     }
 
-    /// <summary>Asks the launcher to add the Wallet widget; the launcher shows its own confirmation.</summary>
-    public static void RequestPin(Context context)
+    /// <summary>Asks the launcher to add a widget (the Wallet one unless told); the launcher shows its own confirmation.</summary>
+    /// <param name="item">What the new widget shows ("goal:&lt;id&gt;", "bill:&lt;id&gt;"): the launcher calls
+    /// <see cref="WidgetPinnedReceiver"/> back with the widget's id once it is placed, and it is kept for that widget.</param>
+    public static void RequestPin(Context context, Type? provider = null, string? item = null)
     {
         try
         {
-            var provider = new ComponentName(context, Java.Lang.Class.FromType(typeof(WalletWidgetProvider)));
-            AppWidgetManager.GetInstance(context)?.RequestPinAppWidget(provider, null, null);
+            var component = new ComponentName(context, Java.Lang.Class.FromType(provider ?? typeof(WalletWidgetProvider)));
+            PendingIntent? placed = null;
+            if (item is not null)
+            {
+                var callback = new Intent(context, Java.Lang.Class.FromType(typeof(WidgetPinnedReceiver)));
+                callback.PutExtra(WidgetPinnedReceiver.ExtraItem, item);
+                // Mutable: the launcher adds the new widget's id to it.
+                var flags = PendingIntentFlags.UpdateCurrent | (Build.VERSION.SdkInt >= BuildVersionCodes.S ? PendingIntentFlags.Mutable : 0);
+                placed = PendingIntent.GetBroadcast(context, unchecked((int)(0x6C000000 | (uint)item.GetHashCode() & 0xFFFFFF)), callback, flags);
+            }
+            AppWidgetManager.GetInstance(context)?.RequestPinAppWidget(component, null, placed);
         }
         catch (Exception ex)
         {
@@ -135,7 +147,7 @@ internal static class WalletWidgets
             var showing = enabled && model is not null;
             views.SetViewVisibility(off, showing ? ViewStates.Gone : ViewStates.Visible);
             views.SetViewVisibility(R.Id(context, "wallet_widget_body"), showing ? ViewStates.Visible : ViewStates.Gone);
-            views.SetTextViewText(off, !enabled ? "Wallet is turned off. Open Helm to turn it on." : "Open Helm to load your wallet.");
+            views.SetTextViewText(off, !enabled ? "Wallet đang tắt. Mở Helm để bật." : "Mở Helm để tải Wallet.");
             views.SetTextColor(off, colours.Secondary);
 
             if (showing)
@@ -189,7 +201,7 @@ internal static class WalletWidgets
         if (model.BadgeText is { } count)
         {
             views.SetTextViewText(badge, count);
-            views.SetContentDescription(badge, WalletFormat.Count(model.ToCategorize, "transaction") + " to categorize");
+            views.SetContentDescription(badge, $"{model.ToCategorize} giao dịch chờ gắn danh mục");
         }
     }
 
@@ -201,7 +213,7 @@ internal static class WalletWidgets
         views.SetTextViewText(cycle, model.PeriodName + " ›");
         views.SetTextColor(cycle, colours.Main);
         views.SetInt(cycle, "setBackgroundResource", colours.Pill(context));
-        views.SetContentDescription(cycle, $"{model.PeriodName}. Tap for {WalletWidgetModel.TabName(WalletWidgetModel.Next(model.Period))}");
+        views.SetContentDescription(cycle, $"{model.PeriodName}. Chạm để xem {WalletWidgetModel.TabName(WalletWidgetModel.Next(model.Period))}");
         views.SetOnClickPendingIntent(cycle, PeriodIntent(context, widgetId, WalletWidgetModel.Next(model.Period)));
     }
 
@@ -225,7 +237,7 @@ internal static class WalletWidgets
             views.SetTextViewText(tab, size.Tall ? WalletWidgetModel.TabName(period) : WalletWidgetModel.ShortTabName(period));
             views.SetTextColor(tab, chosen ? colours.Main : colours.Secondary);
             views.SetInt(tab, "setBackgroundResource", chosen ? colours.Pill(context) : 0);
-            views.SetContentDescription(tab, WalletWidgetModel.TabName(period) + (chosen ? ", shown" : ""));
+            views.SetContentDescription(tab, WalletWidgetModel.TabName(period) + (chosen ? ", đang hiện" : ""));
             views.SetOnClickPendingIntent(tab, PeriodIntent(context, widgetId, period));
         }
 
@@ -260,7 +272,7 @@ internal static class WalletWidgets
         var more = R.Id(context, "wallet_widget_more");
         var hiddenRows = model.Slices.Count - rows;
         views.SetViewVisibility(more, hiddenRows > 0 && rows > 0 ? ViewStates.Visible : ViewStates.Gone);
-        views.SetTextViewText(more, $"+{hiddenRows} more");
+        views.SetTextViewText(more, $"+{hiddenRows} nữa");
         views.SetTextColor(more, colours.Secondary);
     }
 
@@ -389,8 +401,8 @@ internal static class WalletWidgets
     private static string Describe(WalletWidgetModel model, bool hideBalance)
     {
         var parts = new List<string>();
-        if (!hideBalance) parts.Add("Balance " + model.BalanceText);
-        parts.Add($"Spent {model.PeriodWords} {WalletFormat.Money(model.Spent)}, earned {WalletFormat.Money(model.Earned)}");
+        if (!hideBalance) parts.Add("Số dư " + model.BalanceText);
+        parts.Add($"Chi {model.PeriodWords} {WalletFormat.Money(model.Spent)}, thu {WalletFormat.Money(model.Earned)}");
         parts.AddRange(model.Slices
             .Where(s => !(hideBalance && s.Color == WalletWidgetModel.BalanceColor))
             .Select(s => $"{s.Name} {WalletFormat.Money(s.Amount)}, {s.ShareText}"));

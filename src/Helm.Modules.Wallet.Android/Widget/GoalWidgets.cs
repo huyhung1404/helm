@@ -33,6 +33,9 @@ public sealed class GoalWidgetProvider : AppWidgetProvider
         if (context is null || appWidgetManager is null) return;
         GoalWidgets.Update(context, appWidgetManager, appWidgetId);
     }
+
+    /// <summary>A widget removed: the goal it showed is forgotten.</summary>
+    public override void OnDeleted(Context? context, int[]? appWidgetIds) => WidgetItems.Forget(appWidgetIds);
 }
 
 /// <summary>
@@ -48,6 +51,9 @@ internal static class GoalWidgets
 
     // The largest bitmap side, in pixels: sharp at any size, still small for the launcher (widget bitmaps are limited).
     private const int MaxPixels = 900;
+
+    // Photos kept in memory (one per goal on a widget).
+    private const int MaxPhotos = 6;
 
     private static readonly object s_gate = new();
     private static readonly Dictionary<string, Bitmap> s_photos = new(StringComparer.Ordinal);
@@ -67,7 +73,7 @@ internal static class GoalWidgets
         try
         {
             var (width, height) = SizeOf(manager, widgetId);
-            var (model, settings, enabled, book) = Load();
+            var (model, settings, enabled, book) = Load(widgetId);
             var views = new RemoteViews(context.PackageName, R.Layout(context, "goal_widget"));
             var night = ((context.Resources?.Configuration?.UiMode ?? UiMode.NightNo) & UiMode.NightMask) == UiMode.NightYes;
             var (main, secondary) = settings.WidgetLook.TextColors ?? (night ? (0xFFFFFFFFu, 0xFFC5C5C5u) : (0xFF1A1A1Au, 0xFF5F5F5Fu));
@@ -82,8 +88,8 @@ internal static class GoalWidgets
             var showing = enabled && model is not null;
             views.SetViewVisibility(image, showing ? ViewStates.Visible : ViewStates.Gone);
             views.SetViewVisibility(off, showing ? ViewStates.Gone : ViewStates.Visible);
-            views.SetTextViewText(off, !enabled ? "Wallet is turned off. Open Helm to turn it on."
-                : model is null ? "Nothing to save for yet. Tap to start a savings goal in Wallet." : "");
+            views.SetTextViewText(off, !enabled ? "Wallet đang tắt. Mở Helm để bật."
+                : model is null ? "Chưa có gì để dành. Chạm để tạo một Goal trong Wallet." : "");
             if (showing)
             {
                 var density = context.Resources?.DisplayMetrics?.Density ?? 2f;
@@ -224,7 +230,7 @@ internal static class GoalWidgets
             canvas.DrawText(Fit(paint, model.PaceShort, room), x, y, paint);
         }
         // The button: a pill at the bottom.
-        var label = model.IsReady ? "I bought it" : "+ Set aside";
+        var label = model.IsReady ? "Tôi đã mua" : "+ Để dành";
         paint.SetTypeface(Typeface.Create(Typeface.SansSerif, TypefaceStyle.Bold));
         paint.TextSize = 12.5f * scale;
         var pillWidth = Math.Min(room, paint.MeasureText(label) + 24 * scale);
@@ -278,9 +284,13 @@ internal static class GoalWidgets
                 if (BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length) is not { } decoded) return;
                 lock (s_gate)
                 {
-                    // One goal at a time is on the widgets: older photos go.
-                    foreach (var old in s_photos.Values) old.Recycle();
-                    s_photos.Clear();
+                    // Each goal widget has its own goal: a few photos are kept, the oldest go.
+                    while (s_photos.Count >= MaxPhotos)
+                    {
+                        var oldest = s_photos.Keys.First();
+                        s_photos[oldest].Recycle();
+                        s_photos.Remove(oldest);
+                    }
                     s_photos[blob.Id] = decoded;
                 }
                 RefreshAll(app);
@@ -308,7 +318,7 @@ internal static class GoalWidgets
         return PendingIntent.GetActivity(context, 0x6A00 + widgetId, launch, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable);
     }
 
-    private static (GoalWidgetModel? Model, WalletSettings Settings, bool Enabled, GoalBook? Book) Load()
+    private static (GoalWidgetModel? Model, WalletSettings Settings, bool Enabled, GoalBook? Book) Load(int widgetId)
     {
         var settings = new WalletSettings();
         try
@@ -318,7 +328,9 @@ internal static class GoalWidgets
             var capture = services.GetRequiredService<WalletCapture>();
             var book = services.GetRequiredService<GoalBook>();
             settings = capture.Settings.Current;
-            return (GoalWidgetModel.Build(book, settings.WidgetGoalId, store.Now, TimeZoneInfo.Local), settings, capture.IsToolEnabled, book);
+            // A widget pinned from a goal's card keeps that goal; one added from the launcher's list shows the chosen one.
+            var goalId = settings.WidgetItem(widgetId, ItemPrefix) ?? settings.WidgetGoalId;
+            return (GoalWidgetModel.Build(book, goalId, store.Now, TimeZoneInfo.Local), settings, capture.IsToolEnabled, book);
         }
         catch (Exception ex)
         {

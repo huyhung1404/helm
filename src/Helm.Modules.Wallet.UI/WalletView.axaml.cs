@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Helm.Core.Modules;
 using Helm.Core.Ui;
@@ -12,7 +13,12 @@ namespace Helm.Modules.Wallet.Ui;
 /// <summary>The tabs of the Wallet page.</summary>
 public enum WalletTab
 {
-    Money,
+    /// <summary>Tổng quan: the cards (this month, to categorize, funds, bills, goals).</summary>
+    Overview,
+    /// <summary>Giao dịch: the month's transactions.</summary>
+    Transactions,
+    /// <summary>Kiểm kê: the stock-take.</summary>
+    Checks,
     Debts,
     Goals,
     Insights,
@@ -20,7 +26,7 @@ public enum WalletTab
 
 /// <summary>
 /// Wallet itself, the same view on Windows, Android, macOS and iOS: a glass page with today's line, the tabs (Money,
-/// Debts, Goals, Insights) and the gear. Each tab is its own view (<see cref="MoneyView"/>, <see cref="DebtsView"/>,
+/// Debts, Goals, Insights) and the gear. Each tab is its own view (<see cref="OverviewView"/>, <see cref="TransactionsView"/>, <see cref="ChecksView"/>, <see cref="DebtsView"/>,
 /// <see cref="GoalsView"/>, <see cref="InsightsView"/>). Every pop-up of the view model is one sheet whose content
 /// follows it (<see cref="WalletPopupView"/>): a tap outside, Escape or Back goes one step back, as Cancel does. The
 /// settings are a sheet behind the gear (<see cref="WalletSettingsView"/>). While the tool is off the page stays
@@ -32,13 +38,16 @@ public partial class WalletView : UserControl
     private readonly IModule? _module;
     private readonly WalletViewModel? _viewModel;
     private readonly IWalletPageHost? _host;
-    private readonly MoneyView? _money;
+    private readonly OverviewView? _overview;
+    private readonly TransactionsView? _transactions;
+    private readonly ChecksView? _checks;
     private readonly DebtsView? _debts;
     private readonly GoalsView? _goals;
     private readonly InsightsView? _insights;
     private SheetHandle? _popup;
     private SheetHandle? _settings;
-    private WalletTab _tab = WalletTab.Money;
+    private SheetHandle? _quick;
+    private WalletTab _tab = WalletTab.Overview;
     private bool _syncingTabs;
 
     /// <summary>For the XAML loader and the previewer only.</summary>
@@ -54,11 +63,14 @@ public partial class WalletView : UserControl
         var dialogs = new GlassDialogs(() => this);
         viewModel.UseDialogs(dialogs);
         InitializeComponent();
-        _money = new MoneyView(viewModel);
+        _overview = new OverviewView(viewModel, ShowTab, OpenCard) { PinZone = PinZone };
+        _overview.Carried += OnCarried;
+        _transactions = new TransactionsView(viewModel);
+        if (viewModel.Checks is { } checks) _checks = new ChecksView(checks, viewModel);
         if (viewModel.Debts is { } debts) _debts = new DebtsView(debts);
         if (viewModel.Goals is { } goals) _goals = new GoalsView(goals);
         _insights = new InsightsView(viewModel);
-        TabHost.Content = _money;
+        TabHost.Content = _overview;
     }
 
     /// <summary>The tab shown.</summary>
@@ -72,7 +84,9 @@ public partial class WalletView : UserControl
         base.OnSizeChanged(e);
         var narrow = e.NewSize.Width < Narrow;
         Classes.Set("narrow", narrow);
-        Page.Margin = narrow ? new Thickness(16, 18, 16, 28) : new Thickness(40, 28, 40, 40);
+        Page.Margin = narrow ? new Thickness(16, 18, 16, 100) : new Thickness(40, 28, 40, 110);
+        Fab.Margin = narrow ? new Thickness(0, 0, 18, 22) : new Thickness(0, 0, 40, 28);
+        Toast.Margin = narrow ? new Thickness(16, 0, 90, 30) : new Thickness(16, 0, 110, 34);
         MenuRow.IsVisible = _host?.OpenMenu is not null;
         // Tabs and gear beside today's line on a wide page, on their own line under it on a phone, on the left (as on every page).
         Grid.SetColumn(Tabs, narrow ? 0 : 1);
@@ -89,14 +103,16 @@ public partial class WalletView : UserControl
         ShowTab(ReferenceEquals(button, DebtsTab) ? WalletTab.Debts
             : ReferenceEquals(button, GoalsTab) ? WalletTab.Goals
             : ReferenceEquals(button, InsightsTab) ? WalletTab.Insights
-            : WalletTab.Money);
+            : ReferenceEquals(button, TransactionsTab) ? WalletTab.Transactions
+            : ReferenceEquals(button, ChecksTab) ? WalletTab.Checks
+            : WalletTab.Overview);
     }
 
     /// <summary>Opens a tab (as tapping it does).</summary>
     public void ShowTab(WalletTab tab)
     {
         if (_viewModel is null) return;
-        if (tab == WalletTab.Debts && _debts is null || tab == WalletTab.Goals && _goals is null) tab = WalletTab.Money;
+        if (tab == WalletTab.Debts && _debts is null || tab == WalletTab.Goals && _goals is null || tab == WalletTab.Checks && _checks is null) tab = WalletTab.Overview;
         switch (tab)
         {
             case WalletTab.Debts:
@@ -117,15 +133,107 @@ public partial class WalletView : UserControl
         var changed = tab != _tab;
         _tab = tab;
         _syncingTabs = true;
-        (tab switch { WalletTab.Debts => DebtsTab, WalletTab.Goals => GoalsTab, WalletTab.Insights => InsightsTab, _ => MoneyTab }).IsChecked = true;
+        (tab switch
+        {
+            WalletTab.Debts => DebtsTab,
+            WalletTab.Goals => GoalsTab,
+            WalletTab.Insights => InsightsTab,
+            WalletTab.Transactions => TransactionsTab,
+            WalletTab.Checks => ChecksTab,
+            _ => OverviewTab,
+        }).IsChecked = true;
         _syncingTabs = false;
-        Control? view = tab switch { WalletTab.Debts => _debts, WalletTab.Goals => _goals, WalletTab.Insights => _insights, _ => _money };
+        Control? view = tab switch
+        {
+            WalletTab.Debts => _debts,
+            WalletTab.Goals => _goals,
+            WalletTab.Insights => _insights,
+            WalletTab.Transactions => _transactions,
+            WalletTab.Checks => _checks,
+            _ => _overview,
+        };
         if (!ReferenceEquals(TabHost.Content, view))
         {
             TabHost.Content = view;
             if (view is not null) Motion.Enter(view);
         }
         if (changed) Scroller.Offset = default;
+    }
+
+    /// <summary>The floating +: the quick sheet. Its + turns into an × while the sheet is open.</summary>
+    private void Fab_Click(object? sender, RoutedEventArgs e) => OpenQuickAdd();
+
+    /// <summary>Opens the floating add's sheet (as tapping the + does).</summary>
+    public SheetHandle? OpenQuickAdd()
+    {
+        if (_viewModel is null || _module?.IsEnabled == false) return null;
+        if (_quick is { IsOpen: true }) return _quick;
+        SheetHandle? sheet = null;
+        var body = new QuickAddSheet(_viewModel, () => sheet?.Close());
+        sheet = Sheet.Show(this, body, 460);
+        if (sheet is null) return null;
+        _quick = sheet;
+        TurnFab(45);
+        sheet.Closed += () =>
+        {
+            if (ReferenceEquals(_quick, sheet)) _quick = null;
+            TurnFab(0);
+        };
+        return sheet;
+    }
+
+    private SheetHandle? _cardSheet;
+
+    /// <summary>A bill's card opens its sheet; the add card asks what to add.</summary>
+    private void OpenCard(OverviewCard card)
+    {
+        if (_viewModel is null || _cardSheet is { IsOpen: true }) return;
+        SheetHandle? sheet = null;
+        void Close() => sheet?.Close();
+        Control? body = card switch
+        {
+            BillCard b when _viewModel.Bills is { } bills => new BillSheet(bills, b.Bill, Close),
+            AddCard => new AddCardSheet(_viewModel.Bills is not null, _viewModel.Funds is not null, _viewModel.Goals is not null, Add, Close),
+            _ => null,
+        };
+        if (body is null) return;
+        sheet = Sheet.Show(this, body, 460);
+        _cardSheet = sheet;
+
+        void Add(string what)
+        {
+            sheet?.Close();
+            switch (what)
+            {
+                case "bill" when _viewModel.Bills is { } bills:
+                    SheetHandle? billSheet = null;
+                    billSheet = Sheet.Show(this, new BillSheet(bills, null, () => billSheet?.Close()), 460);
+                    _cardSheet = billSheet;
+                    break;
+                case "fund":
+                    _viewModel.Funds?.OpenAddCommand.Execute(null);
+                    break;
+                case "goal":
+                    _viewModel.Goals?.OpenAddCommand.Execute(null);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>A card lifted (null: put down): on the phone the widget zone takes the add button's place.</summary>
+    private void OnCarried(OverviewCard? card)
+    {
+        var show = card is not null && _viewModel?.WidgetFor(card) is not null;
+        if (show == PinZone.IsVisible) return;
+        PinZone.IsVisible = show;
+        PinZone.Classes.Set("hot", false);
+        Fab.IsVisible = !show && _module?.IsEnabled != false;
+        if (show) Motion.Enter(PinZone, 0.9);
+    }
+
+    private void TurnFab(double angle)
+    {
+        if (FabIcon.RenderTransform is RotateTransform turn) turn.Angle = angle;
     }
 
     private void Menu_Click(object? sender, RoutedEventArgs e) => _host?.OpenMenu?.Invoke(this);
@@ -166,6 +274,10 @@ public partial class WalletView : UserControl
             _viewModel.ToCategorize.CollectionChanged -= OnToCategorizeChanged;
         }
         ClosePopup();
+        _quick?.Close();
+        _quick = null;
+        _cardSheet?.Close();
+        _cardSheet = null;
         // The settings sheet goes with the page (another page in its place must not open under it).
         _settings?.Close();
         _settings = null;
@@ -221,11 +333,12 @@ public partial class WalletView : UserControl
         }
     }
 
-    /// <summary>The tab the view model wants (Insights stays while it is on the money).</summary>
+    /// <summary>The tab the view model wants (the money's tabs stay while it is on the money).</summary>
     private void SyncTab()
     {
         if (_viewModel is null) return;
-        var tab = _viewModel.IsDebtsView ? WalletTab.Debts : _viewModel.IsGoalsView ? WalletTab.Goals : _tab == WalletTab.Insights ? WalletTab.Insights : WalletTab.Money;
+        var tab = _viewModel.IsDebtsView ? WalletTab.Debts : _viewModel.IsGoalsView ? WalletTab.Goals
+            : _tab is WalletTab.Debts or WalletTab.Goals ? WalletTab.Overview : _tab;
         if (tab != _tab || TabHost.Content is null) Show(tab);
     }
 
@@ -278,6 +391,7 @@ public partial class WalletView : UserControl
     {
         if (_module is null) return;
         Body.IsEnabled = _module.IsEnabled;
+        Fab.IsVisible = _module.IsEnabled;
         OffBar.IsVisible = !_module.IsEnabled;
         if (!_module.IsEnabled) _viewModel?.ClosePopupCommand.Execute(null);
     }

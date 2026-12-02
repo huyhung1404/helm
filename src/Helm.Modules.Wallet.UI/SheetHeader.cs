@@ -40,8 +40,8 @@ public sealed class SheetHeader : Grid
     {
         ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
         Margin = new Thickness(0, 0, 0, 4);
-        ToolTip.SetTip(_close, "Close");
-        Avalonia.Automation.AutomationProperties.SetName(_close, "Close");
+        ToolTip.SetTip(_close, "Đóng");
+        Avalonia.Automation.AutomationProperties.SetName(_close, "Đóng");
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _eyebrow, _title, _subtitle } };
         SetColumn(text, 1);
         SetColumn(_close, 2);

@@ -40,7 +40,43 @@ public sealed class BarChart : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ModelProperty) _selected = -1;
+        if (change.Property == ModelProperty)
+        {
+            _selected = -1;
+            Grow();
+        }
+    }
+
+    // The columns grow up from the baseline one after another when the chart is shown or its data changes.
+    private const double GrowSeconds = 0.5;
+    private const double GrowStagger = 0.018;
+    private double _grown = double.MaxValue;
+    private Helm.Core.Ui.MotionClock.IMotionLoop? _growing;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Grow();
+    }
+
+    private void Grow()
+    {
+        if (VisualRoot is null) return;
+        _grown = 0;
+        var end = GrowSeconds + GrowStagger * Math.Max(0, (Model?.Bars.Count ?? 0) - 1);
+        _growing?.Dispose();
+        _growing = Helm.Core.Ui.MotionClock.Run(this, seconds =>
+        {
+            _grown += seconds;
+            InvalidateVisual();
+            return _grown < end;
+        });
+    }
+
+    private double GrownShare(int index)
+    {
+        var t = Math.Clamp((_grown - index * GrowStagger) / GrowSeconds, 0, 1);
+        return 1 - Math.Pow(1 - t, 3);
     }
 
     public override void Render(DrawingContext context)
@@ -86,7 +122,8 @@ public sealed class BarChart : Control
             {
                 fill = bar.Index == _selected ? strong : b.IsEmphasis ? accent : muted;
             }
-            context.DrawGeometry(fill, null, RoundedTop(bar.X, bar.Y, bar.Width, bar.Height));
+            var grown = bar.Height * GrownShare(bar.Index);
+            if (grown > 0.5) context.DrawGeometry(fill, null, RoundedTop(bar.X, bar.Y + bar.Height - grown, bar.Width, grown));
         }
 
         // The reference level (the budget per day); the key under the chart names it.

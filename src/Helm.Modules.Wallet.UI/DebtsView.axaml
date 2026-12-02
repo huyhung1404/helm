@@ -22,14 +22,14 @@
     <StackPanel>
         <Grid ColumnDefinitions="*,Auto" Margin="0,22,0,16">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Classes="display" Text="Debts" />
+                <TextBlock Classes="display" Text="Nợ" />
                 <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="{Binding OpenSummary}" />
             </StackPanel>
-            <Button Grid.Column="1" Classes="pill" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding OpenAddCommand}" ToolTip.Tip="Money lent or borrowed"
-                    AutomationProperties.Name="Add a debt">
+            <Button Grid.Column="1" Classes="pill" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding OpenAddCommand}" ToolTip.Tip="Tiền cho vay, đi vay"
+                    AutomationProperties.Name="Thêm khoản nợ">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Add" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
-                    <TextBlock Classes="label" Text="Add a debt" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Classes="label" Text="Thêm khoản nợ" Foreground="{DynamicResource HelmPillForeground}" />
                 </StackPanel>
             </Button>
         </Grid>
@@ -37,7 +37,7 @@
         <Border Classes="glass" Margin="0,0,0,12" IsVisible="{Binding HasMessage}" core:Motion.EnterOnShow="True">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissMessageCommand}" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
+                <Button Grid.Column="1" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissMessageCommand}" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                     <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                 </Button>
             </Grid>
@@ -47,13 +47,13 @@
         <UniformGrid x:Name="StatGrid" Columns="3" Margin="0,0,-10,6">
             <Border Classes="glass" Margin="0,0,10,10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Owed to me" Classes="muted" />
+                    <TextBlock Text="Người khác nợ" Classes="muted" />
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="stat owed" Text="{Binding OwedToMeText}" /></Viewbox>
                 </StackPanel>
             </Border>
             <Border Classes="glass" Margin="0,0,10,10">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="I owe" Classes="muted" />
+                    <TextBlock Text="Tôi nợ" Classes="muted" />
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Classes="stat iowe" Text="{Binding IOweText}" /></Viewbox>
                 </StackPanel>
             </Border>
@@ -65,23 +65,23 @@
             </Border>
         </UniformGrid>
 
-        <TextBlock Text="Outstanding" Classes="head" FontSize="18" Margin="0,16,0,12" />
+        <TextBlock Text="Còn nợ" Classes="head" FontSize="18" Margin="0,16,0,12" />
         <Border Classes="glass" IsVisible="{Binding HasNoPeople}">
             <Grid ColumnDefinitions="Auto,*">
                 <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource HelmSuccess}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="Nothing outstanding: everyone is square. Lent or borrowed money? Add a debt above." Classes="muted" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Không còn khoản nào: mọi người đã sòng phẳng. Có cho vay hay đi vay? Thêm khoản nợ ở trên." Classes="muted" VerticalAlignment="Center" />
             </Grid>
         </Border>
         <ItemsControl ItemsSource="{Binding People}" ItemTemplate="{StaticResource PersonCard}" />
 
         <!-- Settled, folded away -->
         <StackPanel IsVisible="{Binding HasSettled}" Margin="0,8,0,0">
-            <Button Classes="flat" HorizontalAlignment="Left" Padding="4,8" Command="{Binding ToggleSettledCommand}" AutomationProperties.Name="Settled">
+            <Button Classes="flat" HorizontalAlignment="Left" Padding="4,8" Command="{Binding ToggleSettledCommand}" AutomationProperties.Name="Đã xong">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Panel Width="12" Height="12" Classes="turn" core:Motion.Turn="{Binding ShowSettled}">
                         <ic:SymbolIcon Symbol="ChevronRight" FontSize="12" Foreground="{DynamicResource HelmSecondaryText}" />
                     </Panel>
-                    <TextBlock Text="Settled" Classes="muted" FontSize="13" />
+                    <TextBlock Text="Đã xong" Classes="muted" FontSize="13" />
                 </StackPanel>
             </Button>
             <ItemsControl ItemsSource="{Binding SettledPeople}" ItemTemplate="{StaticResource PersonCard}" IsVisible="{Binding ShowSettled}"
@@ -91,7 +91,7 @@
         <Grid ColumnDefinitions="Auto,*" Margin="2,14,0,0">
             <ic:SymbolIcon Symbol="BuildingBank" FontSize="14" Margin="0,1,8,0" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Top" />
             <TextBlock Grid.Column="1" Classes="muted"
-                       Text="Lent or borrowed by bank transfer? Open that transaction in Money and tap “Lent, borrowed…”. It then counts neither as spending nor as income." />
+                       Text="Cho vay hoặc đi vay bằng chuyển khoản? Mở giao dịch đó trong Giao dịch và chạm “Cho vay, đi vay…”. Khoản đó không tính là chi hay thu." />
         </Grid>
     </StackPanel>
 </UserControl>

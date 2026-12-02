@@ -133,14 +133,17 @@ public sealed class WalletStore
 
     /// <summary>Saves a transaction typed by hand; returns its id.</summary>
     /// <param name="amount">Signed: negative is money out.</param>
-    public string AddManual(decimal amount, string description, DateTimeOffset occurredAt, string? categoryId, string note = "")
+    /// <param name="bank">The account it moved in (a stock-take's entry); empty is cash.</param>
+    public string AddManual(decimal amount, string description, DateTimeOffset occurredAt, string? categoryId, string note = "", string bank = "", string account = "")
     {
-        if (amount == 0) throw new ArgumentException("Enter an amount.", nameof(amount));
+        if (amount == 0) throw new ArgumentException("Nhập số tiền.", nameof(amount));
         lock (_gate)
         {
             return _transactions.Add(new WalletTransaction
             {
                 Amount = ClampAmount(amount),
+                Bank = WalletLimits.Clip(bank, WalletLimits.CategoryName),
+                Account = WalletLimits.Clip(account, WalletLimits.CategoryName),
                 Description = WalletLimits.Clip(description, WalletLimits.Description),
                 OccurredAt = occurredAt,
                 CategoryId = categoryId,
@@ -155,7 +158,7 @@ public sealed class WalletStore
     public static readonly TimeSpan GapWindow = TimeSpan.FromDays(31);
 
     /// <summary>What a gap is saved as, so the pages say where it came from.</summary>
-    public const string GapDescription = "Not in a bank notification (from the balance)";
+    public const string GapDescription = "Không có trong thông báo ngân hàng (tính từ số dư)";
 
     /// <summary>
     /// The money that moved without a notification before transaction <paramref name="id"/>: its balance minus the
@@ -190,7 +193,7 @@ public sealed class WalletStore
     /// <summary>Saves a gap the user confirmed, just before the notification that showed it (the real time is unknown).</summary>
     public string AddGap(BalanceGap gap, string? categoryId)
     {
-        if (gap.Amount == 0) throw new ArgumentException("Nothing is missing.", nameof(gap));
+        if (gap.Amount == 0) throw new ArgumentException("Không thiếu gì.", nameof(gap));
         lock (_gate)
         {
             return _transactions.Add(new WalletTransaction
@@ -395,12 +398,12 @@ public sealed class WalletStore
     public string AddCategory(string name, CategoryKind kind, string? icon = null, int? color = null)
     {
         var clipped = WalletLimits.Clip(name, WalletLimits.CategoryName);
-        if (clipped.Length == 0) throw new ArgumentException("A category needs a name.", nameof(name));
+        if (clipped.Length == 0) throw new ArgumentException("Danh mục cần có tên.", nameof(name));
         lock (_gate)
         {
             var all = Categories(includeHidden: true);
             if (all.Any(c => string.Equals(c.Name, clipped, StringComparison.CurrentCultureIgnoreCase) && c.Kind == kind))
-                throw new ArgumentException($"There is already a category called “{clipped}”.", nameof(name));
+                throw new ArgumentException($"Đã có danh mục tên “{clipped}”.", nameof(name));
             var order = all.Where(c => c.Kind == kind).Select(c => c.Order).DefaultIfEmpty(0).Max() + 1;
             var slot = color is >= 1 and <= WalletPalette.Slots ? color.Value : WalletPalette.NextSlot(all.Where(c => c.Kind == kind && !c.Hidden).Select(c => c.Color));
             return _categories.Add(new WalletCategory { Name = clipped, Kind = kind, Order = order, Icon = WalletIcons.Normalize(icon), Color = slot });

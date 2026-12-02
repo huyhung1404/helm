@@ -143,7 +143,7 @@ public sealed partial class WalletViewModel : ObservableObject
         : this(store, capture, settings, ui, dialogs, clipboard, services.GetService(typeof(IWalletPlatform)) as IWalletPlatform, logger, TimeZoneInfo.Local,
             services.GetService(typeof(DebtsViewModel)) as DebtsViewModel, services.GetService(typeof(FundBook)) as FundBook,
             services.GetService(typeof(BillBook)) as BillBook, services.GetService(typeof(GoalBook)) as GoalBook,
-            services.GetService(typeof(IGoalPhotos)) as IGoalPhotos)
+            services.GetService(typeof(IGoalPhotos)) as IGoalPhotos, services.GetService(typeof(CheckBook)) as CheckBook)
     {
     }
 
@@ -161,7 +161,8 @@ public sealed partial class WalletViewModel : ObservableObject
         FundBook? funds = null,
         BillBook? bills = null,
         GoalBook? goals = null,
-        IGoalPhotos? photos = null)
+        IGoalPhotos? photos = null,
+        CheckBook? checks = null)
     {
         _store = store;
         _capture = capture;
@@ -190,6 +191,7 @@ public sealed partial class WalletViewModel : ObservableObject
             funds.Changed += (_, _) => ScheduleRefresh();
         }
         if (bills is not null) Bills = new BillsViewModel(bills, ui, zone);
+        if (checks is not null) Checks = new ChecksViewModel(checks, ui, ShowToast, goals);
         if (goals is not null)
         {
             Goals = new GoalsViewModel(goals, this, dialogs, photos, _settings, ui, zone, hasWidget: platform is not null);
@@ -204,9 +206,9 @@ public sealed partial class WalletViewModel : ObservableObject
         Refresh();
     }
 
-    public static IReadOnlyList<string> FilterNames { get; } = ["All", "Spending", "Money in"];
+    public static IReadOnlyList<string> FilterNames { get; } = ["Tất cả", "Chi", "Thu"];
 
-    public static IReadOnlyList<string> KindNames { get; } = ["Spending", "Money in", "Between my accounts"];
+    public static IReadOnlyList<string> KindNames { get; } = ["Chi", "Thu", "Chuyển giữa tài khoản"];
 
     public static IReadOnlyList<string> TestBankNames { get; } = BankSources.All.Select(b => b.Name).ToList();
 
@@ -224,9 +226,9 @@ public sealed partial class WalletViewModel : ObservableObject
 
     public static string KindName(CategoryKind kind) => kind switch
     {
-        CategoryKind.Expense => "Spending",
-        CategoryKind.Income => "Money in",
-        _ => "Between my accounts",
+        CategoryKind.Expense => "Chi",
+        CategoryKind.Income => "Thu",
+        _ => "Chuyển giữa tài khoản",
     };
 
     public bool HasMessage => !string.IsNullOrEmpty(Message);
@@ -304,8 +306,8 @@ public sealed partial class WalletViewModel : ObservableObject
     public bool ShowRestrictedHelp => NeedsAccess && _platform?.MayRestrictNotificationAccess == true;
 
     public string AccessText => HasNotificationAccess
-        ? "Helm can read notifications. New transactions from your banks are saved by themselves."
-        : "Helm cannot read notifications yet. Turn Helm on in Notification access.";
+        ? "Helm đọc được thông báo. Giao dịch mới từ ngân hàng của Anh tự được lưu."
+        : "Helm chưa đọc được thông báo. Anh bật Helm trong Quyền truy cập thông báo.";
 
     partial void OnSimilarTextChanged(string value) => OnPropertyChanged(nameof(HasSimilar));
 
@@ -385,13 +387,13 @@ public sealed partial class WalletViewModel : ObservableObject
         if (_debts is null) return false;
         if (!_debts.AddFromTransaction(row.Id, person, kind, note))
         {
-            Say(_debts.Message ?? "Could not put it in the debt book.");
+            Say(_debts.Message ?? "Không ghi được vào sổ nợ.");
             _debts.Message = null;
             return false;
         }
         Message = null;
         Refresh();
-        ShowToast("In the debt book: " + row.DebtText);
+        ShowToast("Đã ghi vào sổ nợ: " + row.DebtText);
         return true;
     }
 
@@ -435,19 +437,19 @@ public sealed partial class WalletViewModel : ObservableObject
         try
         {
             if (!_store.SetCategory(row.Id, categoryId)) return;
-            if (categoryId is not null && _store.Category(categoryId) is { } picked) ShowToast($"Filed under {picked.Name}" + FundNote(categoryId));
+            if (categoryId is not null && _store.Category(categoryId) is { } picked) ShowToast($"Đã xếp vào {picked.Name}" + FundNote(categoryId));
             // "The same for similar ones": other transactions to categorize with a description like this one.
             var similar = categoryId is null ? [] : _store.SimilarUncategorized(row.Id);
             _similarIds = similar;
             _similarCategory = categoryId;
             SimilarText = similar.Count == 0 || _store.Category(categoryId!) is not { } c
                 ? ""
-                : $"Put {WalletFormat.Count(similar.Count, "similar transaction")} in {c.Name} too?";
+                : $"Xếp luôn {similar.Count} giao dịch tương tự vào {c.Name}?";
             Refresh();
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            Report(ex, "Could not change the category.");
+            Report(ex, "Không đổi được danh mục.");
         }
     }
 
@@ -472,12 +474,12 @@ public sealed partial class WalletViewModel : ObservableObject
     {
         if (!WalletText.TryParseAmount(row.EditAmount, out var amount))
         {
-            Say("Enter the amount, e.g. 50000, 50k or 1.5tr.");
+            Say("Nhập số tiền, ví dụ 50000, 50k hoặc 1.5tr.");
             return false;
         }
         if (!WalletText.TryParseTime(row.EditTimeText, out var typed))
         {
-            Say("Enter the time as 14:30.");
+            Say("Nhập giờ dạng 14:30.");
             return false;
         }
         var date = row.EditDate?.Date ?? LocalDate(row.Transaction.OccurredAt);
@@ -488,12 +490,12 @@ public sealed partial class WalletViewModel : ObservableObject
             _store.Update(row.Id, row.EditIsIncome ? amount : -amount, row.EditDescription, at, row.EditNote);
             Message = null;
             Refresh();
-            ShowToast("Saved" + (row.Transaction.CategoryId is { } c ? FundNote(c) : ""));
+            ShowToast("Đã lưu" + (row.Transaction.CategoryId is { } c ? FundNote(c) : ""));
             return true;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            Report(ex, "Could not save the transaction.");
+            Report(ex, "Không lưu được giao dịch.");
             return false;
         }
     }
@@ -501,17 +503,17 @@ public sealed partial class WalletViewModel : ObservableObject
     internal async Task DeleteAsync(TransactionRow row)
     {
         var what = $"{WalletFormat.Signed(row.Transaction.Amount)} · {row.Title}";
-        if (!await _dialogs.ConfirmAsync("Delete this transaction?", $"{what}\nIt is removed from all your devices.", "Delete")) return;
+        if (!await _dialogs.ConfirmAsync("Xoá giao dịch này?", $"{what}\nGiao dịch bị xoá trên mọi thiết bị của Anh.", "Xoá")) return;
         try
         {
             _store.Delete(row.Id);
             if (Selected == row) SelectedGone();
             Refresh();
-            ShowToast("Transaction deleted");
+            ShowToast("Đã xoá giao dịch");
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not delete the transaction.");
+            Report(ex, "Không xoá được giao dịch.");
         }
     }
 
@@ -519,7 +521,7 @@ public sealed partial class WalletViewModel : ObservableObject
     {
         if (text.Length == 0) return;
         _clipboard.SetText(text);
-        Message = "Copied.";
+        Message = "Đã chép.";
     }
 
     internal DateTime LocalDate(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, _zone).Date;
@@ -544,7 +546,7 @@ public sealed partial class WalletViewModel : ObservableObject
     public bool CanAdd => WalletText.TryParseAmount(NewAmount, out _);
 
     /// <summary>"= 1,200,000 ₫" under the amount box while it reads as an amount, else how to type one.</summary>
-    public string NewAmountHint => WalletText.TryParseAmount(NewAmount, out var a) ? "= " + WalletFormat.Money(a) : "Type 50k, 1.5tr or 1tr2";
+    public string NewAmountHint => WalletText.TryParseAmount(NewAmount, out var a) ? "= " + WalletFormat.Money(a) : "Gõ 50k, 1.5tr hoặc 1tr2";
 
     public bool NewAmountReads => WalletText.TryParseAmount(NewAmount, out _);
 
@@ -629,12 +631,12 @@ public sealed partial class WalletViewModel : ObservableObject
     {
         if (!WalletText.TryParseAmount(NewAmount, out var amount))
         {
-            Say("Enter the amount, e.g. 50000, 50k or 1.5tr.");
+            Say("Nhập số tiền, ví dụ 50000, 50k hoặc 1.5tr.");
             return;
         }
         if (!WalletText.TryParseTime(NewTimeText, out var typed))
         {
-            Say("Enter the time as 14:30 (or leave it empty for now).");
+            Say("Nhập giờ dạng 14:30 (hoặc để trống là bây giờ).");
             return;
         }
         var now = TimeZoneInfo.ConvertTime(_store.Now, _zone);
@@ -665,7 +667,7 @@ public sealed partial class WalletViewModel : ObservableObject
             _month = new DateOnly(day.Year, day.Month, 1);
             DismissPopup();
             Refresh();
-            ShowToast($"Added {WalletFormat.Money(amount)}" + (category is { } c ? FundNote(c) : ""));
+            ShowToast($"Đã thêm {WalletFormat.Money(amount)}" + (category is { } c ? FundNote(c) : ""));
         }
         catch (ArgumentException ex)
         {
@@ -674,7 +676,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not save the transaction.");
+            Report(ex, "Không lưu được giao dịch.");
         }
     }
 
@@ -758,7 +760,7 @@ public sealed partial class WalletViewModel : ObservableObject
             var now = _store.Now;
             var current = WalletFormat.MonthOf(now, _zone);
             if (_month > current) _month = current;
-            MonthTitle = WalletFormat.Month(_month);
+            MonthTitle = $"Tháng {_month.Month}, {_month.Year}";
             IsCurrentMonth = _month == current;
             CanGoNext = _month < current;
 
@@ -769,15 +771,15 @@ public sealed partial class WalletViewModel : ObservableObject
             IncomeText = WalletFormat.Money(summary.Income);
             NetText = WalletFormat.Signed(summary.Net);
             IsNetNegative = summary.Net < 0;
-            CountText = WalletFormat.Count(summary.Count, "transaction");
-            SpentTodayText = IsCurrentMonth && summary.SpentToday > 0 ? $"Today {WalletFormat.Money(summary.SpentToday)}" : "";
+            CountText = $"{summary.Count} giao dịch";
+            SpentTodayText = IsCurrentMonth && summary.SpentToday > 0 ? $"Hôm nay {WalletFormat.Money(summary.SpentToday)}" : "";
             CompareText = Compare(summary);
             SpentShort = WalletFormat.Compact(summary.Spent);
             IncomeShort = (summary.Income > 0 ? "+" : "") + WalletFormat.Compact(summary.Income);
             NetShort = (summary.Net > 0 ? "+" : summary.Net < 0 ? "−" : "") + WalletFormat.Compact(summary.Net);
             MonthLine = string.Join(" · ", new[]
             {
-                IsCurrentMonth && summary.SpentToday > 0 ? $"{WalletFormat.Money(summary.SpentToday)} today" : "",
+                IsCurrentMonth && summary.SpentToday > 0 ? $"Hôm nay chi {WalletFormat.Money(summary.SpentToday)}" : "",
                 CompareText,
             }.Where(s => s.Length > 0));
             RefreshBudget(summary, now);
@@ -786,6 +788,7 @@ public sealed partial class WalletViewModel : ObservableObject
             Bills?.Refresh();
             Goals?.Update();
             OnPropertyChanged(nameof(ShowBudgetCard));
+            RefreshFlow(summary);
             CashFlow = WalletCharts.CashFlow(summary);
             SpendingDonut = WalletCharts.Spending(summary, categories);
             // The funds, when there are any, are the month's budget.
@@ -797,8 +800,10 @@ public sealed partial class WalletViewModel : ObservableObject
 
             RefreshToCategorize(transactions, categories);
             RefreshDays(categories, transactions);
+            RefreshOverview();
             RefreshFundRows(transactions, categories);
             RefreshNewCategories(categories);
+            RefreshQuickPicks();
             RefreshCategoryRows(categories);
             RefreshBudgetText();
             RefreshUnread();
@@ -807,7 +812,7 @@ public sealed partial class WalletViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not refresh Wallet");
-            Message = "Could not read your transactions. Try again in a moment.";
+            Message = "Không đọc được giao dịch. Anh thử lại sau giây lát.";
         }
     }
 
@@ -821,7 +826,7 @@ public sealed partial class WalletViewModel : ObservableObject
             WalletFormat.Money(s.Amount),
             Math.Round(s.Share * 100, 1),
             s.Share > 0 && s.Share < 0.005 ? "<1%" : $"{Math.Round(s.Share * 100):0}%",
-            WalletFormat.Count(s.Count, "transaction"));
+            $"{s.Count} giao dịch");
     }
 
     /// <summary>A month picked on the six-month chart.</summary>
@@ -833,7 +838,7 @@ public sealed partial class WalletViewModel : ObservableObject
 
     private string Compare(MonthSummary summary)
     {
-        var previous = summary.Month.AddMonths(-1).ToString("MMMM", CultureInfo.CurrentCulture);
+        var previous = $"tháng {summary.Month.AddMonths(-1).Month}";
         if (IsCurrentMonth)
         {
             if (summary.PreviousSpentSameDay <= 0) return "";
@@ -841,12 +846,12 @@ public sealed partial class WalletViewModel : ObservableObject
             var percent = Math.Abs(Math.Round(diff * 100 / summary.PreviousSpentSameDay));
             return diff switch
             {
-                0 => $"The same as {previous} by this day",
-                < 0 => $"{percent}% less than {previous} by this day",
-                _ => $"{percent}% more than {previous} by this day",
+                0 => $"Bằng {previous} cùng kỳ",
+                < 0 => $"Ít hơn {previous} cùng kỳ {percent}%",
+                _ => $"Nhiều hơn {previous} cùng kỳ {percent}%",
             };
         }
-        return summary.PreviousSpent > 0 ? $"{previous}: {WalletFormat.Money(summary.PreviousSpent)}" : "";
+        return summary.PreviousSpent > 0 ? $"Tháng {summary.Month.AddMonths(-1).Month}: {WalletFormat.Money(summary.PreviousSpent)}" : "";
     }
 
     private void RefreshBudget(MonthSummary summary, DateTimeOffset now)
@@ -866,12 +871,12 @@ public sealed partial class WalletViewModel : ObservableObject
         var today = WalletFormat.LocalDay(now, _zone);
         BudgetPacePercent = IsCurrentMonth ? Math.Round(today.Day * 100.0 / DateTime.DaysInMonth(today.Year, today.Month), 1) : -1;
         IsOverBudget = budget.IsOver;
-        BudgetText = $"{WalletFormat.Money(budget.Spent)} of {WalletFormat.Money(budget.Budget)}";
+        BudgetText = $"{WalletFormat.Money(budget.Spent)} / {WalletFormat.Money(budget.Budget)}";
         BudgetDetail = budget.IsOver
-            ? $"Over budget by {WalletFormat.Money(-budget.Left)}"
+            ? $"Vượt ngân sách {WalletFormat.Money(-budget.Left)}"
             : budget.DaysLeft > 0 && IsCurrentMonth
-                ? $"{WalletFormat.Money(budget.Left)} left · {WalletFormat.Money(budget.PerDay)} a day for {WalletFormat.Count(budget.DaysLeft, "day")}"
-                : $"{WalletFormat.Money(budget.Left)} left";
+                ? $"Còn {WalletFormat.Money(budget.Left)} · {WalletFormat.Money(budget.PerDay)}/ngày trong {budget.DaysLeft} ngày"
+                : $"Còn {WalletFormat.Money(budget.Left)}";
     }
 
     private void RefreshToCategorize(IReadOnlyList<Helm.Core.Sync.SyncedItem<WalletTransaction>> transactions, IReadOnlyList<CategoryInfo> categories)
@@ -885,8 +890,8 @@ public sealed partial class WalletViewModel : ObservableObject
             rows.Add(row);
         }
         Fill(ToCategorize, rows);
-        ToCategorizeTitle = waiting.Count == 0 ? "" : $"{waiting.Count} to categorize";
-        MoreToCategorizeText = waiting.Count > ToCategorizeShown ? $"{waiting.Count - ToCategorizeShown} more after these" : "";
+        ToCategorizeTitle = waiting.Count == 0 ? "" : $"{waiting.Count} chờ gắn danh mục";
+        MoreToCategorizeText = waiting.Count > ToCategorizeShown ? $"Còn {waiting.Count - ToCategorizeShown} giao dịch nữa" : "";
         OnPropertyChanged(nameof(HasToCategorize));
         OnPropertyChanged(nameof(ShowToCategorizeButton));
         if (_similarIds.Count > 0 && !_similarIds.Any(id => waiting.Any(w => w.Id == id))) DismissSimilar();
@@ -926,8 +931,8 @@ public sealed partial class WalletViewModel : ObservableObject
         Days.Clear();
         foreach (var g in groups) Days.Add(g);
         EmptyText = search.Length > 0 || FilterIndex != 0
-            ? "Nothing matches."
-            : CanListen ? "No transactions this month yet. They appear here as your bank's notifications come in." : "No transactions this month yet.";
+            ? "Không có giao dịch nào khớp."
+            : CanListen ? "Tháng này chưa có giao dịch. Chúng hiện ở đây khi ngân hàng gửi thông báo." : "Tháng này chưa có giao dịch.";
         OnPropertyChanged(nameof(HasDays));
         // Rows no longer shown are let go.
         var shown = new HashSet<string>(groups.SelectMany(g => g.Rows).Concat(ToCategorize).Concat(Funds?.SelectedRows ?? []).Select(r => r.Id), StringComparer.Ordinal);
@@ -940,16 +945,16 @@ public sealed partial class WalletViewModel : ObservableObject
         if (!_rows.TryGetValue(id, out var row)) _rows[id] = row = new TransactionRow(this, id);
         if (row.IsEditing) return row;
         var category = t.CategoryId is { } c ? categories.FirstOrDefault(x => x.Id == c) : null;
-        var title = t.Description.Length > 0 ? t.Description : t.Bank.Length > 0 ? t.Bank : "Cash";
+        var title = t.Description.Length > 0 ? t.Description : t.Bank.Length > 0 ? t.Bank : "Tiền mặt";
         var parts = new List<string> { WalletFormat.Time(t.OccurredAt, _zone) };
         if (t.Bank.Length > 0) parts.Add(t.Bank);
-        else if (t.Source == TransactionSource.Manual) parts.Add("Added by hand");
+        else if (t.Source == TransactionSource.Manual) parts.Add(t.Bank.Length > 0 ? t.Bank : "Ghi tay");
         var choices = categories.Where(x => x.Fits(t.Amount) && (!x.Hidden || x.Id == t.CategoryId)).ToList();
         row.Update(t, title, string.Join(" · ", parts), category, choices);
         var local = TimeZoneInfo.ConvertTime(t.OccurredAt, _zone);
         var day = WalletFormat.Day(DateOnly.FromDateTime(local.DateTime), WalletFormat.LocalDay(_store.Now, _zone));
-        row.WhenText = $"{(t.Amount > 0 ? "Money in" : "Spending")} · {day} · {WalletFormat.Time(t.OccurredAt, _zone)}";
-        row.AccountText = t.Bank.Length == 0 ? t.Source == TransactionSource.Manual ? "Cash (added by hand)" : "—"
+        row.WhenText = $"{(t.Amount > 0 ? "Thu" : "Chi")} · {day} · {WalletFormat.Time(t.OccurredAt, _zone)}";
+        row.AccountText = t.Bank.Length == 0 ? t.Source == TransactionSource.Manual ? "Tiền mặt (ghi tay)" : "—"
             : t.Account.Length > 0 ? $"{t.Bank} ·· {t.Account[^Math.Min(4, t.Account.Length)..]}" : t.Bank;
         row.SetDebt(_debts?.Book.ForTransaction(id)?.Value, _debts is not null);
         return row;
@@ -1110,7 +1115,7 @@ public sealed partial class WalletViewModel : ObservableObject
                 _store.SetMonthlyBudget(amount);
             else
             {
-                Message = "Enter the budget as an amount, e.g. 10000000 or 10tr.";
+                Message = "Nhập ngân sách là số tiền, ví dụ 10000000 hoặc 10tr.";
                 return;
             }
             Message = null;
@@ -1119,7 +1124,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not save the budget.");
+            Report(ex, "Không lưu được ngân sách.");
         }
     }
 
@@ -1176,7 +1181,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not rename the category.");
+            Report(ex, "Không đổi tên được danh mục.");
         }
     }
 
@@ -1188,7 +1193,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not change the category.");
+            Report(ex, "Không đổi được danh mục.");
         }
     }
 
@@ -1199,7 +1204,7 @@ public sealed partial class WalletViewModel : ObservableObject
         try
         {
             var id = _store.AddCategory(name, kind);
-            Message = $"Category “{WalletLimits.Clip(name, WalletLimits.CategoryName)}” added. Change its icon and colour in Wallet's settings.";
+            Message = $"Đã thêm danh mục “{WalletLimits.Clip(name, WalletLimits.CategoryName)}”. Đổi biểu tượng và màu trong cài đặt Wallet.";
             Categorize(row, id);
             return true;
         }
@@ -1210,7 +1215,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not add the category.");
+            Report(ex, "Không thêm được danh mục.");
             return false;
         }
     }
@@ -1223,14 +1228,14 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not change the category.");
+            Report(ex, "Không đổi được danh mục.");
         }
     }
 
     internal async Task DeleteCategoryAsync(CategoryEditRow row)
     {
         if (row.IsBuiltIn) return;
-        if (!await _dialogs.ConfirmAsync($"Delete “{row.Name}”?", "Its transactions go back to the ones to categorize, on all your devices.", "Delete")) return;
+        if (!await _dialogs.ConfirmAsync($"Xoá “{row.Name}”?", "Các giao dịch của nó quay về chờ gắn danh mục, trên mọi thiết bị của Anh.", "Xoá")) return;
         try
         {
             _store.DeleteCategory(row.Id);
@@ -1238,7 +1243,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not delete the category.");
+            Report(ex, "Không xoá được danh mục.");
         }
     }
 
@@ -1261,7 +1266,7 @@ public sealed partial class WalletViewModel : ObservableObject
         }
         catch (InvalidOperationException ex)
         {
-            Report(ex, "Could not add the category.");
+            Report(ex, "Không thêm được danh mục.");
         }
     }
 
@@ -1298,7 +1303,7 @@ public sealed partial class WalletViewModel : ObservableObject
     /// <summary>Every transaction as CSV (the page saves or shares it).</summary>
     public string Csv() => WalletCsv.Build(_store, _zone);
 
-    public void ReportExport(string path) => Message = $"Saved to {path}.";
+    public void ReportExport(string path) => Message = $"Đã lưu vào {path}.";
 
-    public void ReportExportFailure(Exception ex) => Report(ex, "Could not export: " + ex.Message);
+    public void ReportExportFailure(Exception ex) => Report(ex, "Không xuất được: " + ex.Message);
 }

@@ -45,10 +45,20 @@ internal static class WalletTheme
 public static class WalletConverters
 {
     /// <summary>"12,480,000 ₫" out of "Balance after: 12,480,000 ₫" (the row is labelled already).</summary>
-    public static IValueConverter BalanceOnly { get; } = new FuncValueConverter<string?, string>(v => v?.Replace("Balance after: ", "") ?? "");
+    public static IValueConverter BalanceOnly { get; } = new FuncValueConverter<string?, string>(v => v is { } s && s.IndexOf(": ", StringComparison.Ordinal) is var i and >= 0 ? s[(i + 2)..] : v ?? "");
 
     /// <summary>"· taken out" after a goal's entry that took money back out; nothing for money set aside.</summary>
-    public static IValueConverter TakenOut { get; } = new FuncValueConverter<bool, string>(v => v ? "· taken out" : "");
+    public static IValueConverter TakenOut { get; } = new FuncValueConverter<bool, string>(v => v ? "· rút ra" : "");
+
+    /// <summary>"Show more (7 left)" (the shared pager) as Wallet says it: "Xem thêm (còn 7)".</summary>
+    public static IValueConverter MoreVi { get; } = new FuncValueConverter<string?, string>(v =>
+    {
+        var digits = new string((v ?? "").Where(char.IsAsciiDigit).ToArray());
+        return digits.Length > 0 ? $"Xem thêm (còn {digits})" : "Xem thêm";
+    });
+
+    /// <summary>A fund over its amount draws its bar in red.</summary>
+    public static IValueConverter OverTone { get; } = new FuncValueConverter<bool, FlowTone>(v => v ? FlowTone.Danger : FlowTone.Accent);
 
     /// <summary>A dash for a field left empty.</summary>
     public static IValueConverter OrDash { get; } = new FuncValueConverter<string?, string>(v => string.IsNullOrWhiteSpace(v) ? "—" : v);
@@ -63,7 +73,7 @@ public static class WalletConverters
     private static int Slot(string? name) => (name ?? "").ToLowerInvariant().Aggregate(7, (h, c) => (h * 31 + c) & 0x7FFFFFFF) % WalletPalette.Slots + 1;
 
     /// <summary>A kind of transaction as the phone's switch says it: "Between my accounts" is "Transfer".</summary>
-    public static IValueConverter KindName { get; } = new FuncValueConverter<string?, string>(v => v == "Between my accounts" ? "Transfer" : v ?? "");
+    public static IValueConverter KindName { get; } = new FuncValueConverter<string?, string>(v => v is "Between my accounts" or "Chuyển giữa tài khoản" ? "Chuyển khoản" : v ?? "");
 
     /// <summary>An icon name (<see cref="WalletIcons"/>) to its Fluent symbol.</summary>
     public static IValueConverter Symbol { get; } = new FuncValueConverter<string?, Symbol>(v =>

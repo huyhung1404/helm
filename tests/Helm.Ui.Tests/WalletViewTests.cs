@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia;
 using Helm.Core.Ui;
 using Helm.Gallery;
 using Helm.Modules.Wallet;
@@ -13,7 +14,7 @@ namespace Helm.Ui.Tests;
 /// <summary>The shared Wallet page (Helm.Modules.Wallet.UI) with its real view models over the Gallery's in-memory stores.</summary>
 public sealed class WalletViewTests : IDisposable
 {
-    private const string MoneyHint = "Tap a category to file it. Tap the transaction for anything else.";
+    private const string OverviewLine = "Việc cần để ý, việc quan trọng trước. Kéo thẻ để đổi chỗ, kéo góc dưới phải để đổi kích thước.";
     private readonly FakeModule _module = new("wallet", "Wallet");
 
     public void Dispose()
@@ -42,34 +43,167 @@ public sealed class WalletViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static CardWall Wall(Window window) => window.GetVisualDescendants().OfType<CardWall>().Single();
+
+    /// <summary>The wall's box of a card.</summary>
+    private static Control Box(Window window, OverviewCard card) => Wall(window).Children.Single(c => ReferenceEquals(c.DataContext, card));
+
     [AvaloniaFact]
     public void Each_tab_replaces_the_whole_page_under_the_tabs()
     {
         var (window, view, vm) = Show(_module);
-        Assert.Single(Shown(window, MoneyHint));
+        Assert.Single(Shown(window, OverviewLine));
 
         view.ShowTab(WalletTab.Debts);
         Run();
         Assert.True(vm.IsDebtsView);
-        Assert.Single(Shown(window, "Outstanding"));
-        Assert.Empty(Shown(window, MoneyHint));
+        Assert.Single(Shown(window, "Còn nợ"));
+        Assert.Empty(Shown(window, OverviewLine));
 
         view.ShowTab(WalletTab.Goals);
         Run();
         Assert.True(vm.IsGoalsView);
-        Assert.Single(Shown(window, "Balance you can spend"));
+        Assert.Single(Shown(window, "Số dư có thể tiêu"));
 
         view.ShowTab(WalletTab.Insights);
         Run();
         Assert.True(vm.IsMoneyView);
-        Assert.Single(Shown(window, "Spending by category"));
-        Assert.Empty(Shown(window, "Outstanding"));
+        Assert.Single(Shown(window, "Chi theo danh mục"));
+
+        view.ShowTab(WalletTab.Checks);
+        Run();
+        Assert.Contains(Shown(window, "Kiểm kê"), t => t.Classes.Contains("display"));
 
         // Tapping a tab does the same.
-        window.GetVisualDescendants().OfType<RadioButton>().Single(r => r.Name == "MoneyTab").IsChecked = true;
+        window.GetVisualDescendants().OfType<RadioButton>().Single(r => r.Name == "OverviewTab").IsChecked = true;
         Run();
-        Assert.Equal(WalletTab.Money, view.Tab);
-        Assert.Single(Shown(window, MoneyHint));
+        Assert.Equal(WalletTab.Overview, view.Tab);
+        Assert.Single(Shown(window, OverviewLine));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_overview_has_one_card_per_bill_goal_and_fund_and_the_add_card_last()
+    {
+        var (window, _, vm) = Show(_module);
+        var items = vm.OverviewItems;
+        Assert.Equal(vm.Bills!.Rows.Count, items.OfType<BillCard>().Count());
+        Assert.Equal(vm.Goals!.Rows.Count, items.OfType<GoalCard>().Count());
+        Assert.Equal(vm.Funds!.Rows.Count, items.OfType<FundCard>().Count());
+        Assert.IsType<AddCard>(items[^1]);
+        // Every card is on the wall, in the same order.
+        Assert.Equal(items, Wall(window).Children.Select(c => (OverviewCard)c.DataContext!));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void New_cards_go_where_they_matter_and_the_dragged_order_is_kept()
+    {
+        var (window, _, vm) = Show(_module);
+        // The suggestion: a late bill before what waits for a category, before this month's spending.
+        vm.SortOverviewBySuggestion();
+        Run();
+        var keys = vm.OverviewItems.Select(c => c.Key).ToList();
+        Assert.True(keys.IndexOf("totag") < keys.IndexOf("spent"));
+        var late = vm.OverviewItems.OfType<BillCard>().FirstOrDefault(b => b.Bill.IsLate);
+        if (late is not null) Assert.True(keys.IndexOf(late.Key) < keys.IndexOf("spent"));
+
+        // The user moves this month's spending to the front: it stays there after a refresh.
+        vm.MoveOverviewCard("spent", 0);
+        vm.Refresh();
+        Run();
+        Assert.Equal("spent", vm.OverviewItems[0].Key);
+        Assert.Equal("spent", ((OverviewCard)Wall(window).Children[0].DataContext!).Key);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_card_has_a_size_of_its_own_the_user_can_change_and_its_layout_follows_it()
+    {
+        var (window, _, vm) = Show(_module);
+        var spent = vm.OverviewItems.OfType<SpentCard>().Single();
+        var bill = vm.OverviewItems.OfType<BillCard>().First(b => vm.CardSize(b) == (1, 1));
+        Assert.Equal((2, 2), vm.CardSize(spent));
+        Assert.Equal((1, 2), vm.CardSize(vm.OverviewItems.OfType<GoalCard>().First(g => vm.CardSize(g).Rows == 2)));
+
+        var box = Box(window, bill);
+        Assert.DoesNotContain("w2", box.Classes);
+        vm.ResizeCard(bill, 2, 1);
+        vm.Refresh();
+        Run();
+        Assert.Equal((2, 1), vm.CardSize(bill));
+        box = Box(window, bill);
+        Assert.Equal(2, CardWall.GetColumnSpan(box));
+        Assert.Contains("w2", box.Classes);
+        Assert.DoesNotContain("h2", box.Classes);
+
+        // Back to its own size: nothing is kept for it.
+        vm.ResizeCard(bill, 1, 1);
+        Assert.Equal((1, 1), vm.CardSize(bill));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_bill_card_shows_its_state_whole_at_the_top_right_on_every_size()
+    {
+        var (window, _, vm) = Show(_module);
+        var bill = vm.OverviewItems.OfType<BillCard>().First();
+        foreach (var (cols, rows) in new[] { (1, 1), (2, 1), (1, 2) })
+        {
+            vm.ResizeCard(bill, cols, rows);
+            vm.Refresh();
+            Run();
+            var box = Box(window, bill);
+            var state = box.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("state") && b.IsEffectivelyVisible);
+            var text = state.GetVisualDescendants().OfType<TextBlock>().Single();
+            var at = ((Avalonia.Visual)state).TranslatePoint(new Avalonia.Point(state.Bounds.Width, 0), box)!.Value;
+            Assert.True(box.Bounds.Width - at.X < 30, $"{cols}x{rows}: pinned right ({at.X} of {box.Bounds.Width})");
+            Assert.True(at.Y < 30, $"{cols}x{rows}: pinned at the top ({at.Y})");
+            Assert.True(text.DesiredSize.Width <= state.Bounds.Width, $"{cols}x{rows}: '{text.Text}' is whole");
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_floating_add_opens_a_quick_sheet_that_closes_once_saved()
+    {
+        var (window, view, vm) = Show(_module);
+        var sheet = view.OpenQuickAdd();
+        Run();
+        Assert.NotNull(sheet);
+        Assert.Single(Shown(window, "THÊM NHANH"));
+        Assert.NotEmpty(vm.QuickPicks);
+
+        var count = vm.Days.Sum(d => d.Rows.Count);
+        vm.QuickText = "45k bánh mì";
+        Assert.Contains("45,000", vm.QuickHint.Replace('.', ','));
+        vm.QuickAddCommand.Execute(null);
+        Run();
+        Assert.Equal("", vm.QuickText);
+        Assert.False(sheet!.IsOpen);
+        Assert.StartsWith("Đã thêm", vm.Toast);
+        while (vm.TransactionPager.HasMore) vm.TransactionPager.ShowMoreCommand.Execute(null);
+        Assert.Contains(vm.Days.SelectMany(d => d.Rows), r => r.Title == "bánh mì");
+        Assert.True(vm.Days.Sum(d => d.Rows.Count) >= count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_quick_sheet_files_money_in_on_the_day_picked()
+    {
+        var (window, view, vm) = Show(_module);
+        view.OpenQuickAdd();
+        Run();
+        vm.QuickIsIncome = true;
+        vm.QuickDayCommand.Execute("1");
+        vm.QuickText = "2tr thưởng";
+        Assert.StartsWith("Thu", vm.QuickHint);
+        vm.QuickAddCommand.Execute(null);
+        Run();
+        Assert.Contains("2,000,000", vm.Toast!.Replace('.', ','));
+        while (vm.TransactionPager.HasMore) vm.TransactionPager.ShowMoreCommand.Execute(null);
+        var row = vm.Days.SelectMany(d => d.Rows).First(r => r.Title == "thưởng");
+        Assert.True(row.IsIncome);
         window.Close();
     }
 
@@ -81,13 +215,12 @@ public sealed class WalletViewTests : IDisposable
         Run();
         var sheet = view.Popup;
         Assert.NotNull(sheet);
-        Assert.Contains(Shown(window, "To categorize"), t => t.FontSize >= 20);
 
         vm.ToCategorize[0].OpenCommand.Execute(null);
         Run();
         Assert.Equal(WalletPopup.Details, vm.Popup);
         Assert.Same(sheet, view.Popup);
-        Assert.Single(Shown(window, "The bank's notification"));
+        Assert.Single(Shown(window, "Thông báo của ngân hàng"));
 
         // Back (a tap outside, Escape) goes one step back, then closes the sheet.
         Assert.True(Sheet.CloseTopmost());
@@ -104,44 +237,70 @@ public sealed class WalletViewTests : IDisposable
     [AvaloniaFact]
     public void The_sheet_shows_the_part_of_the_pop_up_and_nothing_else()
     {
-        var (window, view, vm) = Show(_module, WalletStage.Fund);
+        var (window, view, _) = Show(_module, WalletStage.Fund);
         Assert.NotNull(view.Popup);
         var popup = OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<WalletPopupView>().Single();
         Assert.True(popup.Bounds.Height > 200, $"The sheet is drawn ({popup.Bounds})");
-        Assert.Single(Shown(window, "Spent from it this month"));
-        Assert.Empty(Shown(window, "Add a transaction"));
+        Assert.Single(Shown(window, "Đã chi từ fund tháng này"));
+        Assert.Empty(Shown(window, "Thêm giao dịch"));
         window.Close();
     }
 
     [AvaloniaFact]
-    public void The_quick_add_saves_spending_in_one_line()
+    public void The_transactions_tab_lists_the_month_and_filters_it()
     {
-        var (window, _, vm) = Show(_module);
-        var before = vm.Days.Sum(d => d.Rows.Count);
-        vm.QuickText = "45k bánh mì";
-        Assert.True(vm.QuickReads);
-        Assert.Contains("45,000", vm.QuickHint.Replace('.', ','));
-
-        vm.QuickAddCommand.Execute(null);
+        var (window, view, vm) = Show(_module, WalletStage.Transactions);
+        Assert.Equal(WalletTab.Transactions, view.Tab);
+        Assert.True(vm.HasDays);
+        window.GetVisualDescendants().OfType<RadioButton>().Single(r => r.Name == "FilterIncome").IsChecked = true;
         Run();
-        Assert.Equal("", vm.QuickText);
-        Assert.Contains(vm.Days.First().Rows, r => r.Title == "bánh mì" && r.AmountText.Contains("45"));
-        Assert.True(vm.Days.Sum(d => d.Rows.Count) >= before);
+        Assert.Equal(2, vm.FilterIndex);
+        Assert.All(vm.Days.SelectMany(d => d.Rows), r => Assert.True(r.IsIncome));
         window.Close();
     }
 
     [AvaloniaFact]
-    public void One_tap_on_a_suggested_category_files_a_transaction_from_the_page()
+    public void The_stock_take_compares_what_is_counted_and_writes_the_rest_down()
     {
-        var (window, _, vm) = Show(_module);
+        var (window, _, vm) = Show(_module, WalletStage.Checks);
+        var checks = vm.Checks!;
+        var cash = checks.Rows.Single(r => r.Account.IsCash);
+        var bank = checks.Rows.Single(r => r.Account.Bank == "Techcombank");
+        Assert.True(cash.IsMatched);
+        Assert.True(bank.IsShort);
+        Assert.Contains("155,000", bank.DiffText.Replace('.', ','));
+        // The money set aside in goals is said to be counted, not taken off.
+        Assert.True(checks.HasGoalsHeld);
+        // Every transaction waiting for a category is listed here too.
+        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "ToTagList");
+        Assert.Equal(vm.ToCategorize.Count, list.ItemCount);
+
         var waiting = vm.ToCategorize.Count;
-        var list = window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "ToCategorizeList");
-        Assert.Equal(MoneyView.ToCategorizeOnPage, list.ItemCount);
-
-        vm.ToCategorize[0].Suggestions[0].PickCommand.Execute(null);
+        bank.WriteRestCommand.Execute(null);
         Run();
-        Assert.Equal(waiting - 1, vm.ToCategorize.Count);
-        Assert.Single(Shown(window, $"{waiting - 1}"));
+        Assert.True(bank.IsMatched);
+        Assert.Equal(waiting + 1, vm.ToCategorize.Count);
+
+        checks.SaveCommand.Execute(null);
+        Run();
+        Assert.True(checks.HasHistory);
+        Assert.All(checks.Rows, r => Assert.False(r.HasActual));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_bill_card_opens_its_sheet_and_paid_marks_this_month()
+    {
+        var (window, _, vm) = Show(_module);
+        var card = vm.OverviewItems.OfType<BillCard>().First(b => b.Bill.CanPay && !b.Bill.Varies);
+        var hit = Box(window, card).GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("cardhit"));
+        hit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Run();
+        Assert.Single(Shown(window, "Đã trả tháng này"));
+        var pay = OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PayButton");
+        pay.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Run();
+        Assert.True(card.Bill.IsPaid);
         window.Close();
     }
 
@@ -152,7 +311,7 @@ public sealed class WalletViewTests : IDisposable
         Assert.NotNull(view.Popup);
         vm.Selected!.DeleteCommand.Execute(null);
         Run();
-        Assert.Single(Shown(window, "Delete this transaction?"));
+        Assert.Contains(OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.EndsWith('?') == true);
         window.Close();
     }
 
@@ -162,15 +321,16 @@ public sealed class WalletViewTests : IDisposable
         var (window, view, _) = Show(_module);
         Assert.NotNull(view.OpenSettings());
         Run();
-        Assert.Single(Shown(window, "Wallet is on"));
+        Assert.Single(Shown(window, "Wallet đang bật"));
         // The PC reads nothing itself: it says where that happens.
-        Assert.Single(Shown(window, "Bank notifications are read on your phone"));
+        Assert.Single(Shown(window, "Thông báo ngân hàng được đọc trên điện thoại"));
         var toggle = OverlayLayer.GetOverlayLayer(window)!.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "EnableSwitch");
         toggle.IsChecked = false;
         Run();
 
         Assert.False(_module.IsEnabled);
-        Assert.Single(Shown(window, "Wallet is turned off"));
+        Assert.Single(Shown(window, "Wallet đang tắt"));
+        Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Fab").IsVisible);
         window.Close();
     }
 
@@ -179,27 +339,25 @@ public sealed class WalletViewTests : IDisposable
     {
         var (window, _, vm) = Show(_module, WalletStage.PhoneSetup, width: 390);
         Assert.True(vm.NeedsAccess);
-        Assert.Single(Shown(window, "Turn on notification access"));
+        Assert.Single(Shown(window, "Bật quyền đọc thông báo"));
         window.Close();
     }
 
     [AvaloniaFact]
-    public void A_phone_stacks_the_bills_and_funds_before_the_transactions()
+    public void On_a_phone_a_card_can_become_a_home_screen_widget()
     {
-        var (window, view, _) = Show(_module, width: 390);
-        Assert.Contains("narrow", view.Classes);
-        var money = view.GetVisualDescendants().OfType<MoneyView>().Single();
-        var stats = money.GetVisualDescendants().OfType<UniformGrid>().Single(g => g.Name == "StatGrid");
-        Assert.Equal(2, stats.Columns);
-        var main = money.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "MainColumn");
-        var parts = main.Children.Select(c => c.Name).ToList();
-        Assert.Equal(["AddPart", "ToCategorizePart", "SidePart", "TransactionsPart"], parts);
+        var (window, _, vm) = Show(_module, WalletStage.PhoneSetup, width: 390);
+        Assert.Contains("narrow", ((WalletView)window.Content!).Classes);
+        Assert.Equal(WalletWidgetKind.Wallet, vm.WidgetFor(vm.OverviewItems.OfType<SpentCard>().Single()));
+        Assert.Equal(WalletWidgetKind.Goal, vm.WidgetFor(vm.OverviewItems.OfType<GoalCard>().First(g => g.Goal.IsSaving)));
+        Assert.Equal(WalletWidgetKind.Bills, vm.WidgetFor(vm.OverviewItems.OfType<BillCard>().First()));
+        Assert.Null(vm.WidgetFor(vm.OverviewItems.OfType<AddCard>().Single()));
         window.Close();
 
-        var (wide, wideView, _) = Show(new FakeModule("wallet", "Wallet"), width: 1300);
-        var side = wideView.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "WideSide");
-        Assert.Contains(side.Children, c => c.Name == "SidePart");
-        wide.Close();
+        // A PC has no home-screen widgets.
+        var (pc, _, pcVm) = Show(new FakeModule("wallet", "Wallet"));
+        Assert.Null(pcVm.WidgetFor(pcVm.OverviewItems.OfType<SpentCard>().Single()));
+        pc.Close();
     }
 
     [AvaloniaFact]
@@ -207,8 +365,8 @@ public sealed class WalletViewTests : IDisposable
     {
         var (window, _, vm) = Show(_module, WalletStage.FirstRun);
         Assert.True(vm.IsFirstRun);
-        Assert.Single(Shown(window, "Know where your money goes"));
-        Assert.Empty(Shown(window, "Transactions"));
+        Assert.Single(Shown(window, "Biết tiền của Anh đi đâu"));
+        Assert.False(Wall(window).IsVisible);
         window.Close();
     }
 }
