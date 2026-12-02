@@ -22,9 +22,13 @@ public sealed class WalletViewTests : IDisposable
         while (Sheet.CloseTopmost()) { }
     }
 
-    private static (Window Window, WalletView View, WalletViewModel Vm) Show(FakeModule module, WalletStage stage = WalletStage.Money, double width = 1200)
+    /// <summary>The demo is laid out around its today: a fixed one, so a test reads the same on any day of the month.</summary>
+    private const string MidMonth = "2026-11-20 15:00";
+
+    private static (Window Window, WalletView View, WalletViewModel Vm) Show(FakeModule module, WalletStage stage = WalletStage.Money, double width = 1200,
+        string now = MidMonth)
     {
-        var view = (WalletView)WalletDemo.Create(module, stage);
+        var view = (WalletView)WalletDemo.Create(module, stage, new FixedTime(now));
         var window = new Window { Content = view, Width = width, Height = 900 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -304,10 +308,13 @@ public sealed class WalletViewTests : IDisposable
         window.Close();
     }
 
-    [AvaloniaFact]
-    public void Deleting_asks_in_a_glass_sheet_over_the_details()
+    [AvaloniaTheory]
+    [InlineData(MidMonth)]
+    [InlineData("2026-12-01 10:00")]
+    [InlineData("2026-12-02 07:00")]
+    public void Deleting_asks_in_a_glass_sheet_over_the_details(string now)
     {
-        var (window, view, vm) = Show(_module, WalletStage.Details);
+        var (window, view, vm) = Show(_module, WalletStage.Details, now: now);
         Assert.NotNull(view.Popup);
         vm.Selected!.DeleteCommand.Execute(null);
         Run();
@@ -368,5 +375,15 @@ public sealed class WalletViewTests : IDisposable
         Assert.Single(Shown(window, "Biết tiền của Anh đi đâu"));
         Assert.False(Wall(window).IsVisible);
         window.Close();
+    }
+
+    /// <summary>A clock stopped at a local time ("2026-12-01 10:00") of this machine's zone, the demo's zone.</summary>
+    private sealed class FixedTime(string local) : TimeProvider
+    {
+        private readonly DateTimeOffset _at = Local(DateTime.Parse(local, global::System.Globalization.CultureInfo.InvariantCulture));
+
+        private static DateTimeOffset Local(DateTime at) => new(at, TimeZoneInfo.Local.GetUtcOffset(at));
+
+        public override DateTimeOffset GetUtcNow() => _at.ToUniversalTime();
     }
 }

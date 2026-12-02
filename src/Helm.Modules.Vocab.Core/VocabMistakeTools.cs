@@ -18,9 +18,10 @@ public sealed class VocabMistakeTools(VocabStore store) : IMcpToolProvider
     public IEnumerable<McpTool> Tools =>
     [
         new("vocab_mistakes",
-            "Words the user got wrong on the cards since the last mistake note, the latest first. Each has all its mistakes, " +
+            "Words the user typed wrong on the cards since the last mistake note, the latest first (Forgot with nothing typed is " +
+            "a word not learned yet, never listed). Each has all its mistakes, " +
             "oldest first (new: how many came after the last note): asked (word-to-meaning, meaning-to-word, listen, fill-gap, " +
-            "type, pinyin), typed (what they typed, \"\" when they only pressed Forgot), verdict (close, wrong, or \"\"), " +
+            "type, pinyin), typed (what they typed), verdict (close or wrong), " +
             "pinyin_slip (meaning known, pinyin wrong), device (pc or phone) and at. Find the pattern across all of them (letters " +
             "swapped, a confusable word, the wrong tone, a component mixed up, the meaning taken for another) and write one " +
             "short note in Vietnamese with vocab_save_mistake_note: what goes wrong and a concrete way to remember it next time.",

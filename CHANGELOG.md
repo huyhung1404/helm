@@ -3,6 +3,14 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.97.1] - 2026-12-01
+
+### Fixed
+- **Vocabulary: only a word typed wrong counts as a mistake.** Pressing "Show meaning" on a word you have not learned
+  yet, then Forgot, was kept as a mistake, so AI agents told you off for it. Now only an answer you typed and got wrong
+  (the word or its pinyin, wrong or close) is a mistake; Forgot with nothing typed is a word still to learn. When the
+  word comes back is unchanged.
+
 ## [0.97.0] - 2026-11-30
 
 ### Added

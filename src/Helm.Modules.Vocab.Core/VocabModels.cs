@@ -259,8 +259,11 @@ public sealed record VocabReview
     /// <summary>Where it was answered: "pc" or "phone" ("" in older answers).</summary>
     public string Device { get; init; } = "";
 
-    /// <summary>Forgotten, the pinyin slipped, or the word typed wrong (even when the meaning was there).</summary>
-    public bool IsMistake => !Remembered || PinyinSlip || Verdict is "close" or "wrong";
+    /// <summary>
+    /// Something was typed and it was wrong: the word or its pinyin, close or wrong (even when the meaning was there).
+    /// "Show meaning" then Forgot, nothing typed, is a word not learned yet, never a mistake (Master 01/12).
+    /// </summary>
+    public bool IsMistake => Typed.Length > 0 && (PinyinSlip || Verdict is "close" or "wrong");
 }
 
 /// <summary>What a card asked and what was typed on it, kept with the answer.</summary>
