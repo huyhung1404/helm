@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Helm.Core.Interop;
 using Microsoft.Win32;
 using Windows.Win32;
@@ -32,11 +32,22 @@ public interface IInputMethods
     bool RemoveInputMethod(string inputMethod);
 
     /// <summary>
-    /// Windows' own switch shortcuts: Left Alt+Shift (next input language) and Ctrl+Shift (next keyboard within a
-    /// language). Off while Helm switches keyboards: Ctrl+Shift takes the Shift before the shortcut sees it, and an
-    /// Alt+Shift slipped in an Alt+Shift+… shortcut (VS Code, Unity) jumps to another language behind Helm's back.
+    /// Windows' own switch shortcuts: Left Alt+Shift (next input language), Ctrl+Shift (next keyboard within a
+    /// language) and Ctrl+Space (Chinese input method on and off). Off while Helm switches keyboards: Ctrl+Shift takes
+    /// the Shift before the shortcut sees it, an Alt+Shift slipped in an Alt+Shift+… shortcut (VS Code, Unity) jumps to
+    /// another language behind Helm's back, and Ctrl+Space is VS Code's and Unity's own shortcut (suggestions), so it
+    /// turned Chinese on in the middle of typing code.
     /// </summary>
     void SetWindowsSwitchShortcuts(bool on);
+
+    /// <summary>
+    /// The input method every new window starts with (Settings → Typing → Advanced keyboard settings, "Override for
+    /// default input method"), as "0804:{clsid}{profile}"; empty when Windows takes the first of the list.
+    /// </summary>
+    string DefaultInputMethod { get; }
+
+    /// <summary>Makes <paramref name="inputMethod"/> the one every new window starts with (see <see cref="DefaultInputMethod"/>).</summary>
+    bool SetDefaultInputMethod(string inputMethod);
 
     /// <summary>A TSF global compartment (a value every app's input method sees). Use it on one STA thread only.</summary>
     IGlobalCompartment OpenGlobalCompartment(Guid id);
@@ -108,7 +119,34 @@ public sealed class InputMethods : IInputMethods
             // Windows reads the toggle keys again.
             PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_SETLANGTOGGLE, 0, null, 0);
         }
+        // Ctrl+Space, Chinese (Simplified and Traditional) input method on/off: taken away (a key of 0 deletes it, now
+        // and in the registry), or given back as Windows has it.
+        foreach (var id in ChineseOnOff)
+            ImmSetHotKey(id, on ? MOD_CONTROL | MOD_LEFT | MOD_RIGHT : 0, on ? VK_SPACE : 0, 0);
     }
+
+    // IME_CHOTKEY_IME_NONIME_TOGGLE, IME_THOTKEY_IME_NONIME_TOGGLE.
+    private static readonly uint[] ChineseOnOff = [0x10, 0x70];
+    private const uint MOD_CONTROL = 0x0002, MOD_LEFT = 0x8000, MOD_RIGHT = 0x4000, VK_SPACE = 0x20;
+
+    [DllImport("imm32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ImmSetHotKey(uint id, uint modifiers, uint virtualKey, nint keyboard);
+
+    public string DefaultInputMethod
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\User Profile");
+            return key?.GetValue("InputMethodOverride") as string ?? "";
+        }
+    }
+
+    public bool SetDefaultInputMethod(string inputMethod) => SetDefaultLayoutOrTip(inputMethod, 0);
+
+    [DllImport("input.dll", CharSet = CharSet.Unicode, EntryPoint = "SetDefaultLayoutOrTip")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetDefaultLayoutOrTip(string inputMethod, uint flags);
 
     public IGlobalCompartment OpenGlobalCompartment(Guid id) => new GlobalCompartment(id);
 

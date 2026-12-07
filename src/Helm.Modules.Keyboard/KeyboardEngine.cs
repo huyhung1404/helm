@@ -91,6 +91,7 @@ internal sealed class KeyboardEngine : IAsyncDisposable
                 engine._helmSwitching = inputMethods.OpenGlobalCompartment(KeyboardIds.HelmSwitching);
                 // The input method leaves the shortcut to Helm from now on, while this process lives.
                 engine._helmSwitching.Write(Environment.ProcessId);
+                engine.TakeWindowsDefaults();
             }).ConfigureAwait(false);
             engine._foregroundHook = await WinEventHook.InstallAsync(engine._thread,
                 [(WinEvents.SystemForeground, WinEvents.SystemForeground)], engine.OnWinEvent, logger).ConfigureAwait(false);
@@ -176,6 +177,30 @@ internal sealed class KeyboardEngine : IAsyncDisposable
             _logger.LogWarning(ex, "Helm Keyboard did not stop cleanly");
         }
         _thread.Dispose();
+    }
+
+    /// <summary>
+    /// Every start, as another input method (Sogou) or a Windows update may have changed them since Helm Keyboard was
+    /// installed: new windows start with Helm Keyboard, and Windows' own switch shortcuts stay off. A Chinese input method
+    /// as the default made every new window or panel (VS Code's, Unity's) open in Chinese, untouched (B1).
+    /// </summary>
+    private void TakeWindowsDefaults()
+    {
+        try
+        {
+            var before = _inputMethods.DefaultInputMethod;
+            if (!string.Equals(before, KeyboardIds.InputMethod, StringComparison.OrdinalIgnoreCase))
+            {
+                var done = _inputMethods.SetDefaultInputMethod(KeyboardIds.InputMethod);
+                _logger.LogInformation("New windows started with {Before}: Helm Keyboard is the default again ({Result})",
+                    before.Length == 0 ? "the first keyboard of the list" : before, done ? "done" : "Windows refused");
+            }
+            _inputMethods.SetWindowsSwitchShortcuts(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not check Windows' default keyboard and switch shortcuts");
+        }
     }
 
     /// <summary>A shortcut made of modifier keys only is watched in the keyboard hook; any other is a registered hotkey.</summary>

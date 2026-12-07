@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using Helm.Core.Desktop;
 using Helm.Typing;
@@ -57,7 +57,9 @@ public sealed class KeyboardInstaller(IInputMethods inputMethods, ILogger<Keyboa
         if (!inputMethods.AddInputMethod(KeyboardIds.InputMethod, makeDefault: true))
             throw new InvalidOperationException("Windows did not add Helm Keyboard to the keyboard list.");
         inputMethods.RemoveInputMethod(UsKeyboard);
-        // Helm switches keyboards from now on: Windows' own Ctrl+Shift and Alt+Shift would fight it (see the method).
+        // New windows start with Helm Keyboard, not with another input method set as Windows' default (Sogou).
+        inputMethods.SetDefaultInputMethod(KeyboardIds.InputMethod);
+        // Helm switches keyboards from now on: Windows' own Ctrl+Shift, Alt+Shift, Ctrl+Space would fight it (see the method).
         inputMethods.SetWindowsSwitchShortcuts(false);
         logger.LogInformation("Helm Keyboard installed from {Directory}", target);
         DeleteOldVersions(keep: target);
@@ -67,12 +69,20 @@ public sealed class KeyboardInstaller(IInputMethods inputMethods, ILogger<Keyboa
     public void Uninstall()
     {
         inputMethods.AddInputMethod(UsKeyboard, makeDefault: true);
+        GiveDefaultBack(inputMethods);
         inputMethods.RemoveInputMethod(KeyboardIds.InputMethod);
         inputMethods.SetWindowsSwitchShortcuts(true);
         if (RegisteredDll(RegistryView.Registry64) is { } x64) RunRegsvr32(x64, unregister: true, wow64: false);
         if (RegisteredDll(RegistryView.Registry32) is { } x86) RunRegsvr32(x86, unregister: true, wow64: true);
         logger.LogInformation("Helm Keyboard removed");
         DeleteOldVersions(keep: null);
+    }
+
+    /// <summary>New windows start with the US keyboard again when they started with Helm Keyboard.</summary>
+    private static void GiveDefaultBack(IInputMethods inputMethods)
+    {
+        if (string.Equals(inputMethods.DefaultInputMethod, KeyboardIds.InputMethod, StringComparison.OrdinalIgnoreCase))
+            inputMethods.SetDefaultInputMethod(UsKeyboard);
     }
 
     /// <summary>
@@ -86,6 +96,7 @@ public sealed class KeyboardInstaller(IInputMethods inputMethods, ILogger<Keyboa
         if (x64 is null && x86 is null) return;
         var inputMethods = new InputMethods();
         inputMethods.AddInputMethod(UsKeyboard, makeDefault: true);
+        GiveDefaultBack(inputMethods);
         inputMethods.RemoveInputMethod(KeyboardIds.InputMethod);
         inputMethods.SetWindowsSwitchShortcuts(true);
         log("Helm Keyboard taken off the keyboard list.");
