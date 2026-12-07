@@ -1,17 +1,32 @@
-namespace Helm.Modules.Wallet;
+﻿namespace Helm.Modules.Wallet;
 
-/// <summary>A bank whose notifications Helm reads: its own apps, and its name as an SMS sender.</summary>
+/// <summary>A bank whose notifications Helm reads: its own apps, its name as an SMS sender, its Zalo account.</summary>
 /// <param name="Id">Stable id, stored in the settings (e.g. "techcombank").</param>
 /// <param name="Name">As the pages and transactions show it.</param>
 /// <param name="Apps">Android package names of the bank's apps, exactly.</param>
 /// <param name="Senders">The SMS sender names, folded (see <see cref="WalletText.Fold"/>).</param>
-public sealed record BankSource(string Id, string Name, IReadOnlyList<string> Apps, IReadOnlyList<string> Senders);
+/// <param name="Chats">The names of the bank's official Zalo account as a Zalo notification's title, folded.</param>
+public sealed record BankSource(string Id, string Name, IReadOnlyList<string> Apps, IReadOnlyList<string> Senders, IReadOnlyList<string>? Chats = null);
 
 /// <summary>The banks Helm listens to, and how a notification is matched to one.</summary>
-public static class BankSources
+public static partial class BankSources
 {
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s*\(\d+[^)]*\)\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex ChatCount();
+
+    /// <summary>A chat app (Zalo) the banks write to: anyone can write there too.</summary>
+    public static bool IsChatApp(string app) => string.Equals(app, ZaloApp, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a notification from <paramref name="app"/> counts only with the balance after it: in a chat app, a
+    /// message that merely looks like the bank's must not move money (a real one always says the balance).
+    /// </summary>
+    public static bool RequiresBalance(string app) => IsChatApp(app);
     public static BankSource Techcombank { get; } = new("techcombank", "Techcombank",
-        ["vn.com.techcombank.bb.app", "com.techcombank.bb.app"], ["techcombank", "tcb"]);
+        ["vn.com.techcombank.bb.app", "com.techcombank.bb.app"], ["techcombank", "tcb"], ["techcombank"]);
+
+    /// <summary>Zalo's Android app: Techcombank sends its balance changes there (and nowhere else, as the user set it).</summary>
+    public const string ZaloApp = "com.zing.zalo";
 
     public static BankSource Acb { get; } = new("acb", "ACB",
         ["mobile.acb.com.vn", "vn.com.acb.acbone"], ["acb"]);
@@ -46,6 +61,15 @@ public static class BankSources
         if (string.IsNullOrEmpty(app)) return null;
         foreach (var bank in All)
             if (bank.Apps.Contains(app, StringComparer.Ordinal)) return bank;
+        if (IsChatApp(app))
+        {
+            // The chat's name exactly ("Techcombank", or "Techcombank (2 tin nhắn)"): a friend or a group called
+            // "Techcombank Nam" is not the bank. A chat could still be renamed to it: see RequiresBalance.
+            var chat = WalletText.Fold(WalletText.Clean(ChatCount().Replace(title, ""))).Trim();
+            foreach (var bank in All)
+                if (bank.Chats?.Contains(chat, StringComparer.Ordinal) == true) return bank;
+            return null;
+        }
         if (!IsMessagingApp(app, smsApp)) return null;
         var sender = WalletText.Fold(WalletText.Clean(title)).Trim();
         foreach (var bank in All)

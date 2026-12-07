@@ -70,6 +70,18 @@ public sealed record WalletTransaction
     /// </summary>
     public decimal? Counted { get; init; }
 
+    /// <summary>
+    /// The other side of a transfer between the user's own accounts (<see cref="WalletStore.Pair"/>): money that left
+    /// one arrived in the other. Each side names the other, so a side is paired once.
+    /// </summary>
+    public string? Pair { get; init; }
+
+    /// <summary>
+    /// Written by Helm for the side of a transfer whose bank has not notified it (yet): the money did leave (or reach)
+    /// that account. The bank's notification takes its place when it comes; a newer balance of the bank already holds it.
+    /// </summary>
+    public bool Pending { get; init; }
+
     /// <summary>What the statistics count: <see cref="Counted"/>, else the whole amount.</summary>
     [JsonIgnore]
     public decimal Counts => Counted ?? Amount;

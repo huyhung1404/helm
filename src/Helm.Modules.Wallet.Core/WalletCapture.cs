@@ -75,6 +75,8 @@ public sealed class WalletCapture
             if (BankNotificationParser.HasOneTimeCode(title, text)) return new(NotificationOutcome.Ignored, bank);
 
             var parsed = BankNotificationParser.Parse(bank.Name, title, text, postedAt, zone);
+            // In Zalo anyone can name a chat "Techcombank": only a message with the balance after it is the bank's.
+            if (parsed is { Balance: null } && BankSources.RequiresBalance(app)) parsed = null;
             if (parsed is null)
             {
                 if (!LooksLikeMoney(title, text)) return new(NotificationOutcome.Ignored, bank);

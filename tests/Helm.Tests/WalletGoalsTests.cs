@@ -37,6 +37,44 @@ public sealed class WalletGoalsTests : IDisposable
         NullLogger<WalletViewModel>.Instance, Ict, goals: _goals);
 
     [Fact]
+    public void A_purchase_the_bank_already_notified_is_not_taken_twice()
+    {
+        var pc = _goals.Add("Mini PC", 12_990_000, null, 12_990_000, Ict);
+        var tcb = new MoneyAccount("Techcombank", "1903");
+        var payment = _wallet.AddCaptured(new ParsedTransaction(tcb.Bank, tcb.Account, -12_990_000, null, "THANH TOAN CELLPHONES", T0.AddHours(-2), "x"), false).Id;
+        _wallet.AddManual(-12_990_000, "older", T0.AddDays(-40), null);
+        var before = _wallet.Transactions().Count;
+
+        // Offered first: the same price, lately; not the one older than a month.
+        var offered = _goals.PurchaseCandidates(12_990_000);
+        Assert.Equal(payment, offered[0].Id);
+        Assert.DoesNotContain(offered, t => t.Value.Description == "older");
+        _goals.BuyWith(pc, payment, WalletCategories.Shopping);
+        Assert.Equal(before, _wallet.Transactions().Count);
+        Assert.Equal(WalletCategories.Shopping, _wallet.Get(payment)!.CategoryId);
+        Assert.Equal(12_990_000m, _goals.Get(pc)!.Paid);
+        Assert.Equal(0m, _goals.SetAside());
+        // 18.42M, the old 12.99M, and this 12.99M paid once.
+        Assert.Equal(18_420_000m - 2 * 12_990_000m, _goals.Available(Ict));
+        Assert.DoesNotContain(_goals.PurchaseCandidates(12_990_000), t => t.Id == payment);
+
+        // Undo: the bank's transaction stays, with its own category again.
+        Assert.True(_goals.Reopen(pc));
+        Assert.NotNull(_wallet.Get(payment));
+        Assert.Null(_wallet.Get(payment)!.CategoryId);
+        Assert.Equal(12_990_000m, _goals.SetAside());
+    }
+
+    [Fact]
+    public void A_new_purchase_is_spending_in_the_account_it_was_paid_from()
+    {
+        var pc = _goals.Add("Mini PC", 1_000_000, null, 1_000_000, Ict);
+        var tcb = new MoneyAccount("Techcombank", "1903");
+        var id = _goals.Buy(pc, 1_000_000, null, Ict, tcb);
+        Assert.Equal(("Techcombank", "1903"), (_wallet.Get(id)!.Bank, _wallet.Get(id)!.Account));
+    }
+
+    [Fact]
     public void Money_set_aside_leaves_the_balance_but_is_not_spending()
     {
         var pc = _goals.Add("Mini PC", 12_990_000, new DateOnly(2027, 1, 31), start: 2_000_000, Ict);

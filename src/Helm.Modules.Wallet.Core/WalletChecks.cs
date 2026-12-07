@@ -1,4 +1,4 @@
-using Helm.Core.Sync;
+﻿using Helm.Core.Sync;
 
 namespace Helm.Modules.Wallet;
 
@@ -75,6 +75,8 @@ public sealed class CheckBook
         _checks = checks;
         _wallet = wallet;
         _credits = credits;
+        // A transfer's pending side goes to one of these (credit cards hold debt, not money).
+        wallet.OwnAccounts = Accounts;
     }
 
     public WalletStore Wallet => _wallet;
@@ -119,16 +121,25 @@ public sealed class CheckBook
     public AccountExpectation Expect(MoneyAccount account)
     {
         var transactions = _wallet.Transactions().Select(t => t.Value).Where(account.Holds).ToList();
+        (DateTimeOffset At, CheckLine Line)? counted = null;
         foreach (var check in History())
         {
             if (check.Value.Lines.FirstOrDefault(l => l.Bank == account.Bank && l.Account == account.Account) is not { } line) continue;
-            var after = transactions.Where(t => t.OccurredAt > check.Value.At).ToList();
-            return new AccountExpectation(account, line.Actual + after.Sum(t => t.Amount), check.Value.At, after.Count, false);
+            counted = (check.Value.At, line);
+            break;
         }
-        if (transactions.Where(t => t.Balance is not null).OrderByDescending(t => t.OccurredAt).FirstOrDefault() is { Balance: { } balance } newest)
+        var newest = transactions.Where(t => t.Balance is not null).OrderByDescending(t => t.OccurredAt).ThenByDescending(t => t.CreatedAt).FirstOrDefault();
+        // The newest of the two is the truth: a bank's balance after the last count already holds every move the bank
+        // did not notify (Helm cannot know them), so adding only the notified ones to the count would be wrong.
+        if (newest is { Balance: { } balance } && (counted is not { } c || newest.OccurredAt > c.At))
         {
             var after = transactions.Where(t => t.OccurredAt > newest.OccurredAt && t.Balance is null).ToList();
             return new AccountExpectation(account, balance + after.Sum(t => t.Amount), newest.OccurredAt, after.Count, true);
+        }
+        if (counted is { } count)
+        {
+            var after = transactions.Where(t => t.OccurredAt > count.At).ToList();
+            return new AccountExpectation(account, count.Line.Actual + after.Sum(t => t.Amount), count.At, after.Count, false);
         }
         return new AccountExpectation(account, null, null, transactions.Count, false);
     }

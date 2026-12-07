@@ -195,6 +195,32 @@ public sealed class WalletViewTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_goal_widget_opens_its_goal_without_a_crash()
+    {
+        // A tap on the Goal widget: the page is made, then asked for one goal (WalletContentPage.OpenOfferedGoal).
+        var view = (WalletView)WalletDemo.Create(_module, WalletStage.Money, new FixedTime(MidMonth));
+        var vm = (WalletViewModel)view.DataContext!;
+        var id = vm.Goals!.Rows.First(r => r.IsSaving).Id;
+        vm.ShowGoal(id);
+        var window = new Window { Content = view, Width = 420, Height = 900 };
+        window.Show();
+        Run();
+        Assert.True(vm.IsGoalsView);
+        Assert.Equal(WalletTab.Goals, view.Tab);
+        Assert.Equal(WalletPopup.Goal, vm.Popup);
+
+        // And once the page is up (the widget tapped while Helm is open).
+        vm.ClosePopupCommand.Execute(null);
+        view.ShowTab(WalletTab.Overview);
+        Run();
+        vm.ShowGoal(id);
+        Run();
+        Assert.Equal(WalletTab.Goals, view.Tab);
+        Assert.Equal(WalletPopup.Goal, vm.Popup);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Each_tab_replaces_the_whole_page_under_the_tabs()
     {
         var (window, view, vm) = Show(_module);

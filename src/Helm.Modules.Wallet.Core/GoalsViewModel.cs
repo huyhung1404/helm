@@ -488,16 +488,42 @@ public sealed partial class GoalsViewModel : ObservableObject
     /// <summary>The spending category of the purchase (Shopping first).</summary>
     public ObservableCollection<CategoryPick> BoughtPicks { get; } = [];
 
+    /// <summary>
+    /// How it was paid: a payment the bank already notified (that transaction becomes the purchase, nothing is taken
+    /// twice), or a new spending in one of the accounts (cash first).
+    /// </summary>
+    public ObservableCollection<CategoryPick> BoughtSources { get; } = [];
+
+    private const string SourceTransaction = "tx:";
+    private const string SourceAccount = "acc:";
+    private readonly Dictionary<string, MoneyAccount> _sourceAccounts = new(StringComparer.Ordinal);
+
+    /// <summary>The payment picked is one the bank notified: the price is its amount.</summary>
+    private string? PickedTransaction => BoughtSources.FirstOrDefault(p => p.IsSelected) is { } p && p.Id.StartsWith(SourceTransaction, StringComparison.Ordinal)
+        ? p.Id[SourceTransaction.Length..] : null;
+
+    private MoneyAccount PickedAccount => BoughtSources.FirstOrDefault(p => p.IsSelected) is { } p && _sourceAccounts.TryGetValue(p.Id, out var a) ? a : MoneyAccount.Cash;
+
+    /// <summary>The amount box is for a new spending only (a notified payment has its own amount).</summary>
+    public bool BoughtTypesAmount => PickedTransaction is null;
+
     public string BoughtHint
     {
         get
         {
             if (Selected?.Goal is not { } g) return "";
+            if (PickedTransaction is { } id && _book.Wallet.Get(id) is { } t)
+            {
+                var rest = g.Saved + t.Amount;
+                return $"Khoản chi {WalletFormat.Money(-t.Amount)} này là khoản mua, không trừ thêm lần nữa."
+                    + (rest > 0 ? $" {WalletFormat.Money(rest)} để dành còn dư về lại số dư." : "");
+            }
             if (!WalletText.TryParseAmount(BoughtAmount, out var paid) || paid <= 0) return "Gõ số tiền đã trả";
-            var rest = g.Saved - paid;
-            return rest > 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)}. {WalletFormat.Money(rest)} còn dư về lại số dư."
-                : rest < 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)}. {WalletFormat.Money(-rest)} trả thêm trừ vào số dư."
-                : $"Ghi một khoản chi {WalletFormat.Money(paid)}, lấy hết từ tiền để dành.";
+            var left = g.Saved - paid;
+            var from = PickedAccount.Name;
+            return left > 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)} từ {from}. {WalletFormat.Money(left)} còn dư về lại số dư."
+                : left < 0 ? $"Ghi một khoản chi {WalletFormat.Money(paid)} từ {from}. {WalletFormat.Money(-left)} trả thêm trừ vào số dư."
+                : $"Ghi một khoản chi {WalletFormat.Money(paid)} từ {from}, lấy hết từ tiền để dành.";
         }
     }
 
@@ -517,7 +543,51 @@ public sealed partial class GoalsViewModel : ObservableObject
         foreach (var c in expenses.OrderBy(c => c.Id == WalletCategories.Shopping ? 0 : 1))
             BoughtPicks.Add(new CategoryPick(c.Id, c.Name, c.Icon, c.Color, PickBought) { IsSelected = c.Id == WalletCategories.Shopping });
         if (BoughtPicks.Count > 0 && !BoughtPicks.Any(p => p.IsSelected)) BoughtPicks[0].IsSelected = true;
+        FillSources(g);
         _owner.ShowPopup(WalletPopup.GoalBought);
+    }
+
+    private void FillSources(WalletGoal goal)
+    {
+        BoughtSources.Clear();
+        _sourceAccounts.Clear();
+        // A payment of the same price lately is most likely the purchase itself: picked first, so it is not taken twice.
+        foreach (var t in _book.PurchaseCandidates(goal.Price))
+        {
+            var v = t.Value;
+            var where = v.Bank.Length == 0 ? "Tiền mặt" : new MoneyAccount(v.Bank, v.Account).Name;
+            var day = TimeZoneInfo.ConvertTime(v.OccurredAt, _zone).ToString("dd/MM", CultureInfo.InvariantCulture);
+            var what = v.Description.Length > 24 ? v.Description[..24] + "…" : v.Description;
+            BoughtSources.Add(new CategoryPick(SourceTransaction + t.Id, $"{WalletFormat.Money(-v.Amount)} · {where}", "Receipt", 4, PickSource)
+            {
+                Note = what.Length > 0 ? $"{day} {what}" : day,
+                IsSelected = false,
+            });
+        }
+        foreach (var account in _book.Accounts())
+        {
+            var id = SourceAccount + _sourceAccounts.Count;
+            _sourceAccounts[id] = account;
+            BoughtSources.Add(new CategoryPick(id, "Khoản chi mới · " + account.Name, account.IsCash ? "Money" : "BuildingBank", 0, PickSource));
+        }
+        var exact = BoughtSources.FirstOrDefault(p => p.Id.StartsWith(SourceTransaction, StringComparison.Ordinal)
+            && _book.Wallet.Get(p.Id[SourceTransaction.Length..]) is { } t && -t.Amount == goal.Price);
+        (exact ?? BoughtSources.First(p => p.Id.StartsWith(SourceAccount, StringComparison.Ordinal))).IsSelected = true;
+        SourcePicked();
+    }
+
+    private void PickSource(CategoryPick pick)
+    {
+        foreach (var p in BoughtSources) p.IsSelected = p == pick;
+        SourcePicked();
+    }
+
+    private void SourcePicked()
+    {
+        if (PickedTransaction is { } id && _book.Wallet.Get(id) is { } t) BoughtAmount = (-t.Amount).ToString("#,0", CultureInfo.CurrentCulture);
+        OnPropertyChanged(nameof(BoughtTypesAmount));
+        OnPropertyChanged(nameof(BoughtHint));
+        _owner.PopupError = null;
     }
 
     private void PickBought(CategoryPick pick)
@@ -529,15 +599,24 @@ public sealed partial class GoalsViewModel : ObservableObject
     private void SaveBought()
     {
         if (Selected is not { } row) return;
-        if (!WalletText.TryParseAmount(BoughtAmount, out var paid) || paid <= 0)
-        {
-            _owner.PopupError = "Nhập giá đã mua.";
-            return;
-        }
         var category = BoughtPicks.FirstOrDefault(p => p.IsSelected);
         try
         {
-            _book.Buy(row.Id, paid, category?.Id, _zone);
+            decimal paid;
+            if (PickedTransaction is { } transaction)
+            {
+                _book.BuyWith(row.Id, transaction, category?.Id);
+                paid = _book.Get(row.Id)?.Paid ?? 0;
+            }
+            else
+            {
+                if (!WalletText.TryParseAmount(BoughtAmount, out paid) || paid <= 0)
+                {
+                    _owner.PopupError = "Nhập giá đã mua.";
+                    return;
+                }
+                _book.Buy(row.Id, paid, category?.Id, _zone, PickedAccount);
+            }
             Changed();
             Offer($"Đã mua {row.Name} với {WalletFormat.Money(paid)}{(category is null ? "" : " · " + category.Name)}. Tận hưởng nhé!", () => _book.Reopen(row.Id));
             _owner.ClosePopupCommand.Execute(null);

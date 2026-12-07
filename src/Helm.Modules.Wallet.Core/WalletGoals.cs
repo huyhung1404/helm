@@ -55,6 +55,15 @@ public sealed record WalletGoal
     /// <summary>The spending transaction of the purchase (bought).</summary>
     public string? TransactionId { get; init; }
 
+    /// <summary>
+    /// The purchase is a transaction that was already there (the bank's notification of the payment), not one the goal
+    /// wrote: reopening the goal gives it back its own category instead of deleting it.
+    /// </summary>
+    public bool LinkedTransaction { get; init; }
+
+    /// <summary>The category the linked transaction had before the purchase took it (<see cref="LinkedTransaction"/>).</summary>
+    public string? LinkedCategoryId { get; init; }
+
     /// <summary>A colour slot of <see cref="WalletPalette"/> (1–8), for a goal without a photo.</summary>
     public int Color { get; init; }
 
@@ -245,32 +254,98 @@ public sealed class GoalBook
     }
 
     /// <summary>
-    /// The user bought it: one spending transaction of what it really cost, and the money set aside is let go (a cheaper
-    /// price leaves the rest in the balance; a dearer one takes the extra from it). Returns the transaction's id.
+    /// The user bought it: one spending transaction of what it really cost, in <paramref name="account"/> (cash when
+    /// null), and the money set aside is let go (a cheaper price leaves the rest in the balance; a dearer one takes the
+    /// extra from it). Returns the transaction's id. When the bank already notified the payment, use
+    /// <see cref="BuyWith"/> instead: a second transaction would take the money twice.
     /// </summary>
     /// <exception cref="InvalidOperationException">Not saving any more, or the extra is more than is available.</exception>
-    public string Buy(string id, decimal paid, string? categoryId, TimeZoneInfo zone)
+    public string Buy(string id, decimal paid, string? categoryId, TimeZoneInfo zone, MoneyAccount? account = null)
     {
         if (paid <= 0) throw new InvalidOperationException("Nhập giá đã mua.");
         paid = Math.Min(decimal.Round(paid, 0), WalletLimits.MaxAmount);
+        account ??= MoneyAccount.Cash;
         lock (_gate)
         {
             var goal = Saving(id);
             if (paid > goal.Saved) Afford(paid - goal.Saved, zone);
-            var transaction = _wallet.AddManual(-paid, goal.Name, _wallet.Now, categoryId, PurchaseNote);
+            var transaction = _wallet.AddManual(-paid, goal.Name, _wallet.Now, categoryId, PurchaseNote, account.Bank, account.Account);
             _goals.Upsert(id, goal with { State = GoalState.Bought, EndedAt = _wallet.Now, Paid = paid, TransactionId = transaction });
             return transaction;
         }
     }
 
-    /// <summary>Back to saving (Undo of Give up or Buy): a purchase's transaction is deleted.</summary>
+    /// <summary>
+    /// The user bought it and the payment is already a transaction (the bank's notification): that transaction is the
+    /// purchase (put in <paramref name="categoryId"/> when given) and the money set aside is let go. Nothing new leaves
+    /// the balance: the payment already did.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Not saving any more, or the transaction is gone, money in, or another goal's.</exception>
+    public void BuyWith(string id, string transactionId, string? categoryId)
+    {
+        lock (_gate)
+        {
+            var goal = Saving(id);
+            if (_wallet.Get(transactionId) is not { } t) throw new InvalidOperationException("Giao dịch này không còn nữa.");
+            if (t.Amount >= 0) throw new InvalidOperationException("Đó là tiền vào, không phải khoản chi.");
+            if (_goals.All().Any(g => g.Id != id && g.Value.TransactionId == transactionId && g.Value.State == GoalState.Bought))
+                throw new InvalidOperationException("Giao dịch này đã là khoản mua của Goal khác.");
+            if (categoryId is not null && categoryId != t.CategoryId) _wallet.SetCategory(transactionId, categoryId);
+            _goals.Upsert(id, goal with
+            {
+                State = GoalState.Bought, EndedAt = _wallet.Now, Paid = -t.Amount, TransactionId = transactionId,
+                LinkedTransaction = true, LinkedCategoryId = t.CategoryId,
+            });
+        }
+    }
+
+    /// <summary>How far back a payment can be and still be offered as the purchase.</summary>
+    public static readonly TimeSpan PurchaseWindow = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Spending that may be the goal's purchase already (the bank notified the payment): of the last
+    /// <see cref="PurchaseWindow"/>, not another goal's, not a transfer, debt, split or credit; the closest to
+    /// <paramref name="paid"/> first, then the latest.
+    /// </summary>
+    public IReadOnlyList<SyncedItem<WalletTransaction>> PurchaseCandidates(decimal paid, int count = 5)
+    {
+        var since = _wallet.Now - PurchaseWindow;
+        var taken = _goals.All().Where(g => g.Value.State == GoalState.Bought && g.Value.TransactionId is not null)
+            .Select(g => g.Value.TransactionId!).ToHashSet(StringComparer.Ordinal);
+        var kinds = _wallet.Categories(includeHidden: true).ToDictionary(c => c.Id, c => c.Kind, StringComparer.Ordinal);
+        return
+        [
+            .. _wallet.Transactions()
+                .Where(t => t.Value.Amount < 0 && t.Value.OccurredAt >= since && !taken.Contains(t.Id)
+                    && (t.Value.CategoryId is not { } c || kinds.GetValueOrDefault(c) == CategoryKind.Expense)
+                    && t.Value.Note != PurchaseNote)
+                .OrderBy(t => Math.Abs(-t.Value.Amount - paid))
+                .ThenByDescending(t => t.Value.OccurredAt)
+                .Take(count),
+        ];
+    }
+
+    /// <summary>The accounts money can be paid from (cash first); only cash in tests.</summary>
+    public IReadOnlyList<MoneyAccount> Accounts() => _checks?.Accounts() ?? [MoneyAccount.Cash];
+
+    /// <summary>
+    /// Back to saving (Undo of Give up or Buy): a purchase's transaction the goal wrote is deleted; one that was already
+    /// there (the bank's) gets its own category back.
+    /// </summary>
     public bool Reopen(string id)
     {
         lock (_gate)
         {
             if (_goals.Get(id) is not { IsSaving: false } goal) return false;
-            if (goal.TransactionId is { } transaction) _wallet.Delete(transaction);
-            _goals.Upsert(id, goal with { State = GoalState.Saving, EndedAt = null, Paid = null, TransactionId = null });
+            if (goal.TransactionId is { } transaction)
+            {
+                if (goal.LinkedTransaction) _wallet.SetCategory(transaction, goal.LinkedCategoryId);
+                else _wallet.Delete(transaction);
+            }
+            _goals.Upsert(id, goal with
+            {
+                State = GoalState.Saving, EndedAt = null, Paid = null, TransactionId = null, LinkedTransaction = false, LinkedCategoryId = null,
+            });
             return true;
         }
     }

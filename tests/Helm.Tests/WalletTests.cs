@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Helm.Core.Settings;
 using Helm.Core.Ui;
 using Helm.Modules.Wallet;
@@ -150,6 +150,11 @@ public sealed class WalletTests : IDisposable
     [InlineData("com.samsung.android.messaging", "Techcombank", "techcombank")]
     [InlineData("com.android.mms", "TECHCOMBANK", "techcombank")]
     [InlineData("com.zing.zalo", "ACB", null)]
+    // Techcombank writes its balance changes to Zalo (the user turned every other channel off).
+    [InlineData("com.zing.zalo", "Techcombank", "techcombank")]
+    [InlineData("com.zing.zalo", "Techcombank (2 tin nhắn)", "techcombank")]
+    [InlineData("com.zing.zalo", "Techcombank Nam", null)]
+    [InlineData("com.zing.zalo", "Nhóm Techcombank", null)]
     [InlineData("com.google.android.apps.messaging", "Mẹ", null)]
     [InlineData("com.google.android.apps.messaging", "ACBS Securities", null)]
     // A contact named after the bank is not the bank.
@@ -584,6 +589,19 @@ public sealed class WalletTests : IDisposable
         Assert.Empty(capture.Settings.Current.Unread);
         // The phone's default SMS app is trusted like the common ones.
         Assert.Equal(NotificationOutcome.Added, capture.Handle("com.textra", "Techcombank", fake, T0, Ict, smsApp: "com.textra").Outcome);
+    }
+
+    [Fact]
+    public void A_Zalo_message_counts_only_with_the_balance_after_it()
+    {
+        var capture = Capture();
+        // Anyone can name a Zalo chat "Techcombank": a message without the balance does not move money.
+        Assert.Equal(NotificationOutcome.Unread, capture.Handle("com.zing.zalo", "Techcombank", "TK 1903xxxx0123 -9,999,000 VND luc 08:00 ND: TEST", T0, Ict).Outcome);
+        Assert.Empty(_store.Transactions());
+        var r = capture.Handle("com.zing.zalo", "Techcombank", "TK 1903xxxx0123 -150,000 VND luc 08:00 07/12/2026. So du: 4,850,000 VND. ND: GRAB", T0, Ict);
+        Assert.Equal(NotificationOutcome.Added, r.Outcome);
+        Assert.Equal("Techcombank", r.Capture!.Transaction.Bank);
+        Assert.Equal(4_850_000m, r.Capture.Transaction.Balance);
     }
 
     [Fact]

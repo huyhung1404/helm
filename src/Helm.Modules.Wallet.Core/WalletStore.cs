@@ -1,4 +1,4 @@
-using Helm.Core.Sync;
+﻿using Helm.Core.Sync;
 
 namespace Helm.Modules.Wallet;
 
@@ -43,7 +43,7 @@ public sealed record BalanceGap(string Bank, string Account, decimal Amount, Dat
 /// uploads it in the background). Callable from any thread (the phone's notification listener writes here while the
 /// pages read); <see cref="Changed"/> may be raised on a background thread after a sync.
 /// </summary>
-public sealed class WalletStore
+public sealed partial class WalletStore
 {
     public const string TransactionsCollection = "wallet.transactions";
     public const string CategoriesCollection = "wallet.categories";
@@ -110,7 +110,7 @@ public sealed class WalletStore
                     return new CaptureOutcome(CaptureKind.Duplicate, t.Id, t.Value);
             }
             var description = WalletLimits.Clip(parsed.Description, WalletLimits.Description);
-            var category = autoCategorize ? SureCategory(description, parsed.Amount) : null;
+            var category = autoCategorize ? SureCategory(description, parsed.Amount) ?? KnownTransfer(description, parsed.Amount) : null;
             var transaction = new WalletTransaction
             {
                 Amount = ClampAmount(parsed.Amount),
@@ -127,7 +127,9 @@ public sealed class WalletStore
                 CreatedAt = Now,
             };
             var id = _transactions.Add(transaction);
-            return new CaptureOutcome(CaptureKind.Added, id, transaction);
+            // One side of a transfer between own accounts: paired with the other (or the side Helm wrote for it).
+            PairLocked(id);
+            return new CaptureOutcome(CaptureKind.Added, id, _transactions.Get(id) ?? transaction);
         }
     }
 
@@ -217,6 +219,7 @@ public sealed class WalletStore
         {
             if (_transactions.Get(id) is not { } t) return false;
             _transactions.Upsert(id, t with { CategoryId = categoryId, AutoCategorized = false });
+            if (categoryId != t.CategoryId) Refiled(id);
             return true;
         }
     }
@@ -248,6 +251,7 @@ public sealed class WalletStore
             if (categoryId is not null) updated = updated with { CategoryId = categoryId, AutoCategorized = false };
             if (description is { Length: > 0 }) updated = updated with { Description = WalletLimits.Clip(description, WalletLimits.Description) };
             _transactions.Upsert(id, updated);
+            if (updated.CategoryId != t.CategoryId) Refiled(id);
             return t;
         }
     }
@@ -259,6 +263,7 @@ public sealed class WalletStore
         {
             if (_transactions.Get(id) is not { } t) return false;
             _transactions.Upsert(id, t with { CategoryId = categoryId, AutoCategorized = autoCategorized, Description = description });
+            if (categoryId != t.CategoryId) Refiled(id);
             return true;
         }
     }
@@ -286,7 +291,12 @@ public sealed class WalletStore
 
     public bool Delete(string id)
     {
-        lock (_gate) return _transactions.Delete(id);
+        lock (_gate)
+        {
+            // A transfer's other side lets go of it (a pending side Helm wrote for it goes too).
+            Refiled(id, deleted: true);
+            return _transactions.Delete(id);
+        }
     }
 
     private static decimal ClampAmount(decimal amount) => Math.Clamp(decimal.Round(amount, 2), -WalletLimits.MaxAmount, WalletLimits.MaxAmount);
@@ -348,7 +358,8 @@ public sealed class WalletStore
     {
         // The categories are read once: the classifier looks one up per earlier transaction.
         var categories = Categories(includeHidden: true).ToDictionary(c => c.Id, StringComparer.Ordinal);
-        return WalletClassifier.Guess(transaction, _transactions.All(), c => categories.GetValueOrDefault(c), id);
+        // A pending side of a transfer is Helm's own words, not how the user files things.
+        return WalletClassifier.Guess(transaction, _transactions.All().Where(t => !t.Value.Pending), c => categories.GetValueOrDefault(c), id);
     }
 
     /// <summary>A few earlier filed transactions most like this one (for an AI agent to see how the user files them, wallet_unfiled), best first.</summary>
