@@ -3,6 +3,29 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.101.0] - 2026-12-07
+
+### Added
+- **Wallet: Techcombank from Zalo.** Techcombank's balance changes are read from its Zalo account. A Zalo message counts
+  only when it says the balance after it (anyone can name a chat "Techcombank").
+- **Wallet: "Trả bằng" when a Goal is bought.** Pick the payment the bank already notified: it becomes the purchase,
+  nothing is taken a second time. Undo gives it back its own category.
+- **Wallet: accounts in "Thêm giao dịch".** Say which account the money moved in; a transfer asks both accounts and
+  uses a side the bank already notified.
+
+### Fixed
+- **Wallet: transfers between your own accounts no longer make money appear.** Each transfer has two sides. When one
+  bank notifies and the other is late (ACB), Helm writes the other side as "chưa báo"; the bank's notification takes
+  its place when it comes. A money in and out of the same amount (1tr and up) in two of your accounts within 3 days is
+  taken for a transfer by itself, and one you filed once is known the next time.
+- **Wallet: what an account holds** is the newest of your stock-take and the bank's balance.
+- **Helm Keyboard no longer jumps to Chinese.** Windows started every new window with the Chinese input method set as
+  its default (Sogou), and Ctrl+Space (VS Code's and Unity's suggestions) turned Chinese on. Helm Keyboard is the
+  default for new windows again at every start, and Ctrl+Space is off while it is installed.
+- **Helm Keyboard: Enter after a composed word** reaches the app once (no second Enter in VS Code).
+- **Vocabulary on the PC:** once the meaning shows, Enter is "Nhớ" and Escape is "Quên".
+- **Vault on a phone held sideways:** a field's name no longer sits under its type.
+- **Android:** a crash on the Java side is kept in the black box, and opening a Goal from its widget cannot close Helm.
 ## [0.100.0] - 2026-12-02
 
 ### Removed
