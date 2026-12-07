@@ -255,6 +255,9 @@ public partial class VocabView : UserControl
         Key.Space or Key.Enter when !card.IsRevealed => card.RevealCommand,
         Key.D1 or Key.NumPad1 when card.IsRevealed => card.ForgotCommand,
         Key.D2 or Key.NumPad2 when card.IsRevealed => card.RememberedCommand,
+        // The meaning shows: Enter is Remembered, Escape is Forgot (B5).
+        Key.Enter when card.IsRevealed => card.RememberedCommand,
+        Key.Escape when card.IsRevealed => card.ForgotCommand,
         Key.L => card.SayCommand,
         Key.S => card.SkipCommand,
         Key.K => card.KnowCommand,

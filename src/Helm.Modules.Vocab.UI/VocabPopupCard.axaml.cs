@@ -49,6 +49,9 @@ public partial class VocabPopupCard : UserControl
     private double _restOpacity = 1;
     private bool _typing, _full;
 
+    /// <summary>The card has the keyboard: the pinyin box is used, or the answer shows and waits for Enter or Escape.</summary>
+    private bool _holds;
+
     public VocabPopupCard() : this(new VocabCardViewModel(null!, null!), new NoHost())
     {
     }
@@ -75,6 +78,9 @@ public partial class VocabPopupCard : UserControl
         ShowMeaningButton.Click += (_, _) => Reveal();
         TypeBox.AddHandler(PointerPressedEvent, (_, _) => StartTyping(), RoutingStrategies.Tunnel, handledEventsToo: true);
         TypeBox.AddHandler(KeyDownEvent, OnTypeKey, RoutingStrategies.Tunnel);
+        // Once the meaning shows: Enter is Remembered, Escape is Forgot (B5).
+        Focusable = true;
+        AddHandler(KeyDownEvent, OnAnswerKey, RoutingStrategies.Tunnel);
         Card.PointerEntered += (_, _) => UpdateOpacity();
         Card.PointerExited += (_, _) => UpdateOpacity();
         Card.PointerPressed += OnCardPressed;
@@ -112,12 +118,51 @@ public partial class VocabPopupCard : UserControl
     }
 
     /// <summary>The pinyin box was used and is done with (Escape, Check, Show meaning): the keyboard goes back.</summary>
-    public void StopTyping()
+    public void StopTyping() => StopTyping(keep: false);
+
+    /// <param name="keep">The answer is about to show: the card keeps the keyboard for Enter or Escape.</param>
+    private void StopTyping(bool keep)
     {
         if (!_typing) return;
         _typing = false;
         UpdateOpacity();
+        if (!keep && !_card.IsRevealed) Release();
+    }
+
+    private void Hold()
+    {
+        if (_holds) return;
+        _holds = true;
+        _host.TakeKeyboard();
+    }
+
+    private void Release()
+    {
+        if (!_holds) return;
+        _holds = false;
         _host.ReturnKeyboard();
+    }
+
+    /// <summary>The meaning shows: the card takes the keyboard, so Enter or Escape answers it.</summary>
+    private void WaitForAnswer()
+    {
+        if (!_card.IsRevealed || _typing) return;
+        Hold();
+        Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnAnswerKey(object? sender, KeyEventArgs e)
+    {
+        if (_typing || !_card.IsRevealed || e.KeyModifiers != KeyModifiers.None) return;
+        var command = e.Key switch
+        {
+            Key.Enter => _card.RememberedCommand,
+            Key.Escape => _card.ForgotCommand,
+            _ => null,
+        };
+        if (command is null || !command.CanExecute(null)) return;
+        e.Handled = true;
+        command.Execute(null);
     }
 
     private void UpdateOpacity() => Card.Opacity = Card.IsPointerOver || _typing || _full ? 1 : _restOpacity;
@@ -127,6 +172,11 @@ public partial class VocabPopupCard : UserControl
         if (e.PropertyName is nameof(VocabCardViewModel.IsRevealed) or nameof(VocabCardViewModel.IsTyping) or nameof(VocabCardViewModel.AsksPinyin)
             or nameof(VocabCardViewModel.Text))
             Update();
+        if (e.PropertyName == nameof(VocabCardViewModel.IsRevealed))
+        {
+            if (_card.IsRevealed) WaitForAnswer();
+            else if (!_typing) Release();
+        }
     }
 
     /// <summary>What shows: the hint or the pinyin box, Full details, the Full details button's state.</summary>
@@ -175,14 +225,17 @@ public partial class VocabPopupCard : UserControl
             StartTyping();
             return;
         }
-        StopTyping();
+        StopTyping(keep: true);
         _card.CheckCommand.Execute(null);
+        if (!_card.IsRevealed) Release();
     }
 
     private void Reveal()
     {
-        StopTyping();
+        StopTyping(keep: true);
         if (!_card.IsRevealed) _card.RevealCommand.Execute(null);
+        if (_card.IsRevealed) WaitForAnswer();
+        else Release();
     }
 
     /// <summary>The box is used: the card takes the keyboard from the app in front, which gets it back afterwards.</summary>
@@ -191,7 +244,7 @@ public partial class VocabPopupCard : UserControl
         if (_typing) return;
         _typing = true;
         UpdateOpacity();
-        _host.TakeKeyboard();
+        Hold();
         Dispatcher.UIThread.Post(() => TypeBox.Focus(), DispatcherPriority.Input);
     }
 

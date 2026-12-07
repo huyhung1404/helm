@@ -136,19 +136,45 @@ public sealed class VocabPopupCardTests
         Assert.False(card.IsTyping);
         Assert.Equal(["take", "return"], host.Calls);
 
-        // Typed with the tones wrong and checked (Enter): the keyboard goes back, the answer shows, both answers are about the meaning.
+        // Typed with the tones wrong and checked (Enter): the answer shows and the card keeps the keyboard for the
+        // answer keys (B5); both answers are about the meaning.
         Named<Button>(card, "WordButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         box.Focus();
         window.KeyTextInput("bu3jiu2");
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(["take", "return", "take", "return"], host.Calls);
+        Assert.Equal(["take", "return", "take"], host.Calls);
         Assert.True(vm.IsRevealed);
         Assert.True(vm.PinyinSlipped);
         Assert.True(Named<TextBlock>(card, "AnswersCaption").IsVisible);
         Assert.Equal("Knew the meaning", AutomationProperties.GetName(Named<Button>(card, "RememberedButton")));
         Assert.Equal("Forgot the meaning", AutomationProperties.GetName(Named<Button>(card, "ForgotButton")));
+        window.Close();
+    }
+    // B5: on the PC, once the meaning shows, Enter is Remembered and Escape is Forgot.
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter, true)]
+    [InlineData(PhysicalKey.Escape, false)]
+    public void Once_the_meaning_shows_Enter_remembers_and_Escape_forgets(PhysicalKey key, bool remembered)
+    {
+        var (window, card, vm, host) = Show(VocabStage.CardWord, 1);
+        var answers = new List<string>();
+        vm.Answered += (_, _) => answers.Add("answered");
+        // Before the meaning shows, the card leaves the keyboard to the app in front.
+        Assert.Empty(host.Calls);
+
+        Named<Button>(card, "WordButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.IsRevealed);
+        Assert.Equal(["take"], host.Calls);
+        Assert.True(card.IsFocused);
+
+        var rememberedBefore = vm.RememberedCount;
+        window.KeyPressQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["answered"], answers);
+        Assert.Equal(rememberedBefore + (remembered ? 1 : 0), vm.RememberedCount);
         window.Close();
     }
 }
