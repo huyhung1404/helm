@@ -137,6 +137,9 @@ public sealed class VaultViewTests
     [AvaloniaTheory]
     [InlineData(860, 390)] // a phone on its side (B3: the new item's fields sat on each other)
     [InlineData(390, 860)]
+    [InlineData(827, 374)] // the Nubia on its side
+    [InlineData(827, 170)] // … with the on-screen keyboard up
+    [InlineData(360, 640)]
     public void The_new_items_fields_never_overlap(double width, double height)
     {
         var view = (VaultView)VaultDemo.Create(new FakeModule("vault", "Vault"), VaultStage.Items);

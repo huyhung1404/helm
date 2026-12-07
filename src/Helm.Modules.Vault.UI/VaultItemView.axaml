@@ -261,11 +261,12 @@
                                         </Button>
                                     </StackPanel>
                                 </Grid>
-                                <!-- Edited: type, name and buttons on one line, then the value across the whole width -->
+                                <!-- Edited: type and name on one line, then the value with its buttons (three buttons beside the name
+                                     left it no room on a phone: B3) -->
                                 <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="6" IsVisible="{Binding Owner.IsEditing}">
                                     <ComboBox Classes="glass" ItemsSource="{Binding Owner.FieldKinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Field type" />
-                                    <TextBox Grid.Column="1" Classes="glass" PlaceholderText="Name" Text="{Binding Name}" AutomationProperties.Name="Field name" />
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                    <TextBox Grid.Column="1" Grid.ColumnSpan="2" Classes="glass" PlaceholderText="Name" Text="{Binding Name}" AutomationProperties.Name="Field name" />
+                                    <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
                                         <Button Classes="chip ico" Command="{Binding ToggleRevealCommand}" IsVisible="{Binding IsSecret}" ToolTip.Tip="Show or hide" AutomationProperties.Name="Show or hide">
                                             <Panel>
                                                 <ic:SymbolIcon Symbol="Eye" FontSize="16" IsVisible="{Binding !IsRevealed}" />
@@ -279,11 +280,11 @@
                                             <ic:SymbolIcon Symbol="Dismiss" FontSize="16" Foreground="{DynamicResource HelmDanger}" />
                                         </Button>
                                     </StackPanel>
-                                    <TextBox Grid.Row="1" Grid.ColumnSpan="3" Classes="glass" PlaceholderText="Value" Text="{Binding Value}" AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap"
+                                    <TextBox Grid.Row="1" Grid.ColumnSpan="2" Classes="glass" PlaceholderText="Value" Text="{Binding Value}" AcceptsReturn="{Binding IsMultiline}" TextWrapping="Wrap"
                                              PasswordChar="{Binding IsSecret, Converter={x:Static local:SecretChar.Converter}}" RevealPassword="{Binding IsRevealed}"
                                              AutomationProperties.Name="{Binding Name}" IsVisible="{Binding IsValueField}" />
                                     <!-- A file: choose or replace, its name and a picture's preview -->
-                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="6" IsVisible="{Binding IsFile}">
+                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="6" IsVisible="{Binding IsFile}">
                                         <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ChooseFileCommand}" AutomationProperties.Name="Choose file">
                                             <Panel>
                                                 <TextBlock Text="Choose…" IsVisible="{Binding !HasFile}" />
