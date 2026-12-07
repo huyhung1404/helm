@@ -92,6 +92,54 @@ public sealed class WalletChecksTests
         Assert.Equal(2_000_000m, _book.Expect(Tcb).Expected);
     }
 
+    private string Notified(MoneyAccount account, decimal amount, decimal? balance, DateTimeOffset at) =>
+        _wallet.AddCaptured(new ParsedTransaction(account.Bank, account.Account, amount, balance, "bank", at, "bank"), false).Id;
+
+    [Fact]
+    public void A_bank_balance_after_the_last_count_is_the_truth_even_when_a_move_was_not_notified()
+    {
+        _time.Now = _time.Now.AddDays(-5);
+        _book.Save([(Tcb, 5_000_000m)]);
+        _time.Now = _time.Now.AddDays(5);
+        // 300k left the account without a notification; the next one says what is really there.
+        Notified(Tcb, -200_000, 4_500_000, _time.Now.AddDays(-1));
+        Assert.Equal(4_500_000m, _book.Expect(Tcb).Expected);
+        Assert.True(_book.Expect(Tcb).FromBank);
+        // Typed by hand after it: on top of the bank's balance.
+        _wallet.AddManual(-50_000, "phí", _time.Now.AddHours(-1), null, bank: Tcb.Bank, account: Tcb.Account);
+        Assert.Equal(4_450_000m, _book.Expect(Tcb).Expected);
+        // A count after the bank's balance is newer: it wins.
+        _book.Save([(Tcb, 4_400_000m)]);
+        Assert.Equal(4_400_000m, _book.Expect(Tcb).Expected);
+    }
+
+    [Fact]
+    public void A_transfer_moves_money_between_two_accounts_and_reuses_the_side_the_bank_notified()
+    {
+        var momo = new MoneyAccount("MoMo", "");
+        _book.Save([(MoneyAccount.Cash, 1_000_000m), (Tcb, 5_000_000m), (momo, 0m)]);
+        _time.Now = _time.Now.AddHours(1);
+        // Techcombank notified its side; MoMo did not.
+        var notified = Notified(Tcb, -2_000_000, null, _time.Now.AddMinutes(-5));
+
+        var found = _wallet.AddTransfer(Tcb, momo, 2_000_000, _time.Now, "");
+        Assert.Equal(1, found);
+        Assert.Equal(WalletCategories.Transfer, _wallet.Get(notified)!.CategoryId);
+        Assert.Equal(3_000_000m, _book.Expect(Tcb).Expected);
+        Assert.Equal(2_000_000m, _book.Expect(momo).Expected);
+        Assert.Equal(1_000_000m, _book.Expect(MoneyAccount.Cash).Expected);
+        // The money there is now did not change, and nothing counts as spending or income.
+        Assert.Equal(6_000_000m, _book.Money(Ict));
+        var month = WalletStats.Month(_wallet.Transactions(), _wallet.Categories(includeHidden: true), new DateOnly(2026, 12, 1), _time.Now, Ict);
+        Assert.Equal(0m, month.Spent);
+
+        // Cash to MoMo, nothing notified: both sides written.
+        Assert.Equal(0, _wallet.AddTransfer(MoneyAccount.Cash, momo, 100_000, _time.Now, "nạp"));
+        Assert.Equal(900_000m, _book.Expect(MoneyAccount.Cash).Expected);
+        Assert.Equal(2_100_000m, _book.Expect(momo).Expected);
+        Assert.Throws<ArgumentException>(() => _wallet.AddTransfer(momo, momo, 1, _time.Now, ""));
+    }
+
     private static readonly TimeZoneInfo Ict = TimeZoneInfo.CreateCustomTimeZone("ICT", TimeSpan.FromHours(7), "ICT", "ICT");
 
     [Fact]

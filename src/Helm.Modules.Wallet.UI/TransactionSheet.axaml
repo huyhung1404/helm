@@ -21,7 +21,7 @@
     <Panel>
         <!-- ============ Add a transaction ============ -->
         <StackPanel x:Name="AddSection" Spacing="16" IsVisible="{Binding ShowAddPopup}" core:Motion.EnterOnShow="True">
-            <ui:SheetHeader Eyebrow="Wallet" Title="Thêm giao dịch" Subtitle="Tiền mặt, hoặc ngân hàng Helm không đọc" CloseCommand="{Binding DismissPopupCommand}" />
+            <ui:SheetHeader Eyebrow="Wallet" Title="Thêm giao dịch" Subtitle="Khoản ngân hàng không báo, hoặc tiền mặt" CloseCommand="{Binding DismissPopupCommand}" />
             <StackPanel>
                 <ui:SegChoice Items="{x:Static ui:TransactionSheet.AddKinds}" SelectedIndex="{Binding NewKindIndex}" />
                 <TextBlock Classes="hint" Text="Giữa các tài khoản của tôi: không tính chi hay thu." IsVisible="{Binding !NewHasCategories}" />
@@ -41,6 +41,19 @@
             <StackPanel>
                 <TextBlock Text="Cho việc gì" Classes="field" />
                 <TextBox Classes="glass" PlaceholderText="Phở bò, Grab về nhà…" Text="{Binding NewDescription}" AutomationProperties.Name="Mô tả" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{Binding NewAccountLabel}" Classes="field" />
+                <ItemsControl ItemsSource="{Binding NewAccountPicks}" ItemTemplate="{StaticResource PickChip}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding NewIsTransfer}">
+                <TextBlock Text="Đến tài khoản" Classes="field" />
+                <ItemsControl ItemsSource="{Binding NewToPicks}" ItemTemplate="{StaticResource PickChip}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Ghi cả hai phía. Phía nào ngân hàng đã báo thì Helm dùng thông báo đó, không ghi trùng." />
             </StackPanel>
             <StackPanel IsVisible="{Binding NewHasCategories}">
                 <TextBlock Text="Danh mục (không bắt buộc)" Classes="field" />

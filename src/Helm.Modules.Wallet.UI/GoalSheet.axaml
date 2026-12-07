@@ -234,9 +234,16 @@
 
         <!-- ============ The goal was bought ============ -->
         <StackPanel x:Name="BoughtSection" Spacing="16" core:Motion.EnterOnShow="True">
-            <ui:SheetHeader Eyebrow="{Binding Selected.Name, FallbackValue=''}" Title="Anh đã mua" Subtitle="Helm ghi thành một khoản chi."
+            <ui:SheetHeader Eyebrow="{Binding Selected.Name, FallbackValue=''}" Title="Anh đã mua" Subtitle="Một khoản chi, không trừ hai lần."
                             CloseCommand="{Binding $parent[ui:WalletPopupView].((vm:WalletViewModel)DataContext).DismissPopupCommand, FallbackValue={x:Null}}" />
             <StackPanel>
+                <TextBlock Text="Trả bằng" Classes="field" />
+                <TextBlock Classes="hint" Text="Ngân hàng đã báo khoản trả này thì chọn nó: Helm không ghi thêm khoản chi nữa." TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding BoughtSources}" ItemTemplate="{StaticResource PickChip}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding BoughtTypesAmount}">
                 <TextBlock Text="Giá đã mua" Classes="field" />
                 <TextBox x:Name="BoughtAmountBox" Classes="glass amount" Text="{Binding BoughtAmount}" AutomationProperties.Name="Giá đã mua">
                     <TextBox.InnerRightContent>

@@ -154,6 +154,45 @@ public sealed class WalletStore
         }
     }
 
+    /// <summary>How far from the day typed a bank's notification of the same transfer can be and still be that transfer.</summary>
+    public static readonly TimeSpan TransferMatchWindow = TimeSpan.FromDays(3);
+
+    /// <summary>
+    /// Money moved between two of the user's own accounts: it leaves <paramref name="from"/> and arrives in
+    /// <paramref name="to"/>, neither spending nor income. A side the bank already notified (same account, same amount,
+    /// within <see cref="TransferMatchWindow"/>, not filed elsewhere) is that notification, filed as a transfer, rather
+    /// than a second copy of it. Returns how many sides were already there.
+    /// </summary>
+    /// <exception cref="ArgumentException">No amount, or the same account twice.</exception>
+    public int AddTransfer(MoneyAccount from, MoneyAccount to, decimal amount, DateTimeOffset occurredAt, string description, string note = "")
+    {
+        amount = Math.Abs(amount);
+        if (amount == 0) throw new ArgumentException("Nhập số tiền.", nameof(amount));
+        if (from == to) throw new ArgumentException("Chọn hai tài khoản khác nhau.", nameof(to));
+        lock (_gate)
+        {
+            var found = 0;
+            foreach (var (account, signed) in new[] { (from, -amount), (to, amount) })
+            {
+                var same = _transactions.All()
+                    .Where(t => account.Holds(t.Value) && t.Value.Amount == ClampAmount(signed) && t.Value.Source == TransactionSource.Notification
+                        && (t.Value.CategoryId is null || t.Value.CategoryId == WalletCategories.Transfer)
+                        && (t.Value.OccurredAt - occurredAt).Duration() <= TransferMatchWindow)
+                    .OrderBy(t => (t.Value.OccurredAt - occurredAt).Duration())
+                    .FirstOrDefault();
+                if (same is not null)
+                {
+                    _transactions.Upsert(same.Id, same.Value with { CategoryId = WalletCategories.Transfer, AutoCategorized = false });
+                    found++;
+                    continue;
+                }
+                AddManual(signed, description.Trim().Length > 0 ? description : $"Chuyển {from.Name} → {to.Name}", occurredAt, WalletCategories.Transfer, note,
+                    account.Bank, account.Account);
+            }
+            return found;
+        }
+    }
+
     /// <summary>A balance older than this says nothing useful about what is missing (Helm may not have been listening).</summary>
     public static readonly TimeSpan GapWindow = TimeSpan.FromDays(31);
 

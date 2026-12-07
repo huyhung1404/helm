@@ -576,6 +576,42 @@ public sealed partial class WalletViewModel : ObservableObject
     /// <summary>The categories of the new transaction's direction, as chips.</summary>
     public ObservableCollection<CategoryPick> NewPicks { get; } = [];
 
+    /// <summary>The account the money moved in (cash first); for a transfer, the one it left.</summary>
+    public ObservableCollection<CategoryPick> NewAccountPicks { get; } = [];
+
+    /// <summary>A transfer's other side: the account the money arrived in.</summary>
+    public ObservableCollection<CategoryPick> NewToPicks { get; } = [];
+
+    public bool NewIsTransfer => NewKindIndex == 2;
+
+    /// <summary>"Tài khoản", or "Từ tài khoản" for a transfer.</summary>
+    public string NewAccountLabel => NewIsTransfer ? "Từ tài khoản" : "Tài khoản";
+
+    private readonly List<MoneyAccount> _newAccounts = [];
+
+    private void RefreshNewAccounts()
+    {
+        _newAccounts.Clear();
+        _newAccounts.AddRange(_checkBook?.Accounts() ?? [MoneyAccount.Cash]);
+        NewAccountPicks.Clear();
+        NewToPicks.Clear();
+        for (var i = 0; i < _newAccounts.Count; i++)
+        {
+            var a = _newAccounts[i];
+            var icon = a.IsCash ? "Money" : "BuildingBank";
+            NewAccountPicks.Add(new CategoryPick(i.ToString(CultureInfo.InvariantCulture), a.Name, icon, 0, p => PickOne(NewAccountPicks, p)) { IsSelected = i == 0 });
+            NewToPicks.Add(new CategoryPick(i.ToString(CultureInfo.InvariantCulture), a.Name, icon, 0, p => PickOne(NewToPicks, p)) { IsSelected = i == 1 });
+        }
+    }
+
+    private static void PickOne(IEnumerable<CategoryPick> picks, CategoryPick pick)
+    {
+        foreach (var p in picks) p.IsSelected = p == pick;
+    }
+
+    private MoneyAccount? Picked(IEnumerable<CategoryPick> picks) =>
+        picks.FirstOrDefault(p => p.IsSelected) is { } p && int.TryParse(p.Id, CultureInfo.InvariantCulture, out var i) && i < _newAccounts.Count ? _newAccounts[i] : null;
+
     partial void OnNewAmountChanged(string value)
     {
         OnPropertyChanged(nameof(CanAdd));
@@ -592,6 +628,8 @@ public sealed partial class WalletViewModel : ObservableObject
         NewCategory = null;
         IsNewCategoryOpen = false;
         OnPropertyChanged(nameof(NewHasCategories));
+        OnPropertyChanged(nameof(NewIsTransfer));
+        OnPropertyChanged(nameof(NewAccountLabel));
         RefreshNewCategories(Categories());
     }
 
@@ -619,6 +657,7 @@ public sealed partial class WalletViewModel : ObservableObject
         AddCategoryName = "";
         IsNewCategoryOpen = false;
         RefreshNewCategories(Categories());
+        RefreshNewAccounts();
         ShowPopup(WalletPopup.Add, stack: false);
     }
 
@@ -665,11 +704,24 @@ public sealed partial class WalletViewModel : ObservableObject
         try
         {
             var signed = NewIsIncome ? amount : -amount;
+            var account = Picked(NewAccountPicks) ?? MoneyAccount.Cash;
             string? category;
             if (NewKindIndex == 2)
             {
-                // Between the user's own accounts: neither spending nor income.
-                category = WalletCategories.Transfer;
+                // Between the user's own accounts: it leaves one and arrives in the other, neither spending nor income.
+                if (Picked(NewToPicks) is not { } to)
+                {
+                    Say("Chọn tài khoản nhận tiền.");
+                    return;
+                }
+                var found = _store.AddTransfer(account, to, amount, at, NewDescription, NewNote);
+                Message = null;
+                _month = new DateOnly(day.Year, day.Month, 1);
+                DismissPopup();
+                Refresh();
+                ShowToast($"Đã chuyển {WalletFormat.Money(amount)}: {account.Name} → {to.Name}"
+                    + (found > 0 ? " (dùng thông báo ngân hàng đã có, không ghi trùng)" : ""));
+                return;
             }
             else if (IsNewCategoryOpen && AddCategoryName.Trim().Length > 0)
             {
@@ -681,7 +733,7 @@ public sealed partial class WalletViewModel : ObservableObject
             {
                 category = NewCategory?.Id ?? _store.SureCategory(NewDescription, signed);
             }
-            _store.AddManual(signed, NewDescription, at, category, NewNote);
+            _store.AddManual(signed, NewDescription, at, category, NewNote, account.Bank, account.Account);
             Message = null;
             // Show the month it went in.
             _month = new DateOnly(day.Year, day.Month, 1);
