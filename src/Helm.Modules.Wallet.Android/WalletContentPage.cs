@@ -83,8 +83,16 @@ public sealed class WalletContentPage : UserControl, IFullPage, IWalletPageHost
     {
         if (ShellIntents.TakeItem(WalletIds.ModuleId) is not { } item || !item.StartsWith(GoalWidgets.ItemPrefix, StringComparison.Ordinal)) return;
         var id = item[GoalWidgets.ItemPrefix.Length..];
-        if (id.Length > 0) _viewModel.ShowGoal(id);
-        else _viewModel.ShowGoalsCommand.Execute(null);
+        try
+        {
+            if (id.Length > 0) _viewModel.ShowGoal(id);
+            else _viewModel.ShowGoalsCommand.Execute(null);
+        }
+        catch (Exception ex)
+        {
+            // B6: the widget's tap must never take Helm down; the page stays where it is and the log says why.
+            WalletNotifications.Log(ex, "Could not open the goal from the Goal widget");
+        }
     }
 
     /// <summary>Back from Android's settings (notification access) or from the bank's app.</summary>

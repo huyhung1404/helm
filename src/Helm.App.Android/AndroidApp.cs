@@ -21,6 +21,9 @@ public sealed class AndroidApp : AvaloniaAndroidApplication<App>
     public override void OnCreate()
     {
         HelmAndroidServices.Configure(AndroidHost.Build);
+        // First of all, so a crash in Java anywhere in the process (an activity started by a widget, a receiver) keeps
+        // its black box; the path is the one AndroidHost gives HelmPaths.
+        JavaCrashHandler.Install(new Helm.Core.Settings.HelmPaths(Path.Combine(FilesDir!.AbsolutePath, "Helm")).CrashBlackBoxFile);
         base.OnCreate();
     }
 

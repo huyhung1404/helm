@@ -41,8 +41,7 @@ public partial class App : Avalonia.Application
                 // The black box goes to disk: the next start offers to report the crash with it.
                 if (e.IsTerminating) Helm.Core.Diagnostics.BlackBox.Shared.WriteCrash(crashFile, e.ExceptionObject as Exception);
             };
-            global::Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) =>
-                Helm.Core.Diagnostics.BlackBox.Shared.WriteCrash(crashFile, e.Exception);
+            global::Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => JavaCrashHandler.Write(crashFile, e.Exception);
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {
                 Log.Error(e.Exception, "Unobserved task exception");
