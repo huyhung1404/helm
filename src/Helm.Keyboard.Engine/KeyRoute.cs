@@ -44,13 +44,16 @@ public static class KeyRoute
     /// <param name="wordEmpty">No word is being typed.</param>
     /// <param name="transitory">The focused text is an IMM32 control (Avalonia, older Win32): it gets the word as a
     /// composition and drops what follows it in the same keystroke.</param>
-    public static KeyStep Decide(TypedKey key, bool vietnamese, bool wordEmpty, bool transitory) => key switch
+    /// <param name="composing">The word is a composition (an address bar, VS Code and other Chromium apps, every IMM32
+    /// app): an app that gets a key while the composition is still open takes it as the input method's own and drops
+    /// it (Enter had to be pressed twice to send a message in VS Code, 7/12).</param>
+    public static KeyStep Decide(TypedKey key, bool vietnamese, bool wordEmpty, bool transitory, bool composing = false) => key switch
     {
         TypedKey.Modifier => KeyStep.Pass,
         TypedKey.Letter => vietnamese ? KeyStep.Type : KeyStep.Pass,
         TypedKey.Backspace => wordEmpty ? KeyStep.Pass : KeyStep.Backspace,
         TypedKey.Character when transitory && !wordEmpty => KeyStep.CommitWithCharacter,
-        TypedKey.Command when transitory && !wordEmpty => KeyStep.CommitThenReplay,
+        TypedKey.Command when (transitory || composing) && !wordEmpty => KeyStep.CommitThenReplay,
         _ => KeyStep.Commit,
     };
 

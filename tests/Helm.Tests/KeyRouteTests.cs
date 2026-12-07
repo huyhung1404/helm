@@ -15,6 +15,16 @@ public sealed class KeyRouteTests
         Assert.True(KeyRoute.Eats(step));
     }
 
+    // 7/12: in VS Code (a composition, not IMM32) Enter after a word had to be pressed twice to send the message: the
+    // first reached the app while the composition was still open and was taken as the input method's.
+    [Fact]
+    public void Enter_after_a_composed_word_reaches_the_app_after_the_composition_ends()
+    {
+        Assert.Equal(KeyStep.CommitThenReplay, KeyRoute.Decide(TypedKey.Command, vietnamese: true, wordEmpty: false, transitory: false, composing: true));
+        // Typed straight into the app, there is no composition: the key just passes.
+        Assert.Equal(KeyStep.Commit, KeyRoute.Decide(TypedKey.Command, vietnamese: true, wordEmpty: false, transitory: false, composing: false));
+    }
+
     [Theory]
     [InlineData(TypedKey.Command, true, false, true, KeyStep.CommitThenReplay)]
     [InlineData(TypedKey.Command, false, false, true, KeyStep.CommitThenReplay)]

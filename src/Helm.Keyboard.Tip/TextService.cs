@@ -331,7 +331,7 @@ internal sealed unsafe partial class TextService
         }
         else
             key = TypedKey.Command;
-        return KeyRoute.Decide(key, _vietnamese, _word.IsEmpty, _transitory);
+        return KeyRoute.Decide(key, _vietnamese, _word.IsEmpty, _transitory, composing: _composition is not null);
     }
 
     // Apps differ in which of the four key calls they make (Notepad skips the tests for Ctrl and Shift), and a key can
