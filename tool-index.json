@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "updated": "2026-12-08T09:39:53.8858426+00:00",
+  "tools": {
+    "hello": {
+      "android": {
+        "preview": {
+          "version": "0.1.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-android.zip",
+          "sha256": "sha256:418657c053f7c46ab2f05fd41b16f64348c06150c7ee2755e603c1432d9c1181",
+          "sdk": "1.0",
+          "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
+          "builtAt": "2026-12-08T09:39:49.6427938+00:00"
+        }
+      },
+      "windows": {
+        "preview": {
+          "version": "0.1.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-windows.zip",
+          "sha256": "sha256:8f882676d6dc21088ac10e514a298b771db62ea32eaada5e74e4d3fa1df6f88a",
+          "sdk": "1.0",
+          "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
+          "builtAt": "2026-12-08T09:39:49.0801337+00:00"
+        }
+      }
+    }
+  }
+}
