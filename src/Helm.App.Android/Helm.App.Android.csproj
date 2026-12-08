@@ -61,6 +61,36 @@
     <AndroidEnvironment Include="$(HelmAndroidEnvFile)" />
   </ItemGroup>
 
+  <!-- SPIKE (tool packages): a tool loaded at run time may use any part of the shared libraries, so they are kept
+       whole instead of trimmed down to what Helm itself uses. -->
+  <ItemGroup Condition="'$(HelmToolPackages)' == 'true'">
+    <TrimmerRootAssembly Include="Avalonia.Base" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Controls" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Markup" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Markup.Xaml" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Themes.Fluent" RootMode="All" />
+    <TrimmerRootAssembly Include="CommunityToolkit.Mvvm" RootMode="All" />
+    <TrimmerRootAssembly Include="FluentIcons.Avalonia" RootMode="All" />
+    <TrimmerRootAssembly Include="FluentIcons.Common" RootMode="All" />
+    <TrimmerRootAssembly Include="Helm.Core" RootMode="All" />
+    <TrimmerRootAssembly Include="Helm.Core.Android" RootMode="All" />
+    <TrimmerRootAssembly Include="Helm.Ui" RootMode="All" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.DependencyInjection.Abstractions" RootMode="All" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.Logging.Abstractions" RootMode="All" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HelmToolPackagesBcl)' == 'true'">
+    <TrimmerRootAssembly Include="System.Private.CoreLib" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Runtime" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Collections" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Linq" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Runtime.Numerics" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Text.RegularExpressions" RootMode="All" />
+    <TrimmerRootAssembly Include="System.IO.Compression" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Formats.Tar" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Text.Json" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Net.Http" RootMode="All" />
+  </ItemGroup>
+
   <ItemGroup>
     <AndroidResource Include="..\Helm.App\Assets\helm.png" Link="Resources\drawable\icon.png" />
     <AvaloniaResource Include="..\Helm.App\Assets\helm.png" Link="Assets\helm.png" />

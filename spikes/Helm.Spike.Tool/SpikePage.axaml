@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Helm.Spike.Tool.SpikePage">
+  <ScrollViewer>
+    <StackPanel Margin="16" Spacing="12">
+      <TextBlock Text="Gói tool nạp lúc chạy" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="Bản 2: chỉ đẩy gói, không build lại Helm" Foreground="#4FC3F7" />
+      <TextBlock x:Name="Info" TextWrapping="Wrap" />
+      <!-- Controls Helm itself never uses: a trimmed Avalonia would not have them. -->
+      <Expander Header="Expander (Helm không dùng)" IsExpanded="True">
+        <StackPanel Spacing="8">
+          <NumericUpDown Value="3" Minimum="0" Maximum="10" />
+          <Calendar />
+        </StackPanel>
+      </Expander>
+      <Button Content="Chạy kiểm tra API" Click="OnRun" />
+      <TextBlock x:Name="Results" TextWrapping="Wrap" FontFamily="monospace" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

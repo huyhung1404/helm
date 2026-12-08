@@ -21,7 +21,8 @@ public sealed class ModulePageTemplate : IDataTemplate
         catch (Exception ex)
         {
             App.Services.GetRequiredService<ILogger<ModulePageTemplate>>().LogError(ex, "Could not open the page of {Module}", page.Module.Id);
-            return new TextBlock { Text = $"{page.Module.DisplayName} could not be opened.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            // SPIKE: the error on screen (a Release build's log cannot be read from the device).
+            return new ScrollViewer { Content = new TextBlock { Text = $"{page.Module.DisplayName} could not be opened.\n\n{ex}", TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 11 } };
         }
     }
 }
