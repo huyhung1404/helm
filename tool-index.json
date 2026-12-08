@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "updated": "2026-12-08T09:39:53.8858426+00:00",
+  "updated": "2026-12-08T09:55:47.6833044+00:00",
   "tools": {
     "hello": {
       "android": {
         "preview": {
           "version": "0.1.0",
           "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-android.zip",
-          "sha256": "sha256:418657c053f7c46ab2f05fd41b16f64348c06150c7ee2755e603c1432d9c1181",
+          "sha256": "sha256:b3878845a83a6818f0516cbb058e26e39d287eede1aef38070a5005e7e6e4837",
           "sdk": "1.0",
           "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
-          "builtAt": "2026-12-08T09:39:49.6427938+00:00"
+          "builtAt": "2026-12-08T09:55:43.8799797+00:00"
         }
       },
       "windows": {
         "preview": {
           "version": "0.1.0",
           "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-windows.zip",
-          "sha256": "sha256:8f882676d6dc21088ac10e514a298b771db62ea32eaada5e74e4d3fa1df6f88a",
+          "sha256": "sha256:2d205db079a1f2e407357aebc00a8ba4428dab2277474ef27e2ae70a216d0a97",
           "sdk": "1.0",
           "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
-          "builtAt": "2026-12-08T09:39:49.0801337+00:00"
+          "builtAt": "2026-12-08T09:55:43.3723281+00:00"
         }
       }
     }
