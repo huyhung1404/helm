@@ -58,6 +58,11 @@ internal sealed class ShellController(
     public void ShowMainWindow()
     {
         if (_window is null || _exiting) return;
+        if (TestOffscreen.IsOn)
+        {
+            TestOffscreen.Show(_window);
+            return;
+        }
         AppShellHost.Bring(_window);
     }
 

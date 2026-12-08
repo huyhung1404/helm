@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Helm.Tools.Hello.HelloView">
+  <StackPanel Margin="24" Spacing="12">
+    <TextBlock Text="Hello from a tool package" FontSize="24" FontWeight="SemiBold" />
+    <TextBlock x:Name="Where" Opacity="0.7" />
+    <TextBlock x:Name="Opened" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button x:Name="PressButton" Content="Press" Click="OnPress" />
+      <TextBlock x:Name="CountText" VerticalAlignment="Center" FontSize="18" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

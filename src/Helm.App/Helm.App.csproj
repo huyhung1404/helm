@@ -40,6 +40,7 @@
     <ProjectReference Include="..\Helm.Shell.Windows\Helm.Shell.Windows.csproj" />
     <ProjectReference Include="..\Helm.Ui\Helm.Ui.csproj" />
     <ProjectReference Include="..\Helm.Ui.Windows\Helm.Ui.Windows.csproj" />
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
     <ProjectReference Include="..\Helm.Modules.Vault\Helm.Modules.Vault.csproj" />
     <ProjectReference Include="..\Helm.Modules.Tracker\Helm.Modules.Tracker.csproj" />
     <ProjectReference Include="..\Helm.Modules.Notes\Helm.Modules.Notes.csproj" />

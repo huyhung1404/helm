@@ -24,3 +24,13 @@
 - Prototype of Gallery + a shared page: `C:\tmp\hgallery` on the work PC only, not in git.
 - Do not re-propose Flutter: its desktop multi-window API is still experimental; revisit only when it is stable on
   Windows and macOS.
+
+## Tool packages (since 2026-12-08, design: docs/tool-packages.md)
+- A **new tool is a package**: `tools/<Name>/` (Core, UI, Windows, Android, Tests), referencing `Helm.Sdk` and the SDK
+  set only (never Helm.Core or a module project); released with a `tool/<id>/v<version>` tag, never with a Helm
+  release. Built-in tools move to packages only when they are next worked on.
+- Something a tool needs that the SDK lacks goes into `Helm.Sdk` first, **add-only** (never change or remove a public
+  member), in a core release.
+- Develop a tool in dev mode (its data is a fork); never against real data.
+- A test Helm: `--no-elevate --allow-multiple --data-dir <scratch> --test-offscreen`, with only the tool under test
+  turned on in `<scratch>/settings/general.json` (a fresh data folder turns every tool on, Keyboard's hook included).

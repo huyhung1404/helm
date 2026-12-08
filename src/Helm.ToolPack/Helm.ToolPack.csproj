@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- helm-toolpack: makes signing keys and signed tool packages (docs/tool-packages.md). Used by scripts and CI. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AssemblyName>helm-toolpack</AssemblyName>
+    <RootNamespace>Helm.ToolPack</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
+  </ItemGroup>
+
+</Project>

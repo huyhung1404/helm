@@ -1,6 +1,7 @@
 # Tool packages
 
-Status: **design, for review** (2026-12-08). Spikes on `spike/tool-packages`: Android load (`50854d5`), PC reload
+Status: **approved** 2026-12-08 (Hùng took the recommended answer to all four questions, §8). P0 in progress on
+`feat/tool-packages`. Spikes on `spike/tool-packages`: Android load (`50854d5`), PC reload
 (`1b0aea1`). Nothing here is built yet.
 
 ## Why
@@ -106,7 +107,7 @@ flow-0.3.0-windows.zip / flow-0.3.0-android.zip
   lib/Helm.Tools.Flow.UI.dll          portable
   lib/Helm.Tools.Flow.Windows.dll     the platform part (or .Android)
   lib/<private dependency>.dll
-  signature                            Ed25519 over manifest.json
+  signature                            ECDSA P-256 / SHA-256 over manifest.json
 ```
 
 ```json
@@ -124,7 +125,7 @@ for rollback.
 
 ### Signing
 
-- One **tool signing key** (Ed25519). Its public key is compiled into Helm (pinned, like the Android release cert).
+- One **tool signing key** (ECDSA P-256: built into .NET on Windows and Android, no extra library). Its public key is compiled into Helm (pinned, like the Android release cert).
 - The private key is a secret of the GitHub `release` environment, so it signs only in a run Hùng approved (the same
   gate as Helm releases, see [release lockdown](development.md#who-can-release)).
 - Helm verifies the signature and every file hash **when it installs** a package, and the hashes again **before each
@@ -237,19 +238,16 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
 | P3 | Flow as the first package tool (its own design: waterfall, "Hiện tại", MCP) | tool releases only |
 | P4 | Move built-in tools to packages when they are next touched (each a choice, not a project) | tool releases |
 
-## 8. To decide (Hùng)
+## 8. Decided (Hùng, 2026-12-08)
 
-1. **Signing key**: in the GitHub `release` environment, signing only in approved runs (recommended), or on Hùng's PC
-   (each release needs that PC)?
-2. **Where tools live**: `tools/<Name>/` in the Helm repo (recommended: one repo, one CI, shared Gallery), or a repo
-   per tool?
-3. **Dev mode builds**: Helm runs `dotnet build` on save (recommended: true live reload), or Helm only watches the
-   DLL and Hùng/Claude build?
-4. **First open on Android**: accept JIT for now and measure (recommended), or plan package AOT from the start?
+1. **Signing key**: a secret of the GitHub `release` environment; it signs only in runs Hùng approved.
+2. **Where tools live**: `tools/<Name>/` in the Helm repo (one repo, one CI, the shared Gallery).
+3. **Dev mode builds**: Helm runs `dotnet build` on save (true live reload).
+4. **First open on Android**: JIT for now; measure, and look at AOT for packages only if it is slow.
 
-## CLAUDE.md, once approved
+## CLAUDE.md (added with P0)
 
-Add under "UI: one Avalonia codebase":
+Under "UI: one Avalonia codebase":
 
 - A **new tool is a package**: `tools/<Name>/` (Core, UI, Windows, Android, Tests), referencing `Helm.Sdk` and the SDK
   set only; released with a `tool/<id>/v<version>` tag, never with a Helm release. See docs/tool-packages.md.
