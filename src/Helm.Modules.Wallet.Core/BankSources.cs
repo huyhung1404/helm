@@ -1,12 +1,17 @@
 ﻿namespace Helm.Modules.Wallet;
 
-/// <summary>A bank whose notifications Helm reads: its own apps, its name as an SMS sender, its Zalo account.</summary>
+/// <summary>A bank whose notifications Helm reads: its own apps, its name as an SMS sender, its Zalo account, its e-mail.</summary>
 /// <param name="Id">Stable id, stored in the settings (e.g. "techcombank").</param>
 /// <param name="Name">As the pages and transactions show it.</param>
 /// <param name="Apps">Android package names of the bank's apps, exactly.</param>
 /// <param name="Senders">The SMS sender names, folded (see <see cref="WalletText.Fold"/>).</param>
 /// <param name="Chats">The names of the bank's official Zalo account as a Zalo notification's title, folded.</param>
-public sealed record BankSource(string Id, string Name, IReadOnlyList<string> Apps, IReadOnlyList<string> Senders, IReadOnlyList<string>? Chats = null);
+/// <param name="Mails">
+/// The bank's balance e-mail as Gmail's notification shows it: a word of the sender (its title, folded: "acb" in
+/// "mailalert@acb.com.vn") and the subject, folded, which the text must have.
+/// </param>
+public sealed record BankSource(string Id, string Name, IReadOnlyList<string> Apps, IReadOnlyList<string> Senders, IReadOnlyList<string>? Chats = null,
+    (string Sender, string Subject)? Mails = null);
 
 /// <summary>The banks Helm listens to, and how a notification is matched to one.</summary>
 public static partial class BankSources
@@ -37,7 +42,7 @@ public static partial class BankSources
     /// account numbers (<see cref="WalletCapture"/>): in a chat app, a message that merely looks like the bank's must
     /// not move money.
     /// </summary>
-    public static bool RequiresBalance(string app) => IsChatApp(app);
+    public static bool RequiresBalance(string app) => IsChatApp(app) || IsMailApp(app);
     public static BankSource Techcombank { get; } = new("techcombank", "Techcombank",
         ["vn.com.techcombank.bb.app", "com.techcombank.bb.app"], ["techcombank", "tcb"], ["techcombank"]);
 
@@ -45,7 +50,13 @@ public static partial class BankSources
     public const string ZaloApp = "com.zing.zalo";
 
     public static BankSource Acb { get; } = new("acb", "ACB",
-        ["mobile.acb.com.vn", "vn.com.acb.acbone"], ["acb"]);
+        ["mobile.acb.com.vn", "vn.com.acb.acbone"], ["acb"], Mails: ("acb", "acb-dich vu bao so du tu dong"));
+
+    /// <summary>Gmail's Android app: ACB e-mails every balance change ("ACB-Dich vu bao so du tu dong").</summary>
+    public const string GmailApp = "com.google.android.gm";
+
+    /// <summary>A mail app: anyone can send an e-mail that looks like the bank's.</summary>
+    public static bool IsMailApp(string app) => string.Equals(app, GmailApp, StringComparison.Ordinal);
 
     public static IReadOnlyList<BankSource> All { get; } = [Techcombank, Acb];
 
@@ -72,9 +83,21 @@ public static partial class BankSources
     /// anyone's to pick. Null for anything else, so another app cannot pass itself off as a bank.
     /// </summary>
     /// <param name="smsApp">The phone's default SMS app, when the platform knows it.</param>
-    public static BankSource? Identify(string app, string title, string? smsApp = null)
+    /// <param name="text">The notification's text: for an e-mail, its subject and what Gmail shows of it.</param>
+    public static BankSource? Identify(string app, string title, string? smsApp = null, string? text = null)
     {
         if (string.IsNullOrEmpty(app)) return null;
+        if (IsMailApp(app))
+        {
+            // The bank's balance e-mail: from the bank (its word in the sender) with its exact subject. Anyone
+            // can still send such an e-mail: see RequiresBalance.
+            var from = WalletText.Fold(WalletText.Clean(title));
+            var subject = WalletText.Fold(WalletText.Clean(text)).TrimStart();
+            foreach (var bank in All)
+                if (bank.Mails is { } mail && from.Contains(mail.Sender, StringComparison.Ordinal) && subject.Contains(mail.Subject, StringComparison.Ordinal))
+                    return bank;
+            return null;
+        }
         foreach (var bank in All)
             if (bank.Apps.Contains(app, StringComparer.Ordinal)) return bank;
         if (IsChatApp(app))

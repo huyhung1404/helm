@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Helm.Core.Settings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -74,17 +74,18 @@ public sealed class WalletCapture
         {
             var settings = _settings.Current;
             if (!settings.ListenEnabled || !IsToolEnabled) return new(NotificationOutcome.Ignored);
-            if (BankSources.Identify(app, title ?? "", smsApp) is not { } bank || !settings.IsBankEnabled(bank.Id)) return new(NotificationOutcome.Ignored);
+            if (BankSources.Identify(app, title ?? "", smsApp, text) is not { } bank || !settings.IsBankEnabled(bank.Id)) return new(NotificationOutcome.Ignored);
             if (BankNotificationParser.HasOneTimeCode(title, text)) return new(NotificationOutcome.Ignored, bank);
 
             var parsed = BankNotificationParser.Parse(bank.Name, title, text, postedAt, zone);
             // In Zalo anyone can name a chat "Techcombank": a message counts only when it says the balance after it, or names
-            // one of the user's own accounts at that bank (Zalo's notification leaves the balance out).
-            if (parsed is { Balance: null } && BankSources.RequiresBalance(app) && !IsOwnAccount(parsed.Bank, parsed.Account)) parsed = null;
+            // one of the user's own accounts at that bank (Zalo's notification leaves the balance out). Anyone can e-mail
+            // a copy of the bank's e-mail, balance included: an e-mail must name one of the user's accounts.
+            if (parsed is not null && BankSources.RequiresBalance(app) && (parsed.Balance is null || BankSources.IsMailApp(app)) && !IsOwnAccount(parsed.Bank, parsed.Account)) parsed = null;
             if (parsed is null)
             {
-                // The bank's own chat writes nothing but balance changes: whatever Helm could not read there is kept to see.
-                if (!LooksLikeMoney(title, text) && !BankSources.IsChatApp(app)) return new(NotificationOutcome.Ignored, bank);
+                // The bank's own chat and its balance e-mail say nothing but balance changes: what Helm could not read is kept to see.
+                if (!LooksLikeMoney(title, text) && !BankSources.RequiresBalance(app)) return new(NotificationOutcome.Ignored, bank);
                 KeepUnread(bank, title, text, postedAt);
                 _logger.LogInformation("Wallet: a {Bank} notification could not be read; kept for the user to check", bank.Name);
                 return new(NotificationOutcome.Unread, bank);

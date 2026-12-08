@@ -655,6 +655,33 @@ public sealed class WalletTests : IDisposable
     }
 
     [Fact]
+    public void Acb_balance_email_from_the_Gmail_notification()
+    {
+        var capture = Capture();
+        // ACB already known: its account 12345678.
+        _store.AddManual(-10_000, "phi", T0.AddDays(-1), null, bank: "ACB", account: "12345678");
+        // As Gmail shows it (made-up numbers): the subject, then the e-mail on one line.
+        const string mail = "ACB-Dich vu bao so du tu dong\nKính gửi Quý khách hàng. ACB trân trọng thông báo tài khoản 12345678 của Quý khách đã thay đổi số dư như sau: "
+            + "Số dư mới của tài khoản trên là: 20,000,000.00 VND tính đến 04/10/2026. Giao dịch mới nhất:Ghi nợ -15,000,000.00 VND. "
+            + "Nội dung giao dịch: NGUYEN VAN A CHUYEN KHOAN-041026-08:24:43 0000ABCD00EFGH1J. Cảm ơn Quý khách hàng";
+        var r = capture.Handle("com.google.android.gm", "mailalert@acb.com.vn", mail, T0, Ict);
+        Assert.Equal(NotificationOutcome.Added, r.Outcome);
+        Assert.Equal("ACB", r.Capture!.Transaction.Bank);
+        Assert.Equal(-15_000_000m, r.Capture.Transaction.Amount);
+        Assert.Equal(20_000_000m, r.Capture.Transaction.Balance);
+        Assert.Equal(new DateTimeOffset(2026, 10, 4, 8, 24, 43, TimeSpan.FromHours(7)), r.Capture.Transaction.OccurredAt);
+        // The same e-mail shown again is saved once.
+        Assert.Equal(NotificationOutcome.Duplicate, capture.Handle("com.google.android.gm", "mailalert@acb.com.vn", mail, T0, Ict).Outcome);
+
+        // Anyone can send such an e-mail: one for an account that is not the user's does not move money.
+        Assert.Equal(NotificationOutcome.Unread, capture.Handle("com.google.android.gm", "mailalert@acb.com.vn", mail.Replace("12345678", "99999999"), T0, Ict).Outcome);
+        // Other e-mails, even from ACB, are not the balance notice.
+        Assert.Equal(NotificationOutcome.Ignored, capture.Handle("com.google.android.gm", "ACB", "Ưu đãi tháng 12 cho chủ thẻ ACB", T0, Ict).Outcome);
+        Assert.Equal(NotificationOutcome.Ignored, capture.Handle("com.google.android.gm", "Nam", mail, T0, Ict).Outcome);
+        Assert.Equal(2, _store.Transactions().Count);
+    }
+
+    [Fact]
     public void A_Zalo_message_counts_only_with_the_balance_or_an_own_account()
     {
         var capture = Capture();

@@ -76,6 +76,11 @@ public sealed class BankNotificationListener : NotificationListenerService
             return;
         }
         var smsApp = DefaultSmsApp();
+        if (BankSources.IsMailApp(app))
+        {
+            ReadMail(sbn, app, title, extras);
+            return;
+        }
         if (BankSources.Identify(app, title, smsApp) is null) return;
 
         // The big text is the whole message; an inbox-style notification has one line per message.
@@ -197,6 +202,21 @@ public sealed class BankNotificationListener : NotificationListenerService
             }
         }
         if (added) WalletWidgets.RefreshAll(context);
+    }
+
+    /// <summary>
+    /// A Gmail notification: the bank's balance e-mail only (its sender and subject, see <see cref="BankSources.Identify"/>).
+    /// Gmail's text is the subject; its big text what it shows of the e-mail, which holds the whole notice.
+    /// </summary>
+    private void ReadMail(StatusBarNotification sbn, string app, string title, Android.OS.Bundle? extras)
+    {
+        var subject = extras?.GetCharSequence(Notification.ExtraText)?.ToString() ?? "";
+        var body = extras?.GetCharSequence(Notification.ExtraBigText)?.ToString() ?? "";
+        var text = body.Contains(subject, StringComparison.Ordinal) ? body : subject + "\n" + body;
+        if (string.IsNullOrWhiteSpace(text) || BankSources.Identify(app, title, text: text) is null) return;
+        var posted = DateTimeOffset.FromUnixTimeMilliseconds(sbn.PostTime);
+        var context = ApplicationContext ?? this;
+        _ = Task.Run(() => Save(context, app, title, [text], posted, null));
     }
 
     private string? _smsApp;
