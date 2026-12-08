@@ -140,11 +140,15 @@ jobs:
         run: |
           $raw = "https://raw.githubusercontent.com/$env:REPO/tool-packages"
           git init -q store
+          # The files go in byte for byte: the index is signed, and autocrlf (on by default on Windows runners)
+          # would change its line ends after signing.
+          git -C store config core.autocrlf false
           Set-Location store
           git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
           git fetch -q --depth 1 origin tool-packages 2>$null
           if ($LASTEXITCODE -eq 0) { git checkout -q -b tool-packages FETCH_HEAD } else { git checkout -q --orphan tool-packages }
           New-Item -ItemType Directory -Force packages | Out-Null
+          '* -text' | Set-Content .gitattributes -Encoding ascii
           foreach ($zip in Get-ChildItem ../packages/*.zip) {
             Copy-Item $zip.FullName "packages/$($zip.Name)" -Force
             dotnet ../out/toolpack/helm-toolpack.dll index-add --index tool-index.json --zip "packages/$($zip.Name)" --channel preview `

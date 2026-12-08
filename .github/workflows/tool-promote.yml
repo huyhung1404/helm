@@ -42,6 +42,9 @@ jobs:
         run: |
           dotnet build src/Helm.ToolPack/Helm.ToolPack.csproj -c Release -o out/toolpack
           git init -q store
+          # The files go in byte for byte: the index is signed, and autocrlf (on by default on Windows runners)
+          # would change its line ends after signing.
+          git -C store config core.autocrlf false
           Set-Location store
           git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
           git fetch -q --depth 1 origin tool-packages

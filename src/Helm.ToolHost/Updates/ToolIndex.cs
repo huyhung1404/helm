@@ -57,7 +57,20 @@ public sealed class ToolIndex
         return Parse(json);
     }
 
-    public byte[] ToUtf8() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
+    /// <summary>
+    /// The index as signed: always LF line ends, whatever machine writes it (.NET 8 indents with the OS's line end, and
+    /// a CRLF index signed on Windows stopped matching once git stored it as LF). CR and LF inside JSON strings are
+    /// escaped, so every raw CR LF here is a line end.
+    /// </summary>
+    public byte[] ToUtf8()
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(this, Json);
+        if (bytes.AsSpan().IndexOf((byte)'\r') < 0) return bytes;
+        var lf = new List<byte>(bytes.Length);
+        for (var i = 0; i < bytes.Length; i++)
+            if (!(bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n')) lf.Add(bytes[i]);
+        return lf.ToArray();
+    }
 
     /// <summary>The entry of a tool on a platform and channel; null when there is none.</summary>
     public ToolIndexEntry? Find(string id, string platform, string channel) =>

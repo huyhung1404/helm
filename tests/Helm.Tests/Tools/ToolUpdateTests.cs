@@ -44,6 +44,19 @@ public sealed class ToolUpdateTests : IDisposable
     }
 
     [Fact]
+    public void The_index_is_written_with_LF_line_ends_on_every_machine()
+    {
+        // CI signs on Windows and git keeps the file as LF: a CRLF index no longer matched its signature.
+        var index = new ToolIndex().With("flow", "windows", ToolIndex.Preview, Entry("0.2.0", commit: "line\r\nbreak"), Now);
+        var bytes = index.ToUtf8();
+
+        Assert.DoesNotContain((byte)'\r', bytes);
+        Assert.Contains((byte)'\n', bytes);
+        // A CR LF inside a value is escaped and comes back as it was.
+        Assert.Equal("line\r\nbreak", ToolIndex.Parse(bytes).Find("flow", "windows", ToolIndex.Preview)!.Commit);
+    }
+
+    [Fact]
     public void Stable_gets_the_stable_version_and_preview_the_newer_of_both()
     {
         var index = new ToolIndex()
