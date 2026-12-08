@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Helm.Spike.Tool.SpikePcPage">
+  <StackPanel Margin="24" Spacing="12">
+    <TextBlock x:Name="Title" FontSize="26" FontWeight="SemiBold" />
+    <TextBlock x:Name="Info" TextWrapping="Wrap" />
+    <Calendar HorizontalAlignment="Left" />
+  </StackPanel>
+</UserControl>

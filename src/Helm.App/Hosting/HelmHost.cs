@@ -36,6 +36,8 @@ internal static class HelmHost
 
         // Modules — each module assembly exposes one registration extension.
         HelmModules.Register(builder.Services);
+        // SPIKE: tools from packages (installed ones, and one in development with --dev-tool).
+        ToolPackages.Register(builder.Services, paths, args);
 
         // Shell services
         builder.Services.AddSingleton<Core.Services.IUiDispatcher, UiDispatcher>();

@@ -58,6 +58,16 @@ internal sealed class ShellController(
     public void ShowMainWindow()
     {
         if (_window is null || _exiting) return;
+        // SPIKE "--test-offscreen" (test rigs): shown off the screens and never activated, so a test Helm never takes
+        // the user's focus; PrintWindow still captures it.
+        if (App.Args.Contains("--test-offscreen", StringComparer.OrdinalIgnoreCase))
+        {
+            _window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
+            _window.Position = new Avalonia.PixelPoint(-4000, 100);
+            _window.ShowActivated = false;
+            _window.Show();
+            return;
+        }
         AppShellHost.Bring(_window);
     }
 
