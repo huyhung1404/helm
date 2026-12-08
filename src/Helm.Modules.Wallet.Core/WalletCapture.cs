@@ -78,8 +78,9 @@ public sealed class WalletCapture
             if (BankNotificationParser.HasOneTimeCode(title, text)) return new(NotificationOutcome.Ignored, bank);
 
             var parsed = BankNotificationParser.Parse(bank.Name, title, text, postedAt, zone);
-            // In Zalo anyone can name a chat "Techcombank": only a message with the balance after it is the bank's.
-            if (parsed is { Balance: null } && BankSources.RequiresBalance(app)) parsed = null;
+            // In Zalo anyone can name a chat "Techcombank": a message counts only when it says the balance after it, or names
+            // one of the user's own accounts at that bank (Zalo's notification leaves the balance out).
+            if (parsed is { Balance: null } && BankSources.RequiresBalance(app) && !IsOwnAccount(parsed.Bank, parsed.Account)) parsed = null;
             if (parsed is null)
             {
                 // The bank's own chat writes nothing but balance changes: whatever Helm could not read there is kept to see.
@@ -100,6 +101,20 @@ public sealed class WalletCapture
             _logger.LogWarning(ex, "Wallet: could not handle a notification");
             return new(NotificationOutcome.Ignored);
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="account"/> (masked: "**********0123") is one of the user's accounts at
+    /// <paramref name="bank"/>: its last four digits are those of an account Helm already has transactions of. Before
+    /// Helm knows any account of the bank, any account number will do (the first message teaches it).
+    /// </summary>
+    private bool IsOwnAccount(string bank, string account)
+    {
+        var digits = new string([.. account.Where(char.IsAsciiDigit)]);
+        if (digits.Length < 4) return false;
+        var known = _store.Transactions().Select(t => t.Value).Where(t => t.Bank == bank)
+            .Select(t => new string([.. t.Account.Where(char.IsAsciiDigit)])).Where(d => d.Length >= 4).Select(d => d[^4..]).ToHashSet(StringComparer.Ordinal);
+        return known.Count == 0 || known.Contains(digits[^4..]);
     }
 
     /// <summary>Notifications whose messages are remembered at most (the oldest go first).</summary>

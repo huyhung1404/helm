@@ -120,6 +120,8 @@ public sealed class BankNotificationListener : NotificationListenerService
     /// </summary>
     private void ReadChat(StatusBarNotification sbn, string app, string title, Android.OS.Bundle? extras)
     {
+        // A group is never the bank (anyone can name one "Techcombank").
+        if (extras?.GetBoolean("android.isGroupConversation") == true) return;
         var conversation = extras?.GetCharSequence(Notification.ExtraConversationTitle)?.ToString() ?? "";
         var bundles = extras?.GetParcelableArray(Notification.ExtraMessages);
         var messages = new List<ChatMessage>();

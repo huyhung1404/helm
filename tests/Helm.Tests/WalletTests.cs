@@ -655,16 +655,23 @@ public sealed class WalletTests : IDisposable
     }
 
     [Fact]
-    public void A_Zalo_message_counts_only_with_the_balance_after_it()
+    public void A_Zalo_message_counts_only_with_the_balance_or_an_own_account()
     {
         var capture = Capture();
-        // Anyone can name a Zalo chat "Techcombank": a message without the balance does not move money.
-        Assert.Equal(NotificationOutcome.Unread, capture.Handle("com.zing.zalo", "Techcombank", "TK 1903xxxx0123 -9,999,000 VND luc 08:00 ND: TEST", T0, Ict).Outcome);
-        Assert.Empty(_store.Transactions());
-        var r = capture.Handle("com.zing.zalo", "Techcombank", "TK 1903xxxx0123 -150,000 VND luc 08:00 07/12/2026. So du: 4,850,000 VND. ND: GRAB", T0, Ict);
+        // Techcombank already known: its account ending in 0123.
+        _store.AddManual(-10_000, "phi", T0.AddDays(-1), null, bank: "Techcombank", account: "19036688990123");
+        // Zalo's notification as the phone shows it (made-up numbers): no balance, but the user's own account.
+        var r = capture.Handle("com.zing.zalo", "Techcombank", "- 9,999 VND Số tài khoản: **********0123 Nội dung: NGUYEN VAN A chuyen. Ma tham chieu 123456", T0, Ict);
         Assert.Equal(NotificationOutcome.Added, r.Outcome);
-        Assert.Equal("Techcombank", r.Capture!.Transaction.Bank);
-        Assert.Equal(4_850_000m, r.Capture.Transaction.Balance);
+        Assert.Equal(-9_999m, r.Capture!.Transaction.Amount);
+        Assert.StartsWith("NGUYEN VAN A chuyen", r.Capture.Transaction.Description);
+        // Anyone can name a Zalo chat "Techcombank": another account and no balance does not move money.
+        Assert.Equal(NotificationOutcome.Unread, capture.Handle("com.zing.zalo", "Techcombank", "- 9,999,000 VND Số tài khoản: **********9999 Nội dung: TEST", T0, Ict).Outcome);
+        Assert.Equal(2, _store.Transactions().Count);
+        // With the balance after it, it counts.
+        r = capture.Handle("com.zing.zalo", "Techcombank", "TK 1903xxxx0123 -150,000 VND luc 08:00 07/12/2026. So du: 4,850,000 VND. ND: GRAB", T0, Ict);
+        Assert.Equal(NotificationOutcome.Added, r.Outcome);
+        Assert.Equal(4_850_000m, r.Capture!.Transaction.Balance);
     }
 
     [Fact]

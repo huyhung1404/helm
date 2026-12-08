@@ -33,8 +33,9 @@ public static partial class BankSources
     public static bool IsChatApp(string app) => string.Equals(app, ZaloApp, StringComparison.Ordinal);
 
     /// <summary>
-    /// Whether a notification from <paramref name="app"/> counts only with the balance after it: in a chat app, a
-    /// message that merely looks like the bank's must not move money (a real one always says the balance).
+    /// Whether a notification from <paramref name="app"/> counts only with the balance after it or one of the user's own
+    /// account numbers (<see cref="WalletCapture"/>): in a chat app, a message that merely looks like the bank's must
+    /// not move money.
     /// </summary>
     public static bool RequiresBalance(string app) => IsChatApp(app);
     public static BankSource Techcombank { get; } = new("techcombank", "Techcombank",
