@@ -14,6 +14,21 @@ public static partial class BankSources
     [System.Text.RegularExpressions.GeneratedRegex(@"\s*\(\d+[^)]*\)\s*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex ChatCount();
 
+    /// <summary>
+    /// A chat's name as compared: folded, without a message count ("(2 tin nhắn)") and without marks such as a verified
+    /// tick or an emoji, spaces collapsed.
+    /// </summary>
+    public static string ChatName(string title)
+    {
+        var folded = WalletText.Fold(WalletText.Clean(ChatCount().Replace(title ?? "", "")));
+        var kept = new string([.. folded.Select(c => char.IsLetterOrDigit(c) ? c : ' ')]);
+        return string.Join(' ', kept.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>Whether a chat's name looks like a bank's without being it exactly (worth a line in the log).</summary>
+    public static bool LooksLikeBankChat(string title) =>
+        ChatName(title) is var chat && All.Any(b => b.Chats?.Any(c => chat.Contains(c, StringComparison.Ordinal)) == true);
+
     /// <summary>A chat app (Zalo) the banks write to: anyone can write there too.</summary>
     public static bool IsChatApp(string app) => string.Equals(app, ZaloApp, StringComparison.Ordinal);
 
@@ -65,7 +80,7 @@ public static partial class BankSources
         {
             // The chat's name exactly ("Techcombank", or "Techcombank (2 tin nhắn)"): a friend or a group called
             // "Techcombank Nam" is not the bank. A chat could still be renamed to it: see RequiresBalance.
-            var chat = WalletText.Fold(WalletText.Clean(ChatCount().Replace(title, ""))).Trim();
+            var chat = ChatName(title);
             foreach (var bank in All)
                 if (bank.Chats?.Contains(chat, StringComparer.Ordinal) == true) return bank;
             return null;

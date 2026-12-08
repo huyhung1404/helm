@@ -164,8 +164,8 @@ public sealed partial class WalletStore
     }
 
     /// <summary>
-    /// A transfer between own accounts once filed is known the next time: the bank writes the sender's own name ("NGUYEN
-    /// HUY HUNG chuyen tien"), so earlier ones with the very same words, all filed as transfers, are enough (one will do,
+    /// A transfer between own accounts once filed is known the next time: the bank writes the sender's own name ("NGUYEN VAN A
+    /// chuyen tien"), so earlier ones with the very same words, all filed as transfers, are enough (one will do,
     /// unlike other categories: a payment to a shop varies, the user's own name does not).
     /// </summary>
     private string? KnownTransfer(string description, decimal amount)

@@ -1,4 +1,4 @@
-using Android.Content;
+﻿using Android.Content;
 using Android.Provider;
 using Android.Service.Notification;
 using Helm.Core;
@@ -70,6 +70,11 @@ public sealed class BankNotificationListener : NotificationListenerService
         if ((notification.Flags & NotificationFlags.GroupSummary) != 0) return;
         var extras = notification.Extras;
         var title = extras?.GetCharSequence(Notification.ExtraTitle)?.ToString() ?? "";
+        if (BankSources.IsChatApp(app))
+        {
+            ReadChat(sbn, app, title, extras);
+            return;
+        }
         var smsApp = DefaultSmsApp();
         if (BankSources.Identify(app, title, smsApp) is null) return;
 
@@ -92,6 +97,104 @@ public sealed class BankNotificationListener : NotificationListenerService
         var context = ApplicationContext ?? this;
         // Off the main thread: the first notification after a cold start builds Helm's services.
         _ = Task.Run(() => Save(context, app, title, texts, posted, smsApp));
+    }
+
+    public override void OnNotificationRemoved(StatusBarNotification? sbn)
+    {
+        try
+        {
+            // The chat's messages need not be remembered once its notification is gone (read, or swiped away).
+            if (sbn?.PackageName is { } app && BankSources.IsChatApp(app) && sbn.Key is { } key)
+                HelmAndroidServices.Current.GetRequiredService<WalletCapture>().ForgetNotification(key);
+        }
+        catch (Exception ex)
+        {
+            Log(ex, "Could not forget a removed notification");
+        }
+    }
+
+    /// <summary>
+    /// A Zalo notification: the bank's own chat only (its name exactly, see <see cref="BankSources.Identify"/>). Zalo puts
+    /// every message not read yet in it again, one by one (a messaging-style notification); each is read once
+    /// (<see cref="WalletCapture.HandleChat"/>).
+    /// </summary>
+    private void ReadChat(StatusBarNotification sbn, string app, string title, Android.OS.Bundle? extras)
+    {
+        var conversation = extras?.GetCharSequence(Notification.ExtraConversationTitle)?.ToString() ?? "";
+        var bundles = extras?.GetParcelableArray(Notification.ExtraMessages);
+        var messages = new List<ChatMessage>();
+        var senders = new List<string>();
+        var posted = DateTimeOffset.FromUnixTimeMilliseconds(sbn.PostTime);
+        foreach (var item in bundles ?? [])
+        {
+            if (item is not Android.OS.Bundle message) continue;
+            var text = message.GetCharSequence("text")?.ToString();
+            if (string.IsNullOrWhiteSpace(text)) continue;
+            var time = message.GetLong("time");
+            messages.Add(new ChatMessage(text, time > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(time) : posted));
+            if (message.GetCharSequence("sender")?.ToString() is { Length: > 0 } sender) senders.Add(sender);
+        }
+        // Not a messaging-style notification: its lines, else its text.
+        if (messages.Count == 0)
+        {
+            var lines = extras?.GetCharSequenceArray(Notification.ExtraTextLines);
+            foreach (var line in lines ?? [])
+                if (line?.ToString() is { } s && !string.IsNullOrWhiteSpace(s)) messages.Add(new ChatMessage(s, posted));
+            if (messages.Count == 0)
+            {
+                var main = extras?.GetCharSequence(Notification.ExtraBigText)?.ToString();
+                if (string.IsNullOrWhiteSpace(main)) main = extras?.GetCharSequence(Notification.ExtraText)?.ToString();
+                if (!string.IsNullOrWhiteSpace(main)) messages.Add(new ChatMessage(main, posted));
+            }
+        }
+
+        // The bank's chat by its title, else the conversation's, else the sender of its messages.
+        var name = new[] { title, conversation }.Concat(senders).FirstOrDefault(n => BankSources.Identify(app, n) is not null);
+        if (name is null)
+        {
+            var near = new[] { title, conversation }.Concat(senders).FirstOrDefault(BankSources.LooksLikeBankChat);
+            if (near is not null) Log(null, $"A Zalo chat named like a bank (\"{BankSources.ChatName(near)}\") is not the bank's own name: not read");
+            return;
+        }
+        if (messages.Count == 0 || sbn.Key is not { } key) return;
+        var context = ApplicationContext ?? this;
+        _ = Task.Run(() => SaveChat(context, key, app, name, messages));
+    }
+
+    private static void SaveChat(Context context, string key, string app, string title, List<ChatMessage> messages)
+    {
+        try
+        {
+            var services = HelmAndroidServices.Current;
+            var capture = services.GetRequiredService<WalletCapture>();
+            var results = capture.HandleChat(key, app, title, messages, TimeZoneInfo.Local);
+            Log(null, $"Zalo bank chat: {messages.Count} message(s) shown, {results.Count} new, {results.Count(r => r.Outcome == NotificationOutcome.Added)} saved, "
+                + $"{results.Count(r => r.Outcome == NotificationOutcome.Unread)} unread");
+            Asked(context, services, capture, results);
+        }
+        catch (Exception ex)
+        {
+            Log(ex, "Could not save a transaction from a chat notification");
+        }
+    }
+
+    /// <summary>After transactions were saved: asks what money out was (when Helm could not file it), and redraws the widgets.</summary>
+    private static void Asked(Context context, IServiceProvider services, WalletCapture capture, IEnumerable<NotificationResult> results)
+    {
+        var store = services.GetRequiredService<WalletStore>();
+        var added = false;
+        foreach (var result in results)
+        {
+            if (result is not { Outcome: NotificationOutcome.Added, Capture: { } saved }) continue;
+            added = true;
+            // Money out that Helm could not file by itself: ask what it was.
+            if (capture.Settings.Current.AskForCategory && saved.Transaction.Amount < 0 && !saved.Transaction.IsCategorized)
+            {
+                var (suggestions, sure) = store.SuggestSureFirst(saved.Transaction, saved.Id, WalletNotifications.MaxActions);
+                WalletNotifications.AskCategory(context, saved.Id, saved.Transaction, suggestions, sure);
+            }
+        }
+        if (added) WalletWidgets.RefreshAll(context);
     }
 
     private string? _smsApp;
@@ -120,23 +223,9 @@ public sealed class BankNotificationListener : NotificationListenerService
         {
             var services = HelmAndroidServices.Current;
             var capture = services.GetRequiredService<WalletCapture>();
-            var store = services.GetRequiredService<WalletStore>();
-            var added = false;
-            foreach (var text in texts)
-            {
-                var result = capture.Handle(app, title, text, posted, TimeZoneInfo.Local, smsApp);
-                if (result is not { Outcome: NotificationOutcome.Added, Capture: { } saved }) continue;
-                added = true;
-                // Money out that Helm could not file by itself: ask what it was.
-                if (capture.Settings.Current.AskForCategory && saved.Transaction.Amount < 0 && !saved.Transaction.IsCategorized)
-                {
-                    var (suggestions, sure) = store.SuggestSureFirst(saved.Transaction, saved.Id, WalletNotifications.MaxActions);
-                    WalletNotifications.AskCategory(context, saved.Id, saved.Transaction, suggestions, sure);
-                }
-                // Money that moved without a notification is found by a stock-take (Kiểm kê), not guessed from the
-                // balance: a late notification made the guess wrong.
-            }
-            if (added) WalletWidgets.RefreshAll(context);
+            // Money that moved without a notification is found by a stock-take (Kiểm kê), not guessed from the balance:
+            // a late notification made the guess wrong.
+            Asked(context, services, capture, [.. texts.Select(text => capture.Handle(app, title, text, posted, TimeZoneInfo.Local, smsApp))]);
         }
         catch (Exception ex)
         {
@@ -144,11 +233,14 @@ public sealed class BankNotificationListener : NotificationListenerService
         }
     }
 
-    private static void Log(Exception ex, string message)
+    /// <summary>A warning with <paramref name="ex"/>; a line of information without one.</summary>
+    private static void Log(Exception? ex, string message)
     {
         try
         {
-            HelmAndroidServices.Current.GetService<ILoggerFactory>()?.CreateLogger("Wallet.Listener").LogWarning(ex, message);
+            var logger = HelmAndroidServices.Current.GetService<ILoggerFactory>()?.CreateLogger("Wallet.Listener");
+            if (ex is null) logger?.LogInformation("{Message}", message);
+            else logger?.LogWarning(ex, "{Message}", message);
         }
         catch (Exception)
         {

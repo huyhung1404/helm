@@ -18,6 +18,9 @@ public enum NotificationOutcome
     Duplicate,
 }
 
+/// <summary>One message of a chat notification, with when it was sent (the notification's time when unknown).</summary>
+public sealed record ChatMessage(string Text, DateTimeOffset At);
+
 public sealed record NotificationResult(NotificationOutcome Outcome, BankSource? Bank = null, CaptureOutcome? Capture = null);
 
 /// <summary>
@@ -79,7 +82,8 @@ public sealed class WalletCapture
             if (parsed is { Balance: null } && BankSources.RequiresBalance(app)) parsed = null;
             if (parsed is null)
             {
-                if (!LooksLikeMoney(title, text)) return new(NotificationOutcome.Ignored, bank);
+                // The bank's own chat writes nothing but balance changes: whatever Helm could not read there is kept to see.
+                if (!LooksLikeMoney(title, text) && !BankSources.IsChatApp(app)) return new(NotificationOutcome.Ignored, bank);
                 KeepUnread(bank, title, text, postedAt);
                 _logger.LogInformation("Wallet: a {Bank} notification could not be read; kept for the user to check", bank.Name);
                 return new(NotificationOutcome.Unread, bank);
@@ -97,6 +101,55 @@ public sealed class WalletCapture
             return new(NotificationOutcome.Ignored);
         }
     }
+
+    /// <summary>Notifications whose messages are remembered at most (the oldest go first).</summary>
+    public const int MaxSeenNotifications = 30;
+
+    /// <summary>
+    /// A chat app's notification (Zalo): each message it shows is handled once. Zalo shows every message not read yet
+    /// again in each new notification, so the messages already read are remembered by the notification's
+    /// <paramref name="key"/> while it shows them; one it no longer shows is forgotten, and so is the key when the
+    /// notification goes (<see cref="ForgetNotification"/>). Returns what happened to each new message.
+    /// </summary>
+    public IReadOnlyList<NotificationResult> HandleChat(string key, string app, string? title, IReadOnlyList<ChatMessage> messages, TimeZoneInfo zone)
+    {
+        try
+        {
+            var shown = messages.Where(m => !string.IsNullOrWhiteSpace(m.Text)).Select(m => (Message: m, Key: MessageKey(m.Text))).ToList();
+            var seen = _settings.Current.SeenMessages.GetValueOrDefault(key) ?? [];
+            var results = new List<NotificationResult>();
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (message, messageKey) in shown)
+            {
+                if (!keys.Add(messageKey) || seen.Contains(messageKey, StringComparer.Ordinal)) continue;
+                results.Add(Handle(app, title, message.Text, message.At, zone));
+            }
+            _settings.Update(s =>
+            {
+                s.SeenMessages.Remove(key);
+                s.SeenMessages[key] = [.. keys];
+                // A notification removed while Helm was not listening is never forgotten otherwise.
+                foreach (var old in s.SeenMessages.Keys.Where(k => k != key).Take(Math.Max(0, s.SeenMessages.Count - MaxSeenNotifications)).ToList())
+                    s.SeenMessages.Remove(old);
+            });
+            return results;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Wallet: could not handle a chat notification");
+            return [];
+        }
+    }
+
+    /// <summary>The notification is gone: its messages need not be remembered any more.</summary>
+    public void ForgetNotification(string key)
+    {
+        if (_settings.Current.SeenMessages.ContainsKey(key)) _settings.Update(s => s.SeenMessages.Remove(key));
+    }
+
+    /// <summary>A message as remembered: a hash of its text, not the text (it is private).</summary>
+    private static string MessageKey(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text.Trim())))[..16];
 
     /// <summary>A notification that talks about money (a balance, an amount in đồng) rather than news or an advert.</summary>
     private static bool LooksLikeMoney(string? title, string? text)

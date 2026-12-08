@@ -46,7 +46,7 @@ public sealed class WalletTransfersTests
     public void Techcombank_notifies_the_15tr_and_ACB_is_late_then_it_comes()
     {
         Assert.Equal(25_000_000m, _book.Money(Ict));
-        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         // Not known yet as a transfer: it is money in until the user (or ACB's notification) says otherwise.
         Assert.Equal(40_000_000m, _book.Money(Ict));
 
@@ -74,7 +74,7 @@ public sealed class WalletTransfersTests
     [Fact]
     public void ACB_never_notifies_and_its_next_balance_already_holds_the_transfer()
     {
-        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         _wallet.SetCategory(tcb, WalletCategories.Transfer);
         Assert.Equal(25_000_000m, _book.Money(Ict));
 
@@ -88,13 +88,13 @@ public sealed class WalletTransfersTests
     [Fact]
     public void Once_filed_the_next_transfer_like_it_is_known_at_once()
     {
-        var first = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var first = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         _wallet.SetCategory(first, WalletCategories.Transfer);
         _time.Now = _time.Now.AddDays(4);
         Notified(Acb, -1_000_000, 4_000_000, _time.Now.AddHours(-1), "phi");
 
         // The same words again: Helm files it as a transfer by itself and writes ACB's side.
-        var second = Capture(Tcb, 3_000_000, 23_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var second = Capture(Tcb, 3_000_000, 23_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         Assert.Equal(WalletCategories.Transfer, second.Transaction.CategoryId);
         Assert.NotNull(second.Transaction.Pair);
         Assert.True(_wallet.Get(second.Transaction.Pair!)!.Pending);
@@ -124,7 +124,7 @@ public sealed class WalletTransfersTests
     [Fact]
     public void Filing_a_transfer_as_something_else_drops_the_pending_side()
     {
-        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         _wallet.SetCategory(tcb, WalletCategories.Transfer);
         Assert.NotNull(PendingIn(Acb));
         _wallet.SetCategory(tcb, null);
@@ -141,7 +141,7 @@ public sealed class WalletTransfersTests
     [Fact]
     public void Typing_a_transfer_uses_the_sides_already_there()
     {
-        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         Assert.Equal(1, _wallet.AddTransfer(Acb, Tcb, 15_000_000, _time.Now, ""));
         var acb = _wallet.Get(tcb)!.Pair!;
         Assert.Equal(-15_000_000m, _wallet.Get(acb)!.Amount);
@@ -158,7 +158,7 @@ public sealed class WalletTransfersTests
     [Fact]
     public void A_masked_account_number_is_the_same_account()
     {
-        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN HUY HUNG chuyen tien");
+        var tcb = Notified(Tcb, 15_000_000, 20_000_000, _time.Now, "NGUYEN VAN A chuyen tien");
         _wallet.SetCategory(tcb, WalletCategories.Transfer);
         // ACB's notification masks the number another way.
         Notified(new MoneyAccount("ACB", "xxxx1357"), -15_000_000, 5_000_000, _time.Now.AddHours(1), "CK");

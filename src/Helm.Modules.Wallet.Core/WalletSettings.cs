@@ -40,6 +40,13 @@ public sealed class WalletSettings : IVersionedSettings
     /// <summary>Bank notifications Helm could not read (newest first, at most <see cref="WalletCapture.MaxUnread"/>).</summary>
     public List<UnreadNotification> Unread { get; set; } = [];
 
+    /// <summary>
+    /// The messages a chat notification still shows that Helm has read, by the notification's key (see
+    /// <see cref="WalletCapture.HandleChat"/>). Zalo shows every unread message again in each new notification; a message
+    /// leaves the list when the notification no longer shows it, and the key when the notification goes.
+    /// </summary>
+    public Dictionary<string, List<string>> SeenMessages { get; set; } = [];
+
     /// <summary>What the Android widget's ring shows (see <see cref="WalletWidgetModel"/>).</summary>
     public WalletWidgetChart WidgetChart { get; set; } = WalletWidgetChart.Categories;
 

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Helm.Modules.Wallet;
@@ -44,7 +44,7 @@ public static partial class BankNotificationParser
     [GeneratedRegex(@"(?<![\p{L}])(ghi no|ghi co|so tien(?: giao dich| gd)?|phat sinh|ps|amount|giao dich)\s*[:=]?\s*(?:vnd\s?)?(" + Number + @")(?!\d)(?!\s?%)", RegexOptions.CultureInvariant)]
     private static partial Regex KeywordAmount();
 
-    [GeneratedRegex(@"(?<!bien dong )(?<![\p{L}])(?:so du(?: kha dung| cuoi(?: ky)?| hien tai| moi| tk)?|sd(?: moi)?|balance|avail(?:able)?(?: balance)?|bal)\s*[:=]?\s*(?:la\s+)?(?:vnd\s?)?([+-]?)\s?(" + Number + @")(?!\d)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<!bien dong )(?<![\p{L}])(?:so du(?: kha dung| cuoi(?: ky)?| hien tai| moi| tk)?(?: cua tai khoan(?: tren)?)?|sd(?: moi)?|balance|avail(?:able)?(?: balance)?|bal)\s*(?:la\s*(?=:))?[:=]?\s*(?:la\s+)?(?:vnd\s?)?([+-]?)\s?(" + Number + @")(?!\d)", RegexOptions.CultureInvariant)]
     private static partial Regex Balance();
 
     [GeneratedRegex(@"(?<![\p{L}])(?:tai khoan(?: thanh toan)?|stk|tk|account|acct|a/c)\s*(?:so\s*)?[:.]?\s*([0-9x*]{2,}[0-9x*.\-]*[0-9x*]|[0-9x*]{3,})", RegexOptions.CultureInvariant)]
@@ -56,7 +56,7 @@ public static partial class BankNotificationParser
     [GeneratedRegex(@"(?<![\d/])(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?![\d/])", RegexOptions.CultureInvariant)]
     private static partial Regex Date();
 
-    [GeneratedRegex(@"(?<![\p{L}])(?<!tien )(?:noi dung(?: giao dich| gd| ck| chuyen khoan)?|nd|mo ta|dien giai|description|content|memo|ghi chu|gd)\s*[:.]\s*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<![\p{L}])(?<!tien )(?:noi dung(?: giao dich| gd| ck| chuyen khoan)?|nd|mo ta|dien giai|description|content|memo|ghi chu|gd)\s*[:.]\s*|(?<=^|\n)noi dung(?: giao dich| gd| ck| chuyen khoan)?[ \n]+", RegexOptions.CultureInvariant)]
     private static partial Regex DescriptionStart();
 
     // Where a description stops: the next field.

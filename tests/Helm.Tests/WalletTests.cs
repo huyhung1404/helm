@@ -51,6 +51,68 @@ public sealed class WalletTests : IDisposable
         Assert.Equal(new DateTimeOffset(2026, 10, 1, 10, 16, 0, TimeSpan.FromHours(7)), p.OccurredAt);
     }
 
+    [Theory]
+    // Techcombank's Zalo card (made-up numbers), its labels on their own as the chat shows it, or with a colon.
+    [InlineData("- 139,000 VND\nSố tài khoản\n**********0123\nNội dung\nNAP VI SHOPEEPAY 0900000000 139000 VND 07/12/2026 19:59:29 1tcb000000abcdef\nSố dư\n5,000,000 VND")]
+    [InlineData("- 139,000 VND\nSố tài khoản **********0123\nNội dung NAP VI SHOPEEPAY 0900000000 139000 VND 07/12/2026 19:59:29 1tcb000000abcdef\nSố dư 5,000,000 VND")]
+    [InlineData("- 139,000 VND Số tài khoản: **********0123 Nội dung: NAP VI SHOPEEPAY 0900000000 139000 VND 07/12/2026 19:59:29 1tcb000000abcdef Số dư: 5,000,000 VND")]
+    public void Techcombank_zalo_card(string text)
+    {
+        var posted = new DateTimeOffset(2026, 12, 7, 19, 59, 40, TimeSpan.FromHours(7));
+        var p = Parse(text, "Techcombank", posted: posted);
+        Assert.NotNull(p);
+        Assert.Equal(-139_000m, p.Amount);
+        Assert.Equal(5_000_000m, p.Balance);
+        Assert.EndsWith("0123", p.Account);
+        Assert.StartsWith("NAP VI SHOPEEPAY", p.Description);
+        Assert.Equal(new DateTimeOffset(2026, 12, 7, 19, 59, 29, TimeSpan.FromHours(7)), p.OccurredAt);
+    }
+
+    [Fact]
+    public void Acb_balance_email()
+    {
+        // ACB's e-mail, with made-up numbers and name.
+        const string mail = """
+            Kính gửi Quý khách hàng.
+
+            ACB trân trọng thông báo tài khoản 12345678 của Quý khách đã thay đổi số dư như sau:
+            Số dư mới của tài khoản trên là: 20,000,000.00 VND tính đến 07/12/2026.
+            Giao dịch mới nhất:Ghi nợ -15,000,000.00 VND.
+            Nội dung giao dịch: NGUYEN VAN A CHUYEN KHOAN-071226-09:24:43 0000ABCD00EFGH1J.
+
+            Cảm ơn Quý khách hàng đã sử dụng Sản phẩm/ Dịch vụ của ACB.
+            """;
+        var p = Parse(mail, "ACB-Dich vu bao so du tu dong", "ACB", new DateTimeOffset(2026, 12, 7, 9, 27, 0, TimeSpan.FromHours(7)));
+        Assert.NotNull(p);
+        Assert.Equal(-15_000_000m, p.Amount);
+        Assert.Equal(20_000_000m, p.Balance);
+        Assert.Equal("12345678", p.Account);
+        Assert.StartsWith("NGUYEN VAN A CHUYEN KHOAN", p.Description);
+        Assert.Equal(new DateTimeOffset(2026, 12, 7, 9, 24, 43, TimeSpan.FromHours(7)), p.OccurredAt);
+    }
+
+    [Fact]
+    public void A_Zalo_message_is_read_once_while_its_notification_shows_it()
+    {
+        var capture = Capture();
+        var at = new DateTimeOffset(2026, 10, 4, 8, 0, 0, TimeSpan.FromHours(7));
+        var first = new ChatMessage("- 139,000 VND\nSố tài khoản **********0123\nNội dung NAP VI\nSố dư 5,000,000 VND", at);
+        var second = new ChatMessage("- 400,000 VND\nSố tài khoản **********0123\nNội dung NAP VI\nSố dư 4,600,000 VND", at.AddMinutes(30));
+
+        Assert.Equal([NotificationOutcome.Added], capture.HandleChat("zalo|1", "com.zing.zalo", "Techcombank", [first], Ict).Select(r => r.Outcome));
+        // The first message, not read yet, comes again with the second: only the second is new.
+        Assert.Equal([NotificationOutcome.Added], capture.HandleChat("zalo|1", "com.zing.zalo", "Techcombank", [first, second], Ict).Select(r => r.Outcome));
+        Assert.Equal(2, _store.Transactions().Count);
+        // Deleted by the user while the notification still shows it: it does not come back.
+        _store.Delete(_store.Transactions().First().Id);
+        Assert.Empty(capture.HandleChat("zalo|1", "com.zing.zalo", "Techcombank", [first, second], Ict));
+        Assert.Single(_store.Transactions());
+
+        // The notification goes: nothing of it is kept.
+        capture.ForgetNotification("zalo|1");
+        Assert.Empty(capture.Settings.Current.SeenMessages);
+    }
+
     [Fact]
     public void Acb_sms_money_out()
     {
@@ -154,6 +216,7 @@ public sealed class WalletTests : IDisposable
     [InlineData("com.zing.zalo", "Techcombank", "techcombank")]
     [InlineData("com.zing.zalo", "Techcombank (2 tin nhắn)", "techcombank")]
     [InlineData("com.zing.zalo", "Techcombank Nam", null)]
+    [InlineData("com.zing.zalo", "Techcombank ✓", "techcombank")]
     [InlineData("com.zing.zalo", "Nhóm Techcombank", null)]
     [InlineData("com.google.android.apps.messaging", "Mẹ", null)]
     [InlineData("com.google.android.apps.messaging", "ACBS Securities", null)]
