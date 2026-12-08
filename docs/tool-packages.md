@@ -249,6 +249,8 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
 
 - `src/Helm.Sdk` v1.0: `IHelmTool`, `ToolInfo`, `IToolContext` (data, settings, MCP, shell), `AddToolPage<T>`.
   `IToolShell` is smaller than §1 said: notify, post to the UI thread, open a tool (the clipboard is Avalonia's).
+  A page view needs a public constructor without parameters as well (Avalonia's XAML loader; a Release build fails
+  with AVLN3001 otherwise); Helm builds the page through DI with the constructor that takes the most services.
 - `src/Helm.ToolHost`: manifest, ECDSA signatures, `ToolPackageStore` (inbox, verify, keep 3, rollback), loader,
   `ToolPages` (start, open, record failures, the problem page), `ToolPackagesView` (General → Tools → Tool packages).
 - `src/Helm.ToolPack` (`helm-toolpack keygen | pack`), `samples/Helm.Tools.Hello`, keys: release in

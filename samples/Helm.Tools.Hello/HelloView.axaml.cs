@@ -5,7 +5,10 @@ namespace Helm.Tools.Hello;
 
 public partial class HelloView : UserControl
 {
-    private readonly HelloModel _model;
+    private readonly HelloModel? _model;
+
+    // Avalonia's XAML loader and the designer need a public constructor without parameters; Helm uses the one below.
+    public HelloView() => InitializeComponent();
 
     public HelloView(HelloModel model)
     {
@@ -16,5 +19,8 @@ public partial class HelloView : UserControl
         CountText.Text = $"Pressed {model.Value} times";
     }
 
-    private void OnPress(object? sender, RoutedEventArgs e) => CountText.Text = $"Pressed {_model.Press()} times";
+    private void OnPress(object? sender, RoutedEventArgs e)
+    {
+        if (_model is not null) CountText.Text = $"Pressed {_model.Press()} times";
+    }
 }
