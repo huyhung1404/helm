@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Flow, a tool package (docs/tool-packages.md): the entry point (FlowTool), its MCP tools, and the one adaptive
+       view for PC and phone. Portable: the same assembly runs on Windows and Android. Uses only Helm.Sdk and Helm.Ui of
+       Helm's assemblies; Avalonia, CommunityToolkit.Mvvm and FluentIcons come from Helm at run time. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.Flow</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.Flow.Core\Helm.Tools.Flow.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+  </ItemGroup>
+
+</Project>

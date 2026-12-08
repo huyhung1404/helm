@@ -1,0 +1,512 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Helm.Tools.Flow;
+
+/// <summary>A flow in the switcher row.</summary>
+public sealed partial class FlowCard(FlowItem flow) : ObservableObject
+{
+    public FlowItem Flow { get; } = flow;
+
+    public string Id => Flow.Id;
+
+    public string Title => Flow.Title;
+
+    public string Initial => Flow.Title.Length > 0 ? char.ToUpperInvariant(Flow.Title[0]).ToString() : "?";
+
+    public string Summary
+    {
+        get
+        {
+            var live = Flow.Branches.Count(b => b.IsLive);
+            var open = Flow.Nodes.Count(n => n.IsOpen);
+            var parts = new List<string> { Flow.IsDone ? $"done {FlowText.When(Flow.Updated)}" : live == 1 ? "1 branch" : $"{live} branches" };
+            if (open > 0) parts.Add(open == 1 ? "1 open" : $"{open} open");
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasOpen => Flow.Nodes.Any(n => n.IsOpen);
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>A live branch on Now.</summary>
+public sealed record NowBranch(FlowNowBranch Item)
+{
+    public string Name => Item.Branch.IsMain ? "Main" : Item.Branch.Name;
+
+    public string State => Item.Branch.State == BranchState.Paused ? "Paused" : Item.Nodes == 1 ? "1 node" : $"{Item.Nodes} nodes";
+
+    public string Last => Item.Tail is { } t ? $"{FlowKind.Label(t.Kind)}: {t.Title}" : "";
+
+    public string? Next => Item.Branch.Next;
+
+    public bool HasNext => !string.IsNullOrWhiteSpace(Item.Branch.Next);
+
+    public string When => Item.Tail is { } t ? FlowText.When(t.At) : "";
+
+    public bool IsPaused => Item.Branch.State == BranchState.Paused;
+}
+
+/// <summary>A node listed on Now (open, new, a recent decision).</summary>
+public sealed record NowNode(FlowNode Node, string BranchName)
+{
+    public string Kind => FlowKind.Label(Node.Kind);
+
+    public string Title => Node.Title;
+
+    public string Meta => $"{Kind} · {BranchName} · {FlowText.When(Node.At)}{(Node.By == FlowAuthor.Me ? "" : $" · {FlowText.Author(Node.By)}")}";
+}
+
+/// <summary>A node kind to pick when adding by hand.</summary>
+public sealed partial class KindOption(string kind) : ObservableObject
+{
+    public string Kind { get; } = kind;
+
+    public string Label => FlowKind.Label(Kind);
+
+    [ObservableProperty]
+    private bool _isSelected;
+}
+
+/// <summary>A branch to pick (where a node goes, what a branch merges into).</summary>
+public sealed record BranchOption(FlowBranch Branch)
+{
+    public string Name => Branch.IsMain ? "Main" : Branch.Name;
+
+    public override string ToString() => Name;
+}
+
+/// <summary>
+/// Flow's page: which flow, its "Now" and its waterfall side by side (one under the other on a phone), adding by hand.
+/// Rebuilt from the store after every change, wherever it came from (this page, a sync, an agent).
+/// </summary>
+public sealed partial class FlowViewModel : ObservableObject
+{
+    private readonly FlowStore _store;
+    private readonly IFlowSeen _seen;
+    private readonly Action<Action> _post;
+    private DateTimeOffset? _seenBefore;
+    private string? _flowId;
+    private bool _refreshQueued;
+
+    public FlowViewModel(FlowStore store, IFlowSeen seen, Action<Action> post)
+    {
+        _store = store;
+        _seen = seen;
+        _post = post;
+        foreach (var kind in FlowKind.Addable) Kinds.Add(new KindOption(kind) { IsSelected = kind == FlowKind.Work });
+        _store.Changed += (_, _) => QueueRefresh();
+        Refresh();
+        if (Flows.FirstOrDefault() is { } first) Open(first.Id);
+    }
+
+    public FlowStore Store => _store;
+
+    public ObservableCollection<FlowCard> Flows { get; } = [];
+
+    public ObservableCollection<KindOption> Kinds { get; } = [];
+
+    public ObservableCollection<BranchOption> LiveBranches { get; } = [];
+
+    public ObservableCollection<NowBranch> NowBranches { get; } = [];
+
+    public ObservableCollection<NowNode> NowOpen { get; } = [];
+
+    public ObservableCollection<NowNode> NowNew { get; } = [];
+
+    public ObservableCollection<NowNode> NowDecisions { get; } = [];
+
+    /// <summary>The open flow (null: none yet, or none in this tab).</summary>
+    public FlowItem? Flow { get; private set; }
+
+    public bool HasFlow => Flow is not null;
+
+    public bool HasNoFlows => _store.Book.Flows.Count == 0;
+
+    public bool HasFlows => !HasNoFlows;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TabTitle))]
+    private bool _showDone;
+
+    public string TabTitle => ShowDone ? "Done" : "Active";
+
+    public string Title => Flow?.Title ?? "";
+
+    public string Summary
+    {
+        get
+        {
+            if (Flow is not { } f) return ShowDone ? "No finished flows yet." : "";
+            var parts = new List<string>();
+            if (f.Tags.Count > 0) parts.Add(string.Join(", ", f.Tags));
+            parts.Add($"{f.Nodes.Count} nodes");
+            parts.Add($"started {FlowText.When(f.Created)}");
+            if (f.IsDone) parts.Add("done");
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public string CountsLine
+    {
+        get
+        {
+            var active = _store.Book.Flows.Count(f => !f.IsDone);
+            var open = _store.Book.Flows.Where(f => !f.IsDone).Sum(f => f.Nodes.Count(n => n.IsOpen));
+            if (active == 0) return "";
+            var line = active == 1 ? "1 flow" : $"{active} flows";
+            return open == 0 ? line : $"{line} · {open} waiting for an answer";
+        }
+    }
+
+    public bool IsDone => Flow?.IsDone == true;
+
+    public bool CanWrite => Flow is { IsDone: false };
+
+    // ---- the waterfall -----------------------------------------------------------------------------------------
+
+    [ObservableProperty]
+    private FlowLayout _layout = FlowLayout.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSkeleton))]
+    private FlowLevel _level = FlowLevel.Full;
+
+    public bool IsSkeleton
+    {
+        get => Level == FlowLevel.Skeleton;
+        set => Level = value ? FlowLevel.Skeleton : FlowLevel.Full;
+    }
+
+    [ObservableProperty]
+    private FlowFilter _filter = FlowFilter.None;
+
+    /// <summary>What the search box holds; the waterfall rings the nodes that match.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchLine))]
+    private string _query = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchLine))]
+    private IReadOnlyList<FlowNode> _hits = [];
+
+    private int _hit = -1;
+
+    public string SearchLine => Query.Trim().Length == 0 ? "" : Hits.Count == 0 ? "No match" : $"{_hit + 1} of {Hits.Count}";
+
+    /// <summary>The nodes on the way to the chosen one (the rest is faded); null: nothing chosen.</summary>
+    [ObservableProperty]
+    private IReadOnlySet<string>? _path;
+
+    /// <summary>The node in front (chosen, or the current search hit).</summary>
+    [ObservableProperty]
+    private string? _focusNode;
+
+    /// <summary>Since when nodes are marked new (what others wrote since this device last looked).</summary>
+    public DateTimeOffset? NewSince => _seenBefore;
+
+    /// <summary>Asks the view to scroll the waterfall to a node.</summary>
+    public event Action<string>? ScrollRequested;
+
+    /// <summary>Asks the view to open a node's sheet.</summary>
+    public event Action<FlowNode>? NodeRequested;
+
+    public bool HasNew => NowNew.Count > 0;
+
+    public bool HasOpen => NowOpen.Count > 0;
+
+    public bool HasDecisions => NowDecisions.Count > 0;
+
+    public string NewLine => NowNew.Count == 1 ? "1 new since you last looked" : $"{NowNew.Count} new since you last looked";
+
+    // ---- adding by hand ----------------------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+    private string _newText = "";
+
+    [ObservableProperty]
+    private BranchOption? _newBranch;
+
+    public bool HasManyBranches => LiveBranches.Count > 1;
+
+    [ObservableProperty]
+    private string? _message;
+
+    [ObservableProperty]
+    private string _newFlowTitle = "";
+
+    [ObservableProperty]
+    private string _newFlowStart = "";
+
+    [ObservableProperty]
+    private string _newFlowTags = "";
+
+    public string NewKindLabel => Kinds.FirstOrDefault(k => k.IsSelected)?.Label ?? "Done";
+
+    public string AddPlaceholder => (Kinds.FirstOrDefault(k => k.IsSelected)?.Kind ?? FlowKind.Work) switch
+    {
+        FlowKind.Idea => "An idea — press Enter",
+        FlowKind.Talk => "What was talked through — press Enter",
+        FlowKind.Decision => "What was decided — press Enter",
+        FlowKind.Question => "A question still open — press Enter",
+        FlowKind.LeftOff => "Where your head was: thinking X, about to try Y — press Enter",
+        _ => "What got done — press Enter",
+    };
+
+    [RelayCommand]
+    private void PickKind(KindOption option)
+    {
+        foreach (var k in Kinds) k.IsSelected = k == option;
+        OnPropertyChanged(nameof(AddPlaceholder));
+        OnPropertyChanged(nameof(NewKindLabel));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private void Add()
+    {
+        if (Flow is not { } flow) return;
+        var kind = Kinds.FirstOrDefault(k => k.IsSelected)?.Kind ?? FlowKind.Work;
+        Try(() =>
+        {
+            var id = kind == FlowKind.Decision
+                ? _store.Decide(flow.Id, NewText, branchId: NewBranch?.Branch.Id)
+                : _store.AddNode(flow.Id, kind, NewText, branchId: NewBranch?.Branch.Id);
+            NewText = "";
+            RequestScroll(id);
+        });
+    }
+
+    private bool CanAdd() => NewText.Trim().Length > 0;
+
+    [RelayCommand]
+    private void CreateFlow()
+    {
+        Try(() =>
+        {
+            var tags = NewFlowTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var id = _store.CreateFlow(NewFlowTitle, NewFlowStart, tags);
+            NewFlowTitle = NewFlowStart = NewFlowTags = "";
+            ShowDone = false;
+            Refresh();
+            Open(id);
+        });
+    }
+
+    // ---- choosing ----------------------------------------------------------------------------------------------
+
+    public void Open(string flowId)
+    {
+        var flow = _store.Book.Flow(flowId);
+        if (flow is null) return;
+        if (_flowId != flowId)
+        {
+            _flowId = flowId;
+            // What is new is measured from the last look before this one, and the look is now.
+            _seenBefore = _seen.LastSeen(flowId);
+            _seen.Seen(flowId, DateTimeOffset.Now);
+            Path = null;
+            FocusNode = null;
+            Query = "";
+        }
+        if (flow.IsDone != ShowDone) ShowDone = flow.IsDone;
+        Show(flow);
+    }
+
+    partial void OnShowDoneChanged(bool value)
+    {
+        if (Flow?.IsDone == value) return;
+        var first = _store.Book.Flows.FirstOrDefault(f => f.IsDone == value);
+        if (first is null)
+        {
+            _flowId = null;
+            Show(null);
+        }
+        else Open(first.Id);
+        Refresh();
+    }
+
+    partial void OnLevelChanged(FlowLevel value) => Relayout();
+
+    partial void OnFilterChanged(FlowFilter value) => Relayout();
+
+    partial void OnQueryChanged(string value)
+    {
+        Hits = Flow is null ? [] : FlowViews.Search(Flow, value);
+        _hit = Hits.Count > 0 ? 0 : -1;
+        if (_hit >= 0) Focus(Hits[0]);
+        OnPropertyChanged(nameof(SearchLine));
+    }
+
+    [RelayCommand]
+    private void NextHit() => StepHit(1);
+
+    [RelayCommand]
+    private void PreviousHit() => StepHit(-1);
+
+    private void StepHit(int step)
+    {
+        if (Hits.Count == 0) return;
+        _hit = (_hit + step + Hits.Count) % Hits.Count;
+        Focus(Hits[_hit]);
+        OnPropertyChanged(nameof(SearchLine));
+    }
+
+    public void SetFilter(FlowFilter filter) => Filter = Filter == filter ? FlowFilter.None : filter;
+
+    /// <summary>Puts a node in front: shown (the level and filter let go if they hide it) and scrolled to.</summary>
+    public void Focus(FlowNode node)
+    {
+        if (!Layout.ById.ContainsKey(node.Id))
+        {
+            Filter = FlowFilter.None;
+            Level = FlowLevel.Full;
+        }
+        FocusNode = node.Id;
+        RequestScroll(node.Id);
+    }
+
+    /// <summary>A tap on a node: it is chosen, the way to it lights up, and its sheet opens.</summary>
+    public void Choose(FlowNode node)
+    {
+        if (Flow is null) return;
+        FocusNode = node.Id;
+        Path = FlowViews.PathTo(Flow, node.Id);
+        NodeRequested?.Invoke(node);
+    }
+
+    /// <summary>From Now: show the node in the waterfall and open it.</summary>
+    public void Reveal(FlowNode node)
+    {
+        Focus(node);
+        Choose(node);
+    }
+
+    [RelayCommand]
+    private void ClearPath()
+    {
+        Path = null;
+        FocusNode = null;
+    }
+
+    public NodeViewModel NodeModel(FlowNode node) => new(this, _store, node);
+
+    // ---- refresh -----------------------------------------------------------------------------------------------
+
+    private void QueueRefresh()
+    {
+        lock (Flows)
+        {
+            if (_refreshQueued) return;
+            _refreshQueued = true;
+        }
+        _post(() =>
+        {
+            lock (Flows) _refreshQueued = false;
+            Refresh();
+        });
+    }
+
+    /// <summary>Everything again from the store (after any change).</summary>
+    public void Refresh()
+    {
+        var book = _store.Book;
+        var wanted = book.Flows.Where(f => f.IsDone == ShowDone).ToList();
+        Flows.Clear();
+        foreach (var f in wanted) Flows.Add(new FlowCard(f) { IsSelected = f.Id == _flowId });
+        Show(_flowId is null ? null : book.Flow(_flowId) is { } open && open.IsDone == ShowDone ? open : null);
+        OnPropertyChanged(nameof(HasNoFlows));
+        OnPropertyChanged(nameof(HasFlows));
+        OnPropertyChanged(nameof(CountsLine));
+    }
+
+    private void Show(FlowItem? flow)
+    {
+        Flow = flow;
+        foreach (var card in Flows) card.IsSelected = card.Id == flow?.Id;
+        LiveBranches.Clear();
+        NowBranches.Clear();
+        NowOpen.Clear();
+        NowNew.Clear();
+        NowDecisions.Clear();
+        if (flow is not null)
+        {
+            string Name(FlowNode n) => flow.Branch(n.Branch) is { } b ? (b.IsMain ? "Main" : b.Name) : "";
+            var now = FlowNow.Of(flow, _seenBefore);
+            foreach (var b in now.Branches) NowBranches.Add(new NowBranch(b));
+            foreach (var n in now.Open) NowOpen.Add(new NowNode(n, Name(n)));
+            foreach (var n in now.New.AsEnumerable().Reverse().Take(8)) NowNew.Add(new NowNode(n, Name(n)));
+            foreach (var n in now.RecentDecisions) NowDecisions.Add(new NowNode(n, Name(n)));
+            foreach (var b in flow.Branches.Where(b => b.IsLive)) LiveBranches.Add(new BranchOption(b));
+            NewBranch = LiveBranches.FirstOrDefault(o => o.Branch.Id == NewBranch?.Branch.Id) ?? LiveBranches.FirstOrDefault();
+            if (Query.Trim().Length > 0) Hits = FlowViews.Search(flow, Query);
+        }
+        Relayout();
+        foreach (var name in new[]
+                 {
+                     nameof(Flow), nameof(HasFlow), nameof(Title), nameof(Summary), nameof(IsDone), nameof(CanWrite), nameof(HasNew), nameof(HasOpen),
+                     nameof(HasDecisions), nameof(NewLine), nameof(NewSince), nameof(HasManyBranches),
+                 })
+        {
+            OnPropertyChanged(name);
+        }
+    }
+
+    private void Relayout() => Layout = Flow is null ? FlowLayout.Empty : FlowLayout.Build(Flow, FlowViews.Shows(Flow, Level, Filter));
+
+    private void RequestScroll(string nodeId) => _post(() => ScrollRequested?.Invoke(nodeId));
+
+    /// <summary>Runs a change; a refusal shows as the page's message instead of being thrown.</summary>
+    public bool Try(Action change)
+    {
+        try
+        {
+            change();
+            Message = null;
+            return true;
+        }
+        catch (FlowException ex)
+        {
+            Message = ex.Message;
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private void CompleteFlow()
+    {
+        if (Flow is { } f) Try(() => _store.Complete(f.Id));
+    }
+
+    [RelayCommand]
+    private void ReopenFlow()
+    {
+        if (Flow is not { } f) return;
+        if (Try(() => _store.ReopenFlow(f.Id))) Open(f.Id);
+    }
+}
+
+/// <summary>Short words for times and authors.</summary>
+public static class FlowText
+{
+    public static string When(DateTimeOffset at, DateTimeOffset? now = null)
+    {
+        var today = (now ?? DateTimeOffset.Now).Date;
+        var day = at.ToLocalTime().Date;
+        var time = at.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        if (day == today) return $"today {time}";
+        if (day == today.AddDays(-1)) return $"yesterday {time}";
+        return at.ToLocalTime().ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public static string Author(string by) => by switch
+    {
+        FlowAuthor.Me => "you",
+        FlowAuthor.Claude => "Claude",
+        _ => by,
+    };
+}

@@ -1,0 +1,157 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace Helm.Tools.Flow.Tests;
+
+/// <summary>The page on Avalonia's headless platform: what shows, adding by hand, and how fast a big flow opens and scrolls.</summary>
+public sealed class FlowViewTests(ITestOutputHelper output)
+{
+    private static (Window Window, FlowView View, FlowViewModel Model) Show(FlowDemoStage stage, double width = 1280, double height = 860)
+    {
+        var model = FlowDemo.Model(stage);
+        var view = new FlowView(model);
+        var window = new Window { Width = width, Height = height, Content = view };
+        window.Show();
+        Settle();
+        return (window, view, model);
+    }
+
+    private static void Settle()
+    {
+        for (var i = 0; i < 5; i++) Dispatcher.UIThread.RunJobs();
+    }
+
+    private static T Find<T>(Control root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+
+    private static bool Says(Control root, string text) =>
+        root.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+
+    [AvaloniaFact]
+    public void A_flow_opens_on_Now_beside_its_waterfall()
+    {
+        var (window, view, model) = Show(FlowDemoStage.Story);
+
+        Assert.Equal("Notes search that finds meaning", model.Title);
+        Assert.True(Find<ScrollViewer>(view, "NowPart").IsEffectivelyVisible);
+        Assert.True(Find<Border>(view, "WaterfallPart").IsEffectivelyVisible);
+        Assert.True(Says(view, "2 NEW SINCE YOU LAST LOOKED"));
+        Assert.True(Says(view, "LIVE BRANCHES"));
+        // Main first, then the most recently written branch: the reopened one.
+        Assert.Equal(["Main", "Sync the index", "Small local model"], model.NowBranches.Select(b => b.Name));
+        var canvas = Find<WaterfallCanvas>(view, "Waterfall");
+        Assert.Equal(model.Flow!.Nodes.Count, canvas.Layout.Rows.Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void On_a_phone_Now_and_the_waterfall_take_turns()
+    {
+        var (window, view, _) = Show(FlowDemoStage.Story, width: 390);
+
+        Assert.Contains("narrow", view.Classes);
+        Assert.True(Find<ScrollViewer>(view, "NowPart").IsEffectivelyVisible);
+        Assert.False(Find<Border>(view, "WaterfallPart").IsVisible);
+        Find<RadioButton>(view, "WaterfallTab").IsChecked = true;
+        Settle();
+        Assert.False(Find<ScrollViewer>(view, "NowPart").IsVisible);
+        Assert.True(Find<Border>(view, "WaterfallPart").IsEffectivelyVisible);
+        Assert.True(Find<WaterfallCanvas>(view, "Waterfall").Compact);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Adding_by_hand_goes_to_the_end_of_the_chosen_branch()
+    {
+        var (window, _, model) = Show(FlowDemoStage.Story);
+        var side = model.LiveBranches.First(b => b.Name == "Small local model");
+
+        model.PickKindCommand.Execute(model.Kinds.First(k => k.Kind == FlowKind.Idea));
+        model.NewBranch = side;
+        model.NewText = "Quantise the model to 8 bits";
+        model.AddCommand.Execute(null);
+        Settle();
+
+        var added = model.Flow!.Nodes[^1];
+        Assert.Equal("Quantise the model to 8 bits", added.Title);
+        Assert.Equal(FlowKind.Idea, added.Kind);
+        Assert.Equal(side.Branch.Id, added.Branch);
+        Assert.Equal("", model.NewText);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_skeleton_and_filters_change_what_the_waterfall_shows()
+    {
+        var (window, _, model) = Show(FlowDemoStage.Story);
+        var all = model.Layout.Rows.Count;
+
+        model.IsSkeleton = true;
+        Assert.InRange(model.Layout.Rows.Count, 2, all - 1);
+        model.IsSkeleton = false;
+        model.SetFilter(FlowFilter.Decisions);
+        Assert.All(model.Layout.Rows.Skip(1), r => Assert.Equal(FlowKind.Decision, r.Node.Kind));
+        model.SetFilter(FlowFilter.Decisions);
+        Assert.Equal(all, model.Layout.Rows.Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Search_finds_without_accents_and_steps_through_matches()
+    {
+        var (window, _, model) = Show(FlowDemoStage.Story);
+
+        model.Query = "ocr";
+        Assert.Equal(3, model.Hits.Count);
+        Assert.Equal("1 of 3", model.SearchLine);
+        model.NextHitCommand.Execute(null);
+        Assert.Equal("2 of 3", model.SearchLine);
+        Assert.Equal(model.Hits[1].Id, model.FocusNode);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_thousand_nodes_open_and_scroll_without_building_a_control_per_node()
+    {
+        var model = FlowDemo.Model(FlowDemoStage.Big);
+        // From the page being made to its first frame on screen (the flow itself is already in the store).
+        var watch = Stopwatch.StartNew();
+        var view = new FlowView(model);
+        var window = new Window { Width = 1280, Height = 860, Content = view };
+        window.Show();
+        Settle();
+        window.CaptureRenderedFrame();
+        var open = watch.Elapsed;
+
+        Assert.True(model.Flow!.Nodes.Count >= 1000);
+        // One drawn control for the whole waterfall, not one per node.
+        var scroller = Find<ScrollViewer>(view, "WaterfallScroller");
+        Assert.True(scroller.GetVisualDescendants().Count() < 40);
+
+        // Scroll the whole way, a screen at a time, drawing every frame.
+        var frames = new List<double>();
+        var step = Math.Max(200, scroller.Viewport.Height);
+        for (var y = 0.0; y < scroller.Extent.Height; y += step)
+        {
+            var frame = Stopwatch.StartNew();
+            scroller.Offset = new Vector(0, y);
+            Settle();
+            window.CaptureRenderedFrame();
+            frames.Add(frame.Elapsed.TotalMilliseconds);
+        }
+        frames.Sort();
+        var median = frames[frames.Count / 2];
+        var worst = frames[^1];
+        output.WriteLine($"1,000 nodes: open {open.TotalMilliseconds:0} ms; {frames.Count} frames scrolling, median {median:0.0} ms, worst {worst:0.0} ms");
+
+        // Headless rendering on a CI runner is slow; these bounds catch a control per node, not a few milliseconds.
+        Assert.True(open < TimeSpan.FromSeconds(3), $"open took {open.TotalMilliseconds:0} ms");
+        Assert.True(median < 60, $"median frame {median:0.0} ms");
+        window.Close();
+    }
+}

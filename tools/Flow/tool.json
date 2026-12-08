@@ -1,0 +1,7 @@
+{
+  "id": "flow",
+  "version": "0.1.0",
+  "windows": "Helm.Tools.Flow/Helm.Tools.Flow.csproj",
+  "android": "Helm.Tools.Flow/Helm.Tools.Flow.csproj",
+  "tests": "Helm.Tools.Flow.Tests/Helm.Tools.Flow.Tests.csproj"
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Flow's logic: the event log, the flows built from it, the waterfall's lanes, "Now". Portable, no UI and no Helm
+       types (the tool's entry project adapts Helm.Sdk's synced data to IFlowLog). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.Flow</RootNamespace>
+  </PropertyGroup>
+
+</Project>

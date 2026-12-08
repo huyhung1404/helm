@@ -28,6 +28,8 @@
     <ProjectReference Include="..\Helm.Modules.Vault.UI\Helm.Modules.Vault.UI.csproj" />
     <ProjectReference Include="..\Helm.Modules.Notes.UI\Helm.Modules.Notes.UI.csproj" />
     <ProjectReference Include="..\Helm.Modules.Scratch.UI\Helm.Modules.Scratch.UI.csproj" />
+    <!-- A tool package: the Gallery shows its real view like a built-in tool's. -->
+    <ProjectReference Include="..\..\tools\Flow\Helm.Tools.Flow\Helm.Tools.Flow.csproj" />
     <ProjectReference Include="..\Helm.Modules.Habits.UI\Helm.Modules.Habits.UI.csproj" />
     <ProjectReference Include="..\Helm.Modules.Missions.UI\Helm.Modules.Missions.UI.csproj" />
     <ProjectReference Include="..\Helm.Modules.WindowZones.UI\Helm.Modules.WindowZones.UI.csproj" />

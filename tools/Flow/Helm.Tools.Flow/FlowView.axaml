@@ -1,0 +1,293 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:vm="using:Helm.Tools.Flow"
+             x:Class="Helm.Tools.Flow.FlowView"
+             x:DataType="vm:FlowViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Margin" Value="2,4,0,0" />
+        </Style>
+        <Style Selector="Border.newmark">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <!-- A node listed on Now: kind · branch · when, then its line -->
+        <DataTemplate DataType="vm:NowNode">
+            <Button Classes="glass" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,9" Margin="0,0,0,6"
+                    Click="NowNode_Click" AutomationProperties.Name="{Binding Title}">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Meta}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Panel>
+        <core:Backdrop />
+        <Grid x:Name="Page" RowDefinitions="Auto,Auto,*" Margin="40,28,40,24">
+
+            <!-- Which flow -->
+            <StackPanel Grid.Row="0" Spacing="0">
+                <Grid x:Name="TopBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
+                               IsVisible="{Binding CountsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <Border x:Name="StateTabs" Grid.Column="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left" IsVisible="{Binding HasFlows}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <RadioButton Classes="seg" GroupName="FlowState" Content="Active" IsChecked="{Binding !ShowDone}" />
+                            <RadioButton Classes="seg" GroupName="FlowState" Content="Done" IsChecked="{Binding ShowDone}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- First run: what a flow is, one button -->
+                <Border Classes="glass hero enter" IsVisible="{Binding HasNoFlows}" Margin="0,28,0,0" Padding="28,26">
+                    <StackPanel Spacing="18">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="START HERE" />
+                            <TextBlock Text="Come back to any piece of work and know where it stands" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <UniformGrid x:Name="FirstRunSteps" Columns="3">
+                            <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="eyebrow" Text="1" />
+                                    <TextBlock Text="Start a flow" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="One per problem you are working through." />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="eyebrow" Text="2" />
+                                    <TextBlock Text="Let it flow" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="What got done, ideas, decisions, branches you try. Claude writes too." />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="eyebrow" Text="3" />
+                                    <TextBlock Text="Come back" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Now shows where you stopped; the waterfall shows how you got there." />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <StackPanel Spacing="8">
+                            <TextBox Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="The problem, in a few words" AutomationProperties.Name="New flow's title" />
+                            <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="What started it (optional)" AutomationProperties.Name="What started it" />
+                            <TextBox Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Projects, comma separated: Helm, iKame (optional)" AutomationProperties.Name="Project tags" />
+                        </StackPanel>
+                        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CreateFlowCommand}" AutomationProperties.Name="Start my first flow">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <TextBlock Text="Start my first flow" Foreground="{DynamicResource HelmPillForeground}" />
+                                <ic:SymbolIcon Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel IsVisible="{Binding HasFlows}">
+                    <!-- All flows of this tab in one row, the open one highlighted -->
+                    <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,18,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,6">
+                            <ItemsControl ItemsSource="{Binding Flows}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:FlowCard">
+                                        <Button Classes="glass" Classes.selected="{Binding IsSelected}" MinWidth="170" MaxWidth="260" Padding="12,10"
+                                                Click="Flow_Click" AutomationProperties.Name="{Binding Title}">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0" Background="{DynamicResource HelmGlassHover}"
+                                                        BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1">
+                                                    <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource HelmEyebrow}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="ghost" MinHeight="56" Click="NewFlow_Click" IsVisible="{Binding !ShowDone}" AutomationProperties.Name="New flow">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="14" /><TextBlock Text="New flow" /></StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- A new flow: its title, what started it, its projects -->
+                    <Border x:Name="NewFlowBox" Classes="glass" Margin="0,8,0,0" IsVisible="False" core:Motion.EnterOnShow="True" core:Motion.FromTop="True">
+                        <StackPanel Spacing="8">
+                            <TextBox x:Name="NewFlowTitle" Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="The problem, in a few words — press Enter"
+                                     AutomationProperties.Name="New flow's title">
+                                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CreateFlowCommand}" /></TextBox.KeyBindings>
+                            </TextBox>
+                            <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="8">
+                                <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="What started it (optional)" AutomationProperties.Name="What started it" />
+                                <TextBox Grid.Column="1" Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Projects (optional)" AutomationProperties.Name="Project tags" />
+                                <Button Grid.Column="2" Classes="pill" Content="Start" Command="{Binding CreateFlowCommand}" Click="Created_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- The open flow -->
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,18,0,12" IsVisible="{Binding HasFlow}">
+                        <StackPanel>
+                            <TextBlock Classes="display" Text="{Binding Title}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="{Binding Summary}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                            <Button Classes="ghost" Command="{Binding CompleteFlowCommand}" IsVisible="{Binding CanWrite}" ToolTip.Tip="Finish this flow: it moves to Done and can be reopened"
+                                    AutomationProperties.Name="Finish this flow">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="14" /><TextBlock Classes="label" Text="Finish" /></StackPanel>
+                            </Button>
+                            <Button Classes="pill" Command="{Binding ReopenFlowCommand}" IsVisible="{Binding IsDone}" AutomationProperties.Name="Reopen this flow">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" FontSize="14" Foreground="{DynamicResource HelmPillForeground}" /><TextBlock Text="Reopen" Foreground="{DynamicResource HelmPillForeground}" /></StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Foreground="{DynamicResource HelmDanger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- A phone: Now and the waterfall take turns -->
+            <Border x:Name="PhoneTabs" Grid.Row="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left" Margin="0,0,0,10" IsVisible="False">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <RadioButton x:Name="NowTab" Classes="seg" GroupName="FlowPart" Content="Now" IsChecked="True" IsCheckedChanged="Part_Changed" />
+                    <RadioButton x:Name="WaterfallTab" Classes="seg" GroupName="FlowPart" Content="Waterfall" IsCheckedChanged="Part_Changed" />
+                </StackPanel>
+            </Border>
+
+            <!-- Now beside the waterfall: both matter as much -->
+            <Grid x:Name="Body" Grid.Row="2" ColumnDefinitions="360,*" RowDefinitions="*" ColumnSpacing="22" IsVisible="{Binding HasFlow}">
+
+                <!-- NOW: add, then where it stands -->
+                <ScrollViewer x:Name="NowPart" Padding="0,0,14,14" core:ScrollFade.Enabled="True">
+                    <StackPanel Spacing="10">
+                        <!-- Add: a kind, a line, Enter -->
+                        <Border Classes="glass" Padding="12,10" IsVisible="{Binding CanWrite}">
+                            <StackPanel Spacing="8">
+                                <ItemsControl ItemsSource="{Binding Kinds}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="vm:KindOption">
+                                            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" MinHeight="30" Padding="10,4" Margin="0,0,6,6"
+                                                    Command="{Binding $parent[UserControl].((vm:FlowViewModel)DataContext).PickKindCommand}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox x:Name="AddBox" Classes="bare" Text="{Binding NewText}" PlaceholderText="{Binding AddPlaceholder}" TextWrapping="Wrap"
+                                             VerticalAlignment="Center" AutomationProperties.Name="Add to the flow">
+                                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /></TextBox.KeyBindings>
+                                    </TextBox>
+                                    <Button Grid.Column="1" Classes="pill" Width="40" Height="40" MinHeight="40" Padding="0" Command="{Binding AddCommand}" AutomationProperties.Name="Add">
+                                        <ic:SymbolIcon Symbol="Add" FontSize="18" Foreground="{DynamicResource HelmPillForeground}" />
+                                    </Button>
+                                </Grid>
+                                <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{Binding LiveBranches}" SelectedItem="{Binding NewBranch}"
+                                          IsVisible="{Binding HasManyBranches}" AutomationProperties.Name="On which branch" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- What others (Claude) wrote since the last look -->
+                        <Border Classes="newmark" Padding="12,10" IsVisible="{Binding HasNew}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="eyebrow" Text="{Binding NewLine, Converter={x:Static core:UpperCase.Instance}}" />
+                                <ItemsControl ItemsSource="{Binding NowNew}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Classes="eyebrow section" Text="LIVE BRANCHES" />
+                        <ItemsControl ItemsSource="{Binding NowBranches}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:NowBranch">
+                                    <Button Classes="glass" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,10" Margin="0,0,0,8"
+                                            Click="Branch_Click" AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel Spacing="3">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Text="{Binding State}" Classes="muted" FontSize="12" Margin="8,0,0,0" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Last}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding When}" Classes="muted" FontSize="12" />
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasNext}" Margin="0,2,0,0">
+                                                <ic:SymbolIcon Symbol="ArrowRight" FontSize="13" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Next}" Foreground="{DynamicResource HelmEyebrow}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Classes="eyebrow section" Text="WAITING FOR AN ANSWER" IsVisible="{Binding HasOpen}" />
+                        <ItemsControl ItemsSource="{Binding NowOpen}" IsVisible="{Binding HasOpen}" />
+
+                        <TextBlock Classes="eyebrow section" Text="LATEST DECISIONS" IsVisible="{Binding HasDecisions}" />
+                        <ItemsControl ItemsSource="{Binding NowDecisions}" IsVisible="{Binding HasDecisions}" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- THE WATERFALL: the whole way, top to bottom -->
+                <Border x:Name="WaterfallPart" Grid.Column="1" Classes="glass" Padding="0">
+                    <Grid RowDefinitions="Auto,*">
+                        <StackPanel Spacing="8" Margin="14,12,14,6">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Full" IsChecked="{Binding !IsSkeleton}" ToolTip.Tip="Every node" />
+                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Skeleton" IsChecked="{Binding IsSkeleton}"
+                                                     ToolTip.Tip="Only the backbone: forks, merges, decisions, dropped branches" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Classes="glass" Padding="10,0,6,0" CornerRadius="10" BoxShadow="">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
+                                        <ic:SymbolIcon Symbol="Search" FontSize="14" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1" Classes="bare" core:TypingText.Text="{Binding Query}" PlaceholderText="Find in this flow" VerticalAlignment="Center"
+                                                 AutomationProperties.Name="Find in this flow">
+                                            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding NextHitCommand}" /></TextBox.KeyBindings>
+                                        </TextBox>
+                                        <TextBlock Grid.Column="2" Text="{Binding SearchLine}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                                        <Button Grid.Column="3" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding PreviousHitCommand}" AutomationProperties.Name="Previous match"
+                                                IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronUp" FontSize="12" /></Button>
+                                        <Button Grid.Column="4" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding NextHitCommand}" AutomationProperties.Name="Next match"
+                                                IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronDown" FontSize="12" /></Button>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                            <WrapPanel>
+                                <ToggleButton x:Name="DecisionsFilter" Classes="chip" Content="Decisions" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Only decisions" />
+                                <ToggleButton x:Name="DroppedFilter" Classes="chip" Content="Dropped" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Only the branches set aside, with why" />
+                                <ToggleButton x:Name="OpenFilter" Classes="chip" Content="Open" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Only open questions and left-off thoughts" />
+                                <Button Classes="chip" MinHeight="30" Padding="10,4" Command="{Binding ClearPathCommand}" IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Content="Show all again" AutomationProperties.Name="Show all again" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <ScrollViewer x:Name="WaterfallScroller" Grid.Row="1" Padding="0,0,14,0" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True">
+                            <vm:WaterfallCanvas x:Name="Waterfall" Layout="{Binding Layout}" Path="{Binding Path}" FocusNode="{Binding FocusNode, Mode=TwoWay}"
+                                                Hits="{Binding Hits}" NewSince="{Binding NewSince}" AutomationProperties.Name="The flow's waterfall" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Panel>
+</UserControl>
