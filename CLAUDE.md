@@ -35,6 +35,7 @@
   the tool's data that never syncs); never against real data.
 - A package tool's folder has a `tool.json` (id, version, projects). Release it with the DEV band's Release… or a tag
   `tool/<id>/v<version>` (CI: `tool-release.yml`, approval in Actions, preview first; `tool-promote.yml` makes it
-  stable). Never put a tool package in a Helm `v*` release, and never mark the release `tools` as latest.
+  stable). Packages and the index live on the branch `tool-packages` (CI writes it; releases are immutable). Never
+  put a tool package in a GitHub release.
 - A test Helm: `--no-elevate --allow-multiple --data-dir <scratch> --test-offscreen`, with only the tool under test
   turned on in `<scratch>/settings/general.json` (a fresh data folder turns every tool on, Keyboard's hook included).

@@ -9,7 +9,7 @@ public sealed record ToolIndexEntry(string Version, string Url, string Sha256, s
 
 /// <summary>
 /// The tools CI released (docs/tool-packages.md §2): for each tool and platform, the newest version on each channel.
-/// Kept as tool-index.json on the GitHub release "tools", with tool-index.json.sig, signed with the release key. Helm
+/// Kept as tool-index.json on the branch "tool-packages", with tool-index.json.sig, signed with the release key. Helm
 /// trusts it only when the signature checks out, and never takes an index older than one it saw.
 /// </summary>
 public sealed class ToolIndex

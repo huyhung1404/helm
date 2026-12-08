@@ -4,8 +4,9 @@ name: Tool release
 # band's Release does it). The tool's folder has a tool.json whose id and version match the tag.
 # 1. build: builds the tool for Windows and Android, runs its tests and the SDK check (no Helm build).
 # 2. publish: in the "release" environment (waits for the owner's approval; holds HELM_TOOL_SIGNING_KEY) signs both
-#    packages, uploads them to the GitHub release "tools" and lists them in its tool-index.json as the preview version.
-# The release "tools" is a pre-release that is never "latest": Helm's own updater reads releases/latest.
+#    packages, commits them to the branch "tool-packages" (packages/) and lists them in its tool-index.json (signed) as
+#    the preview version. Helm reads that branch through raw.githubusercontent.com. Not a GitHub release: releases are
+#    immutable once published, and Helm's own updater reads the latest release.
 on:
   push:
     tags: ['tool/*/v*']
@@ -134,25 +135,24 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "pack $platform failed" }
           }
 
-      - name: Publish to the release "tools" and list in the index
+      - name: Commit to the branch tool-packages and list in the index
         shell: pwsh
         run: |
-          gh release view tools --repo $env:REPO *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create tools --repo $env:REPO --prerelease --latest=false --title "Tool packages" `
-              --notes "Helm's tool packages and tool-index.json (docs/tool-packages.md). Not a Helm release."
-            if ($LASTEXITCODE -ne 0) { throw "could not create the release 'tools'" }
-          }
-          New-Item -ItemType Directory -Force index | Out-Null
-          gh release download tools --repo $env:REPO --pattern tool-index.json --dir index --clobber 2>$null
-          $global:LASTEXITCODE = 0
-          gh release upload tools (Get-ChildItem packages/*.zip).FullName --repo $env:REPO --clobber
-          if ($LASTEXITCODE -ne 0) { throw "upload failed" }
-          foreach ($zip in Get-ChildItem packages/*.zip) {
-            dotnet out/toolpack/helm-toolpack.dll index-add --index index/tool-index.json --zip $zip.FullName --channel preview `
-              --url "https://github.com/$env:REPO/releases/download/tools/$($zip.Name)"
+          $raw = "https://raw.githubusercontent.com/$env:REPO/tool-packages"
+          git init -q store
+          Set-Location store
+          git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
+          git fetch -q --depth 1 origin tool-packages 2>$null
+          if ($LASTEXITCODE -eq 0) { git checkout -q -b tool-packages FETCH_HEAD } else { git checkout -q --orphan tool-packages }
+          New-Item -ItemType Directory -Force packages | Out-Null
+          foreach ($zip in Get-ChildItem ../packages/*.zip) {
+            Copy-Item $zip.FullName "packages/$($zip.Name)" -Force
+            dotnet ../out/toolpack/helm-toolpack.dll index-add --index tool-index.json --zip "packages/$($zip.Name)" --channel preview `
+              --url "$raw/packages/$($zip.Name)"
             if ($LASTEXITCODE -ne 0) { throw "index-add $($zip.Name) failed" }
           }
-          gh release upload tools index/tool-index.json index/tool-index.json.sig --repo $env:REPO --clobber
-          if ($LASTEXITCODE -ne 0) { throw "index upload failed" }
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "tool: $env:ID $env:VERSION (preview)"
+          git push -q origin tool-packages
+          if ($LASTEXITCODE -ne 0) { throw "push to tool-packages failed" }
           Write-Host "$env:ID $env:VERSION is the preview version. Promote it to stable with the 'Tool promote' workflow."

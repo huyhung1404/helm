@@ -144,7 +144,7 @@ for rollback.
 
 ### Updates
 
-- CI keeps one signed **index** (`tool-index.json` on a fixed GitHub release `tools`): the latest version of each tool
+- CI keeps one signed **index** (`tool-index.json` on the branch `tool-packages`, see "P2 as built"): the latest version of each tool
   per channel and platform, with the package URL and hash. Helm reads it at start and every 6 hours (one request),
   as the Helm updater does.
 - Channels per device, reusing Helm's update channel setting: **Preview** (PC by default) gets every approved tool
@@ -299,17 +299,19 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
   (Windows runner) builds the Windows and Android projects in Release, runs the tests, runs the SDK check
   (`helm-toolpack check`: the tool's own assemblies may use only Helm.Sdk and Helm.Ui of Helm's); job *publish* (the
   `release` environment: approval + `HELM_TOOL_SIGNING_KEY`) packs and signs both platforms, uploads
-  `<id>-<version>-<platform>.zip` to the GitHub release **`tools`** and lists them in its `tool-index.json` (+ `.sig`)
+  `<id>-<version>-<platform>.zip` to the branch **`tool-packages`** and lists them in its `tool-index.json` (+ `.sig`)
   as the **preview** version. `tool-promote.yml` (by hand: id, version) makes a preview version stable. `ci.yml`
   ignores `tool/**` and `tools` tags. One writer of the index at a time (`concurrency: tool-index`).
-- **The release `tools`** is a pre-release created with `--latest=false`: Helm's Windows updater reads
-  `releases/latest/download/` (Stable) and Velopack's GitHub source lists the newest releases (Preview), so tool
-  packages never sit in a Helm release's place. All tool versions are assets of that one release.
+- **The branch `tool-packages`** (orphan, written only by CI as github-actions[bot]) holds `packages/<id>-<version>-<platform>.zip`,
+  `tool-index.json` and `tool-index.json.sig`; Helm reads it through `raw.githubusercontent.com` (no API, no rate
+  limit; the CDN may lag a few minutes). Not a GitHub release: the repository has **immutable releases** (a published
+  release takes no new assets, which broke the first design, a fixed release `tools`, on its first run), and Helm's
+  own updater reads the latest release. `ci.yml` does not run on that branch.
 - **`tool-index.json`** (`ToolIndex`): tool → platform → `preview`/`stable` → version, url, sha256 of the zip, sdk,
   commit, builtAt; signed with the release key (`<index>.sig`). Helm refuses an index that does not verify or is older
   than one it saw (`tool-packages/index-seen.txt`).
 - **Updates in Helm** (`ToolUpdater`, both platforms): 30 s after start, then every 6 hours, reads
-  `https://github.com/huyhung1404/helm/releases/download/tools/tool-index.json` (no API: no rate limit;
+  `https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/tool-index.json` (no API: no rate limit;
   `HELM_TOOL_INDEX` = another URL or a local file, for test rigs). The channel is Helm's own update channel: Stable
   installs stable versions, Preview the newer of preview and stable. Installs what is newer than every installed
   version, not set aside here, and needs no newer SDK (else a note "needs a newer Helm"); also new tools (they join
@@ -337,8 +339,9 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
 2. Same environment → **Deployment branches and tags** → add the tag pattern `tool/*/v*` and the branch `main` (Tool
    promote runs from main). Keep `v*` and the required reviewer.
 3. First real run: tag the sample, `git tag tool/hello/v0.1.0 && git push origin tool/hello/v0.1.0`, approve the run.
-   The release `tools` appears with `hello-0.1.0-*.zip` and `tool-index.json`. Devices on Preview install Hello;
-   Stable devices only after Tool promote.
+   The branch `tool-packages` appears with `packages/hello-0.1.0-*.zip` and `tool-index.json`. Devices on Preview
+   install Hello; Stable devices only after Tool promote. (Helm 0.104.0 still looked for a release `tools`: tool
+   updates work from 0.105.0.)
 
 ### Trying a package by hand
 

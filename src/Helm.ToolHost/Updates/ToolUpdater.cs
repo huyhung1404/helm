@@ -17,14 +17,16 @@ public interface IToolIndexSource
 }
 
 /// <summary>
-/// The index on GitHub (the release "tools" of Helm's repository), through github.com download links: no API, so no
-/// rate limit. HELM_TOOL_INDEX points at another index (a URL, or a local file whose packages are local files too).
+/// The index on GitHub: the branch "tool-packages" of Helm's repository, which only CI writes (the index and the
+/// packages), read through raw.githubusercontent.com: no API, so no rate limit. Not a GitHub release: the repository's
+/// releases are immutable once published, and Helm's own updater reads the latest release. HELM_TOOL_INDEX points at
+/// another index (a URL, or a local file whose packages are local files too).
 /// </summary>
 public sealed class GitHubToolIndexSource(HttpClient http) : IToolIndexSource
 {
     public const string Repository = "huyhung1404/helm";
-    public const string ReleaseTag = "tools";
-    public static readonly string DefaultIndexUrl = $"https://github.com/{Repository}/releases/download/{ReleaseTag}/tool-index.json";
+    public const string Branch = "tool-packages";
+    public static readonly string DefaultIndexUrl = $"https://raw.githubusercontent.com/{Repository}/{Branch}/tool-index.json";
 
     public static string IndexUrl => Environment.GetEnvironmentVariable("HELM_TOOL_INDEX") is { Length: > 0 } custom ? custom : DefaultIndexUrl;
 

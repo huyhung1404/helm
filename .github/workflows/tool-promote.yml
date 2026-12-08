@@ -41,10 +41,15 @@ jobs:
         shell: pwsh
         run: |
           dotnet build src/Helm.ToolPack/Helm.ToolPack.csproj -c Release -o out/toolpack
-          New-Item -ItemType Directory -Force index | Out-Null
-          gh release download tools --repo $env:REPO --pattern tool-index.json --dir index --clobber
-          if ($LASTEXITCODE -ne 0) { throw "no tool-index.json on the release 'tools'" }
-          dotnet out/toolpack/helm-toolpack.dll index-promote --index index/tool-index.json --id "${{ github.event.inputs.id }}" --version "${{ github.event.inputs.version }}"
+          git init -q store
+          Set-Location store
+          git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
+          git fetch -q --depth 1 origin tool-packages
+          if ($LASTEXITCODE -ne 0) { throw "no branch tool-packages yet: release a tool first" }
+          git checkout -q -b tool-packages FETCH_HEAD
+          dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id "${{ github.event.inputs.id }}" --version "${{ github.event.inputs.version }}"
           if ($LASTEXITCODE -ne 0) { throw "promote failed" }
-          gh release upload tools index/tool-index.json index/tool-index.json.sig --repo $env:REPO --clobber
-          if ($LASTEXITCODE -ne 0) { throw "index upload failed" }
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "tool: ${{ github.event.inputs.id }} ${{ github.event.inputs.version }} (stable)"
+          git push -q origin tool-packages
+          if ($LASTEXITCODE -ne 0) { throw "push to tool-packages failed" }
