@@ -16,6 +16,8 @@ public sealed class ModulePageTemplate : IDataTemplate
         if (param is not ModulePage page) return null;
         try
         {
+            // A packaged tool makes its page itself (it comes from the tool's own load context).
+            if (page.Module is Helm.Core.Modules.IPageFactory factory) return factory.CreatePage();
             return (Control)App.Services.GetRequiredService(page.PageType);
         }
         catch (Exception ex)

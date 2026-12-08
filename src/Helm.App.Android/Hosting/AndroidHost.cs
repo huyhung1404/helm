@@ -46,6 +46,8 @@ internal static class AndroidHost
 
         // Tools — the Android list (see AndroidModules.cs).
         AndroidModules.Register(services);
+        // Tools from packages (docs/tool-packages.md): installed ones, after what waits in the inboxes.
+        PackagedTools.Register(services, paths);
 
         // Helm's old AI records on the sync server: still known to sync, read by nothing.
         services.AddLeftoverAiCollections();

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Helm.Tools.Hello.HelloView">
   <StackPanel Margin="24" Spacing="12">
-    <TextBlock Text="Hello from a tool package" FontSize="24" FontWeight="SemiBold" />
+    <TextBlock Text="Hello from a tool package" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
     <TextBlock x:Name="Where" Opacity="0.7" />
     <TextBlock x:Name="Opened" />
     <StackPanel Orientation="Horizontal" Spacing="12">

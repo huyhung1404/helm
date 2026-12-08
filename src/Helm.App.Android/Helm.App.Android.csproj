@@ -61,6 +61,35 @@
     <AndroidEnvironment Include="$(HelmAndroidEnvFile)" />
   </ItemGroup>
 
+  <!-- Tool packages (docs/tool-packages.md) may use any part of the SDK set, so a Release build keeps it whole instead
+       of trimming it down to what Helm itself uses (measured 2026-12-08: about +5 MB per APK). A library added to the
+       SDK set is added here too. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Helm.Sdk" RootMode="All" />
+    <TrimmerRootAssembly Include="Helm.Ui" RootMode="All" />
+    <TrimmerRootAssembly Include="Helm.Core" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Base" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Controls" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Markup" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Markup.Xaml" RootMode="All" />
+    <TrimmerRootAssembly Include="Avalonia.Themes.Fluent" RootMode="All" />
+    <TrimmerRootAssembly Include="CommunityToolkit.Mvvm" RootMode="All" />
+    <TrimmerRootAssembly Include="FluentIcons.Avalonia" RootMode="All" />
+    <TrimmerRootAssembly Include="FluentIcons.Common" RootMode="All" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.DependencyInjection.Abstractions" RootMode="All" />
+    <TrimmerRootAssembly Include="Microsoft.Extensions.Logging.Abstractions" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Runtime" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Collections" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Linq" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Runtime.Numerics" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Text.RegularExpressions" RootMode="All" />
+    <TrimmerRootAssembly Include="System.IO.Compression" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Formats.Tar" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Text.Json" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Net.Http" RootMode="All" />
+  </ItemGroup>
+
   <ItemGroup>
     <AndroidResource Include="..\Helm.App\Assets\helm.png" Link="Resources\drawable\icon.png" />
     <AvaloniaResource Include="..\Helm.App\Assets\helm.png" Link="Assets\helm.png" />
@@ -86,6 +115,7 @@
     <ProjectReference Include="..\Helm.Modules.Vault.Android\Helm.Modules.Vault.Android.csproj" />
     <ProjectReference Include="..\Helm.Shell\Helm.Shell.csproj" />
     <ProjectReference Include="..\Helm.Shell.UI\Helm.Shell.UI.csproj" />
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
     <ProjectReference Include="..\Helm.Modules.Tracker.Android\Helm.Modules.Tracker.Android.csproj" />
     <ProjectReference Include="..\Helm.Modules.Vocab.Android\Helm.Modules.Vocab.Android.csproj" />
     <ProjectReference Include="..\Helm.Modules.Missions.Android\Helm.Modules.Missions.Android.csproj" />
