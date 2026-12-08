@@ -23,6 +23,8 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Home", "All clear", "Home", _ => HomeDemo.Home(HomeStage.AllClear), Framed: false),
         new("General", "PC", "General", _ => HomeDemo.General(desktop: true), Framed: false),
         new("General", "Phone", "General", _ => HomeDemo.General(desktop: false), Framed: false),
+        new("General", "Updates (PC)", "General", _ => HomeDemo.General(desktop: true, section: "updates"), Framed: false),
+        new("General", "Updates (phone)", "General", _ => HomeDemo.General(desktop: false, section: "updates"), Framed: false),
         new("Tracker", "With tasks", "Tracker", m => Tracker(m, seed: true), Framed: false),
         new("Tracker", "First run", "Tracker", m => Tracker(m, seed: false), Framed: false),
         new("Vault", "Unlocked", "Vault", m => VaultDemo.Create(m, VaultStage.Items), Framed: false),

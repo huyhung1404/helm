@@ -89,11 +89,41 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
     public void OpenTool(string id) => services.GetRequiredService<IShellNavigation>().ShowTool(id);
 }
 
-/// <summary>General → Tools' tool packages part.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper developer) : Helm.General.IGeneralPackagesPart
+/// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>
+internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper developer,
+    IServiceProvider services) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog, updater, developer);
+    public object? CreateView() => ToolPackagesView.Create(catalog, developer);
+
+    public Helm.General.IToolUpdates? Updates { get; } =
+        new PackagedToolUpdates(updater, () => services.GetRequiredService<Helm.App.Shell.ShellController>().RestartAsync());
 }
+
+/// <summary>The tool updates as General → Updates shows them.</summary>
+internal sealed class PackagedToolUpdates(Helm.ToolHost.Updates.ToolUpdater updater, Func<Task>? restart) : Helm.General.IToolUpdates
+{
+    public IReadOnlyList<Helm.General.ToolUpdateLine> Lines =>
+        updater.Status().Select(s => new Helm.General.ToolUpdateLine(s.Name, s.Line, s.WaitsForRestart, s.IsProblem)).ToList();
+
+    public DateTimeOffset? LastChecked => updater.LastChecked;
+
+    public string? LastError => updater.LastError;
+
+    public string Channel => updater.Channel;
+
+    public bool CanRestart => restart is not null;
+
+    public async Task CheckAsync() => await updater.CheckAsync(CancellationToken.None).ConfigureAwait(true);
+
+    public Task RestartAsync() => restart?.Invoke() ?? Task.CompletedTask;
+
+    public event EventHandler? Changed
+    {
+        add => updater.Changed += value;
+        remove => updater.Changed -= value;
+    }
+}
+
 
 /// <summary>Helm.ToolIcons' picture of a built-in tool, else the module's own (a packaged tool's).</summary>
 internal sealed class PackageAwareToolIcons(IServiceProvider services) : Helm.Home.IToolIcons

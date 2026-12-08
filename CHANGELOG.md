@@ -3,6 +3,17 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- **Tool updates are in General → Updates**, under Helm's own update: each tool's version, a new one waiting for a
+  restart, when Helm last checked, "Check now", and on a PC "Restart Helm" when a new tool or version is waiting.
+  General → Tools keeps the installed tools (versions, going back to the one before, developer mode).
+
+### Fixed
+- "Restart Helm to add it" no longer disappears after the next check for updates (6 hours later) while the new tool
+  is still waiting.
+
 ## [0.105.0] - 2026-12-08
 
 ### Fixed

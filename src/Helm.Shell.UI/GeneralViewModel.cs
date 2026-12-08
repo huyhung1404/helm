@@ -197,6 +197,18 @@ public sealed partial class GeneralViewModel : ObservableObject
         OnPropertyChanged(nameof(HasPackages));
     }
 
+    /// <summary>General → Updates, under Helm's update: the tool packages' updates; null when this device has none.</summary>
+    public ToolUpdatesCard? ToolUpdates { get; private set; }
+
+    public bool HasToolUpdates => ToolUpdates is not null;
+
+    public void AttachToolUpdates(IToolUpdates? updates)
+    {
+        ToolUpdates = updates is null ? null : new ToolUpdatesCard(updates);
+        OnPropertyChanged(nameof(ToolUpdates));
+        OnPropertyChanged(nameof(HasToolUpdates));
+    }
+
     public ObservableCollection<HomeTool> Tools { get; } = [];
 
     public ObservableCollection<SyncTarget> SyncTargets { get; } = [];

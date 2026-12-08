@@ -117,8 +117,37 @@ internal sealed class AndroidToolShell(IServiceProvider services, ILogger<Androi
     });
 }
 
-/// <summary>General → Tools' tool packages part.</summary>
+/// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>
 internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog, updater);
+    public object? CreateView() => ToolPackagesView.Create(catalog);
+
+    // A phone applies new versions when Helm next opens: no restart button.
+    public Helm.General.IToolUpdates? Updates { get; } = new PackagedToolUpdates(updater, restart: null);
 }
+
+/// <summary>The tool updates as General → Updates shows them.</summary>
+internal sealed class PackagedToolUpdates(Helm.ToolHost.Updates.ToolUpdater updater, Func<Task>? restart) : Helm.General.IToolUpdates
+{
+    public IReadOnlyList<Helm.General.ToolUpdateLine> Lines =>
+        updater.Status().Select(s => new Helm.General.ToolUpdateLine(s.Name, s.Line, s.WaitsForRestart, s.IsProblem)).ToList();
+
+    public DateTimeOffset? LastChecked => updater.LastChecked;
+
+    public string? LastError => updater.LastError;
+
+    public string Channel => updater.Channel;
+
+    public bool CanRestart => restart is not null;
+
+    public async Task CheckAsync() => await updater.CheckAsync(CancellationToken.None).ConfigureAwait(true);
+
+    public Task RestartAsync() => restart?.Invoke() ?? Task.CompletedTask;
+
+    public event EventHandler? Changed
+    {
+        add => updater.Changed += value;
+        remove => updater.Changed -= value;
+    }
+}
+

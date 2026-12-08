@@ -10,8 +10,10 @@ namespace Helm.ToolHost;
 
 /// <summary>A packaged tool as General → Tools lists it.</summary>
 /// <param name="Development">It runs a developer-mode build of its source.</param>
+/// <param name="Version">The version in use from Helm's next start (the store's current one).</param>
+/// <param name="Running">The version running now (null: not loaded this run).</param>
 public sealed record ToolCatalogEntry(string Id, string Name, string? Version, IReadOnlyList<string> Versions, string? PreviousVersion, string? Problem,
-    bool Loaded, bool Development = false);
+    bool Loaded, bool Development = false, string? Running = null);
 
 /// <summary>The packaged tools of this run: what loaded, what did not and why, and the versions to fall back to.</summary>
 public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<string, ToolSlot> slots, IReadOnlyDictionary<string, string> loadProblems)
@@ -29,7 +31,7 @@ public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<stri
             loadProblems.TryGetValue(e.Id, out var problem);
             var tool = slot?.Current;
             return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem,
-                tool is not null, tool?.IsDevelopment == true);
+                tool is not null, tool?.IsDevelopment == true, tool is { IsDevelopment: false } ? tool.Version : null);
         }).ToList();
         // Tools that are only a developer-mode build (no package installed).
         foreach (var slot in Slots.Values.Where(s => entries.All(e => e.Id != s.Id)))

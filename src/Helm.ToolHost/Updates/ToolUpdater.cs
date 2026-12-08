@@ -7,6 +7,11 @@ namespace Helm.ToolHost.Updates;
 /// <summary>What one update check found for a tool.</summary>
 public sealed record ToolUpdatePlan(string Id, ToolIndexEntry Entry);
 
+/// <summary>A packaged tool's line in General → Updates.</summary>
+/// <param name="WaitsForRestart">A new tool or version is installed and runs once Helm restarts (or its page reloads).</param>
+/// <param name="IsProblem">An update failed, needs a newer Helm, or the tool has no usable version.</param>
+public sealed record ToolUpdateStatus(string Id, string Name, string Line, bool WaitsForRestart, bool IsProblem);
+
 /// <summary>Where the index and the packages come from; tests and test rigs give their own.</summary>
 public interface IToolIndexSource
 {
@@ -94,6 +99,40 @@ public sealed class ToolUpdater : IDisposable
     public string? Note(string id)
     {
         lock (_notes) return _notes.GetValueOrDefault(id);
+    }
+
+    /// <summary>The channel read at each check: Helm's own ("stable" or "preview").</summary>
+    public string Channel => _channel();
+
+    /// <summary>
+    /// Each packaged tool's update state, for General → Updates: the version running, one waiting for a restart (a new
+    /// tool, or a new version not swapped in), or what went wrong. Worked out from what is installed, so it still holds
+    /// after later checks.
+    /// </summary>
+    public IReadOnlyList<ToolUpdateStatus> Status()
+    {
+        var list = new List<ToolUpdateStatus>();
+        foreach (var e in _runtime.Catalog.Entries().OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var note = Note(e.Id);
+            ToolUpdateStatus status;
+            if (e.Development)
+                status = new(e.Id, e.Name, "Developer mode: updates wait until it is turned off.", false, false);
+            else if (e.Version is null || e.Problem is not null && !e.Loaded)
+                status = new(e.Id, e.Name, e.Problem ?? "No usable version.", false, true);
+            else if (!e.Loaded)
+                status = new(e.Id, e.Name, $"Version {e.Version} installed: restart Helm to add it.", true, false);
+            else if (e.Running is { } running && running != e.Version)
+                status = new(e.Id, e.Name, _swapInPlace
+                    ? $"Version {e.Version} is ready: Reload on its page, or restart Helm."
+                    : $"Version {e.Version} is ready: restart Helm to use it.", true, false);
+            else if (note is not null && (note.Contains("did not install", StringComparison.Ordinal) || note.Contains("needs a newer Helm", StringComparison.Ordinal)))
+                status = new(e.Id, e.Name, $"Version {e.Version} · {note}", false, true);
+            else
+                status = new(e.Id, e.Name, LastChecked is null ? $"Version {e.Version}" : $"Version {e.Version} · up to date", false, false);
+            list.Add(status);
+        }
+        return list;
     }
 
     private string StateFile => Path.Combine(_runtime.Catalog.Store.Root, "index-seen.txt");

@@ -78,7 +78,7 @@ internal static class HomeDemo
         return new HomeView(vm);
     }
 
-    public static Control General(bool desktop)
+    public static Control General(bool desktop, string? section = null)
     {
         var vm = new GeneralViewModel(new Host(), "v0.88.0", desktop)
         {
@@ -103,7 +103,33 @@ internal static class HomeDemo
         vm.Jobs.Add(new BackgroundJob("Tracker", "Due-date reminders, every 10 minutes", "Since 08:12", NoOp));
         if (desktop) vm.Jobs.Add(new BackgroundJob("Window Zones", "Listens for Ctrl+Alt+N", "Since 08:12", NoOp));
         vm.Section("updates").NeedsAttention = true;
+        vm.AttachToolUpdates(new FakeToolUpdates(desktop));
+        if (section is not null) vm.Selected = vm.Section(section);
         return new GeneralView(vm);
+    }
+
+    /// <summary>Two packaged tools: one up to date, one new version waiting for a restart.</summary>
+    private sealed class FakeToolUpdates(bool desktop) : IToolUpdates
+    {
+        public IReadOnlyList<ToolUpdateLine> Lines { get; } =
+        [
+            new("Flow", "Version 0.2.0 installed: restart Helm to use it.", WaitsForRestart: true, IsProblem: false),
+            new("Hello", "Version 0.1.0 · up to date", WaitsForRestart: false, IsProblem: false),
+        ];
+
+        public DateTimeOffset? LastChecked { get; } = DateTimeOffset.Now.AddMinutes(-12);
+
+        public string? LastError => null;
+
+        public string Channel => "preview";
+
+        public bool CanRestart => desktop;
+
+        public Task CheckAsync() => Task.Delay(600);
+
+        public Task RestartAsync() => Task.CompletedTask;
+
+        public event EventHandler? Changed { add { } remove { } }
     }
 
     private sealed class Host : IHomeHost, IGeneralHost

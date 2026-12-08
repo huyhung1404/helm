@@ -199,6 +199,26 @@ public sealed class ToolUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task General_Updates_keeps_saying_a_new_tool_waits_for_a_restart_after_later_checks()
+    {
+        var (updater, _, source) = Updater();
+        var zip = Package("flow", "0.3.0");
+        source.Files["https://x/flow.zip"] = zip;
+        source.Index = Signed(new ToolIndex().With("flow", "windows", ToolIndex.Stable,
+            new ToolIndexEntry("0.3.0", "https://x/flow.zip", ToolSignature.Sha256(zip), "1.0"), Now));
+
+        await updater.CheckAsync(CancellationToken.None);
+        // The next check finds nothing to install and clears its notes: the state comes from what is installed.
+        await updater.CheckAsync(CancellationToken.None);
+
+        var status = Assert.Single(updater.Status());
+        Assert.True(status.WaitsForRestart);
+        Assert.False(status.IsProblem);
+        Assert.Equal("Version 0.3.0 installed: restart Helm to add it.", status.Line);
+        Assert.Equal(ToolIndex.Stable, updater.Channel);
+    }
+
+    [Fact]
     public async Task A_download_that_does_not_match_the_index_is_refused()
     {
         var (updater, store, source) = Updater();

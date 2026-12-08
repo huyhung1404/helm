@@ -43,6 +43,10 @@
         <Style Selector="ToggleButton.chip">
             <Setter Property="Margin" Value="0,0,8,8" />
         </Style>
+        <!-- A tool update waiting for a restart -->
+        <Style Selector="TextBlock.accent">
+            <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
     </UserControl.Styles>
 
     <Panel>
@@ -234,6 +238,42 @@
                                         </StackPanel>
                                     </Grid>
                                     <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding UpdateAction}" Command="{Binding UpdateCommand}" />
+                                </StackPanel>
+                            </Border>
+                            <!-- Tools: the tool packages update on their own, on Helm's channel, without a Helm update -->
+                            <Border Classes="glass" IsVisible="{Binding HasToolUpdates}">
+                                <StackPanel Spacing="12" DataContext="{Binding ToolUpdates}" x:DataType="vm:ToolUpdatesCard">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <ic:SymbolIcon Symbol="AppsAddIn" IconVariant="Filled" FontSize="26" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Classes="head" Text="Tools" />
+                                            <TextBlock Classes="muted" Text="{Binding Summary}" Classes.late="{Binding SummaryIsProblem}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Lines}" IsVisible="{Binding HasLines}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ToolUpdateLine">
+                                                <Grid ColumnDefinitions="*" Margin="0,3">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Classes="secondary" Text="{Binding Line}" TextWrapping="Wrap"
+                                                                   Classes.late="{Binding IsProblem}" Classes.accent="{Binding WaitsForRestart}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="secondary" Text="{Binding CheckedLine}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="secondary" IsVisible="{Binding StartsNextTime}" TextWrapping="Wrap"
+                                               Text="New versions start the next time Helm opens." />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Classes="ghost" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Check now"
+                                                Command="{Binding CheckCommand}" AutomationProperties.Name="Check for tool updates" IsVisible="{Binding !CanRestartNow}" />
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Check now"
+                                                Command="{Binding CheckCommand}" AutomationProperties.Name="Check for tool updates" IsVisible="{Binding CanRestartNow}" />
+                                        <Button Classes="pill" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Restart Helm"
+                                                Command="{Binding RestartCommand}" AutomationProperties.Name="Restart Helm to use the new tools" IsVisible="{Binding CanRestartNow}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                             <Border Classes="glass">
