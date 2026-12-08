@@ -212,10 +212,54 @@ public sealed class ToolUpdateTests : IDisposable
         await updater.CheckAsync(CancellationToken.None);
 
         var status = Assert.Single(updater.Status());
-        Assert.True(status.WaitsForRestart);
-        Assert.False(status.IsProblem);
-        Assert.Equal("Version 0.3.0 installed: restart Helm to add it.", status.Line);
+        Assert.Equal(ToolUpdateState.WaitsForRestart, status.State);
+        Assert.Equal("0.3.0", status.Target);
+        Assert.Equal("Installed: restart Helm to add it.", status.Detail);
         Assert.Equal(ToolIndex.Stable, updater.Channel);
+    }
+
+    [Fact]
+    public async Task A_tool_that_does_not_update_on_its_own_is_offered_its_new_version_until_told_to_update()
+    {
+        var (updater, store, source) = Updater();
+        var zip = Package("flow", "0.3.0");
+        source.Files["https://x/flow.zip"] = zip;
+        source.Index = Signed(new ToolIndex().With("flow", "windows", ToolIndex.Stable,
+            new ToolIndexEntry("0.3.0", "https://x/flow.zip", ToolSignature.Sha256(zip), "1.0"), Now));
+        store.Install(Write("flow-0.2.0.zip", Package("flow", "0.2.0")));
+        updater.SetAutoUpdate("flow", false);
+
+        Assert.Empty(await updater.CheckAsync(CancellationToken.None));
+        Assert.Equal("0.2.0", Assert.Single(store.Entries()).Current);
+        var offered = Assert.Single(updater.Status());
+        Assert.Equal(ToolUpdateState.Available, offered.State);
+        Assert.Equal("0.3.0", offered.Target);
+        Assert.False(offered.AutoUpdate);
+
+        Assert.True(await updater.UpdateNowAsync("flow"));
+        Assert.Equal("0.3.0", Assert.Single(store.Entries()).Current);
+        Assert.NotEqual(ToolUpdateState.Available, Assert.Single(updater.Status()).State);
+        Assert.False(await updater.UpdateNowAsync("flow"));
+    }
+
+    [Fact]
+    public void The_choice_to_update_by_hand_is_kept_on_the_device()
+    {
+        var (first, _, _) = Updater();
+        first.SetAutoUpdate("flow", false);
+        var (second, _, _) = Updater();
+        Assert.False(second.IsAutoUpdate("flow"));
+        Assert.True(second.IsAutoUpdate("hello"));
+        second.SetAutoUpdate("flow", true);
+        Assert.True(Updater().Updater.IsAutoUpdate("flow"));
+    }
+
+    private string Write(string name, byte[] bytes)
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, name);
+        File.WriteAllBytes(path, bytes);
+        return path;
     }
 
     [Fact]

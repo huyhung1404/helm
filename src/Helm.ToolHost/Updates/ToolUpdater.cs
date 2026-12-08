@@ -7,10 +7,28 @@ namespace Helm.ToolHost.Updates;
 /// <summary>What one update check found for a tool.</summary>
 public sealed record ToolUpdatePlan(string Id, ToolIndexEntry Entry);
 
+/// <summary>Where a packaged tool stands with its updates.</summary>
+public enum ToolUpdateState
+{
+    /// <summary>No check has worked yet this run.</summary>
+    NotChecked,
+    UpToDate,
+    /// <summary>A newer version is out and this tool updates only when told (<see cref="ToolUpdater.UpdateNowAsync"/>).</summary>
+    Available,
+    /// <summary>A new tool or version is installed and runs once Helm restarts (on a PC: or its page reloads).</summary>
+    WaitsForRestart,
+    /// <summary>An update failed, needs a newer Helm, or the tool has no usable version.</summary>
+    Problem,
+    /// <summary>In developer mode: updates wait until it is off.</summary>
+    Development,
+}
+
 /// <summary>A packaged tool's line in General → Updates.</summary>
-/// <param name="WaitsForRestart">A new tool or version is installed and runs once Helm restarts (or its page reloads).</param>
-/// <param name="IsProblem">An update failed, needs a newer Helm, or the tool has no usable version.</param>
-public sealed record ToolUpdateStatus(string Id, string Name, string Line, bool WaitsForRestart, bool IsProblem);
+/// <param name="Version">The version running (else installed); null when none is usable.</param>
+/// <param name="Target">The version available or waiting for a restart.</param>
+/// <param name="Detail">A sentence for the state (what failed, what to do); null when the state says it all.</param>
+/// <param name="AutoUpdate">New versions install on their own; off: they are offered.</param>
+public sealed record ToolUpdateStatus(string Id, string Name, string? Version, ToolUpdateState State, string? Target, string? Detail, bool AutoUpdate);
 
 /// <summary>Where the index and the packages come from; tests and test rigs give their own.</summary>
 public interface IToolIndexSource
@@ -69,6 +87,7 @@ public sealed class ToolUpdater : IDisposable
     private readonly ILogger _log;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, string> _notes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ToolUpdatePlan> _available = new(StringComparer.Ordinal);
     private ITimer? _timer;
 
     /// <param name="channel">"stable" or "preview": the device's channel, read at each check.</param>
@@ -105,9 +124,8 @@ public sealed class ToolUpdater : IDisposable
     public string Channel => _channel();
 
     /// <summary>
-    /// Each packaged tool's update state, for General → Updates: the version running, one waiting for a restart (a new
-    /// tool, or a new version not swapped in), or what went wrong. Worked out from what is installed, so it still holds
-    /// after later checks.
+    /// Each packaged tool's update state, for General → Updates: the version running, a newer one offered or waiting
+    /// for a restart, or what went wrong. Worked out from what is installed, so it still holds after later checks.
     /// </summary>
     public IReadOnlyList<ToolUpdateStatus> Status()
     {
@@ -115,24 +133,109 @@ public sealed class ToolUpdater : IDisposable
         foreach (var e in _runtime.Catalog.Entries().OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var note = Note(e.Id);
+            var auto = IsAutoUpdate(e.Id);
+            ToolUpdatePlan? offer;
+            lock (_notes) offer = _available.GetValueOrDefault(e.Id);
+            var version = e.Running ?? e.Version;
             ToolUpdateStatus status;
             if (e.Development)
-                status = new(e.Id, e.Name, "Developer mode: updates wait until it is turned off.", false, false);
+                status = new(e.Id, e.Name, version, ToolUpdateState.Development, null, "Updates wait until developer mode is off.", auto);
             else if (e.Version is null || e.Problem is not null && !e.Loaded)
-                status = new(e.Id, e.Name, e.Problem ?? "No usable version.", false, true);
+                status = new(e.Id, e.Name, version, ToolUpdateState.Problem, null, e.Problem ?? "No usable version.", auto);
+            else if (offer is not null)
+                // An offer comes first: it is the one thing to do here (a tool not running yet still says so).
+                status = new(e.Id, e.Name, version, ToolUpdateState.Available, offer.Entry.Version,
+                    e.Loaded ? null : $"{e.Version} is installed: restart Helm to add it.", auto);
             else if (!e.Loaded)
-                status = new(e.Id, e.Name, $"Version {e.Version} installed: restart Helm to add it.", true, false);
+                status = new(e.Id, e.Name, null, ToolUpdateState.WaitsForRestart, e.Version, "Installed: restart Helm to add it.", auto);
             else if (e.Running is { } running && running != e.Version)
-                status = new(e.Id, e.Name, _swapInPlace
-                    ? $"Version {e.Version} is ready: Reload on its page, or restart Helm."
-                    : $"Version {e.Version} is ready: restart Helm to use it.", true, false);
+                status = new(e.Id, e.Name, running, ToolUpdateState.WaitsForRestart, e.Version,
+                    _swapInPlace ? "Reload it on its page, or restart Helm." : "It starts the next time Helm opens.", auto);
             else if (note is not null && (note.Contains("did not install", StringComparison.Ordinal) || note.Contains("needs a newer Helm", StringComparison.Ordinal)))
-                status = new(e.Id, e.Name, $"Version {e.Version} · {note}", false, true);
+                status = new(e.Id, e.Name, version, ToolUpdateState.Problem, null, note, auto);
             else
-                status = new(e.Id, e.Name, LastChecked is null ? $"Version {e.Version}" : $"Version {e.Version} · up to date", false, false);
+                status = new(e.Id, e.Name, version, LastChecked is null ? ToolUpdateState.NotChecked : ToolUpdateState.UpToDate, null, null, auto);
             list.Add(status);
         }
         return list;
+    }
+
+    // ---- which tools update on their own ----------------------------------------------------------------------------
+
+    private string PrefsFile => Path.Combine(_runtime.Catalog.Store.Root, "update-prefs.json");
+
+    private HashSet<string>? _manual;
+
+    /// <summary>Tools whose new versions are only offered; kept next to the packages, on this device.</summary>
+    private HashSet<string> Manual
+    {
+        get
+        {
+            if (_manual is not null) return _manual;
+            try
+            {
+                _manual = File.Exists(PrefsFile)
+                    ? new HashSet<string>(System.Text.Json.JsonSerializer.Deserialize<UpdatePrefs>(File.ReadAllText(PrefsFile))?.Manual ?? [], StringComparer.Ordinal)
+                    : new HashSet<string>(StringComparer.Ordinal);
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                _log.LogWarning("Tool update choices unreadable: {Error}", ex.Message);
+                _manual = new HashSet<string>(StringComparer.Ordinal);
+            }
+            return _manual;
+        }
+    }
+
+    /// <summary>New versions of the tool install on their own (the default); off: they are offered in General → Updates.</summary>
+    public bool IsAutoUpdate(string id)
+    {
+        lock (_notes) return !Manual.Contains(id);
+    }
+
+    public void SetAutoUpdate(string id, bool on)
+    {
+        lock (_notes)
+        {
+            if (on ? !Manual.Remove(id) : !Manual.Add(id)) return;
+            Directory.CreateDirectory(_runtime.Catalog.Store.Root);
+            File.WriteAllText(PrefsFile, System.Text.Json.JsonSerializer.Serialize(new UpdatePrefs { Manual = Manual.Order(StringComparer.Ordinal).ToList() }));
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        // Turned back on: what was offered installs now.
+        if (on && _available.ContainsKey(id)) _ = UpdateNowAsync(id);
+    }
+
+    /// <summary>Installs the version offered for a tool that does not update on its own.</summary>
+    /// <returns>False when nothing was offered or it did not install (the reason is in its status).</returns>
+    public async Task<bool> UpdateNowAsync(string id)
+    {
+        ToolUpdatePlan? plan;
+        lock (_notes) plan = _available.GetValueOrDefault(id);
+        if (plan is null) return false;
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await InstallAsync(plan, CancellationToken.None).ConfigureAwait(false);
+            lock (_notes) _available.Remove(id);
+            return true;
+        }
+        catch (Exception ex) when (ex is ToolPackageException or HttpRequestException or IOException or FormatException or TaskCanceledException)
+        {
+            _log.LogError(ex, "Tool {Id} {Version} did not install", plan.Id, plan.Entry.Version);
+            SetNote(plan.Id, $"{plan.Entry.Version} did not install: {ex.Message}");
+            return false;
+        }
+        finally
+        {
+            _gate.Release();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed class UpdatePrefs
+    {
+        public List<string> Manual { get; set; } = [];
     }
 
     private string StateFile => Path.Combine(_runtime.Catalog.Store.Root, "index-seen.txt");
@@ -156,9 +259,12 @@ public sealed class ToolUpdater : IDisposable
             {
                 _notes.Clear();
                 foreach (var (id, note) in notes) _notes[id] = note;
+                _available.Clear();
+                // A tool that updates only when told: its new version is offered, not installed.
+                foreach (var plan in plans.Where(p => Manual.Contains(p.Id))) _available[plan.Id] = plan;
             }
             var installed = new List<ToolUpdatePlan>();
-            foreach (var plan in plans)
+            foreach (var plan in plans.Where(p => IsAutoUpdate(p.Id)))
             {
                 try
                 {

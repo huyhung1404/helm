@@ -204,7 +204,8 @@ public sealed partial class GeneralViewModel : ObservableObject
 
     public void AttachToolUpdates(IToolUpdates? updates)
     {
-        ToolUpdates = updates is null ? null : new ToolUpdatesCard(updates);
+        // A tool's icon as the menu draws it (a tool not loaded yet has none: its initial is shown).
+        ToolUpdates = updates is null ? null : new ToolUpdatesCard(updates, id => Tools.FirstOrDefault(t => t.Id == id)?.Image);
         OnPropertyChanged(nameof(ToolUpdates));
         OnPropertyChanged(nameof(HasToolUpdates));
     }

@@ -108,13 +108,16 @@ internal static class HomeDemo
         return new GeneralView(vm);
     }
 
-    /// <summary>Two packaged tools: one up to date, one new version waiting for a restart.</summary>
+    /// <summary>Packaged tools in every state: offered, waiting for a restart, up to date, failed, in developer mode.</summary>
     private sealed class FakeToolUpdates(bool desktop) : IToolUpdates
     {
         public IReadOnlyList<ToolUpdateLine> Lines { get; } =
         [
-            new("Flow", "Version 0.2.0 installed: restart Helm to use it.", WaitsForRestart: true, IsProblem: false),
-            new("Hello", "Version 0.1.0 · up to date", WaitsForRestart: false, IsProblem: false),
+            new("flow", "Flow", "0.2.0", ToolUpdateKind.Available, "0.3.0", null, AutoUpdate: false),
+            new("tracker", "Tracker", "0.4.1", ToolUpdateKind.WaitsForRestart, "0.5.0",
+                desktop ? "Reload it on its page, or restart Helm." : "It starts the next time Helm opens.", AutoUpdate: true),
+            new("habits", "Habits", "1.2.0", ToolUpdateKind.UpToDate, null, null, AutoUpdate: true),
+            new("budget", "Budget", "0.1.0", ToolUpdateKind.Problem, null, "0.2.0 needs a newer Helm (SDK 1.1).", AutoUpdate: true),
         ];
 
         public DateTimeOffset? LastChecked { get; } = DateTimeOffset.Now.AddMinutes(-12);
@@ -128,6 +131,10 @@ internal static class HomeDemo
         public Task CheckAsync() => Task.Delay(600);
 
         public Task RestartAsync() => Task.CompletedTask;
+
+        public Task UpdateNowAsync(string id) => Task.Delay(800);
+
+        public void SetAutoUpdate(string id, bool on) { }
 
         public event EventHandler? Changed { add { } remove { } }
     }

@@ -130,7 +130,7 @@ internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Upd
 internal sealed class PackagedToolUpdates(Helm.ToolHost.Updates.ToolUpdater updater, Func<Task>? restart) : Helm.General.IToolUpdates
 {
     public IReadOnlyList<Helm.General.ToolUpdateLine> Lines =>
-        updater.Status().Select(s => new Helm.General.ToolUpdateLine(s.Name, s.Line, s.WaitsForRestart, s.IsProblem)).ToList();
+        updater.Status().Select(s => new Helm.General.ToolUpdateLine(s.Id, s.Name, s.Version, Enum.Parse<Helm.General.ToolUpdateKind>(s.State.ToString()), s.Target, s.Detail, s.AutoUpdate)).ToList();
 
     public DateTimeOffset? LastChecked => updater.LastChecked;
 
@@ -143,6 +143,10 @@ internal sealed class PackagedToolUpdates(Helm.ToolHost.Updates.ToolUpdater upda
     public async Task CheckAsync() => await updater.CheckAsync(CancellationToken.None).ConfigureAwait(true);
 
     public Task RestartAsync() => restart?.Invoke() ?? Task.CompletedTask;
+
+    public Task UpdateNowAsync(string id) => updater.UpdateNowAsync(id);
+
+    public void SetAutoUpdate(string id, bool on) => updater.SetAutoUpdate(id, on);
 
     public event EventHandler? Changed
     {

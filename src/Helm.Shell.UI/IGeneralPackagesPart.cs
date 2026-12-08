@@ -34,11 +34,29 @@ public interface IToolUpdates
 
     Task RestartAsync();
 
+    /// <summary>Installs the version offered for a tool that does not update on its own.</summary>
+    Task UpdateNowAsync(string id);
+
+    /// <summary>On: the tool's new versions install on their own. Off: they are offered here.</summary>
+    void SetAutoUpdate(string id, bool on);
+
     /// <summary>After a check, an install or a swap (any thread).</summary>
     event EventHandler? Changed;
 }
 
-/// <param name="Line">"Version 0.3.0 · up to date", "Version 0.4.0 installed: restart Helm to add it."</param>
-/// <param name="WaitsForRestart">Installed, runs once Helm restarts.</param>
-/// <param name="IsProblem">Shown in red: an update that failed, a tool with no usable version.</param>
-public sealed record ToolUpdateLine(string Name, string Line, bool WaitsForRestart, bool IsProblem);
+public enum ToolUpdateKind
+{
+    NotChecked,
+    UpToDate,
+    /// <summary>A newer version is out; the tool updates when told.</summary>
+    Available,
+    WaitsForRestart,
+    Problem,
+    Development,
+}
+
+/// <param name="Id">The tool's id (its menu module's id: General finds its icon by it).</param>
+/// <param name="Version">The version running; null when none is.</param>
+/// <param name="Target">The version offered or waiting for a restart.</param>
+/// <param name="Detail">A sentence for the state; null when the state says it all.</param>
+public sealed record ToolUpdateLine(string Id, string Name, string? Version, ToolUpdateKind Kind, string? Target, string? Detail, bool AutoUpdate);

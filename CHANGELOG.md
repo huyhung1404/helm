@@ -6,9 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 ## [Unreleased]
 
 ### Changed
-- **Tool updates are in General → Updates**, under Helm's own update: each tool's version, a new one waiting for a
-  restart, when Helm last checked, "Check now", and on a PC "Restart Helm" when a new tool or version is waiting.
-  General → Tools keeps the installed tools (versions, going back to the one before, developer mode).
+- **Tool updates are in General → Updates**, under Helm's own update. Each tool has its own row: its icon, its
+  version, and its state as a tag (up to date, a new version out, ready after a restart, needs a look). Each tool
+  chooses whether it updates automatically; with that off, a new version waits there with "Update to x" until you
+  want it. "Check now", and on a PC "Restart Helm" when a new tool or version is waiting. General → Tools keeps the
+  installed tools (versions, going back to the one before, developer mode).
 
 ### Fixed
 - "Restart Helm to add it" no longer disappears after the next check for updates (6 hours later) while the new tool
