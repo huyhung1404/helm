@@ -32,6 +32,7 @@ internal static class PackagedTools
         var external = AndroidApp.Context.GetExternalFilesDir(null)?.AbsolutePath;
         services.AddSingleton<AndroidToolShell>();
         services.AddSingleton<ToolPagesRegistry>();
+        services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
         ToolPackages.Add(services, paths, Platform,
             extraInboxes: external is null ? null : [Path.Combine(external, "tool-packages", "inbox")],
             addModule: (s, tool) => s.AddSingleton<IAndroidModule>(sp => new PackagedToolModule(tool, sp.GetRequiredService<ToolPagesRegistry>().For(tool))),
@@ -123,4 +124,10 @@ internal sealed class AndroidToolShell(IServiceProvider services, ILogger<Androi
         if (services.GetRequiredService<IModuleHost<IAndroidModule>>().Find(id) is { } module)
             services.GetRequiredService<ShellNavigator>().GoModuleContent(module);
     });
+}
+
+/// <summary>General → Tools' tool packages part.</summary>
+internal sealed class GeneralPackagesPart(ToolCatalog catalog) : Helm.General.IGeneralPackagesPart
+{
+    public object? CreateView() => ToolPackagesView.Create(catalog);
 }

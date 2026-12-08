@@ -120,6 +120,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- Tool packages on this device (the platform's view; only when there is one) -->
+                            <ContentControl Content="{Binding PackagesContent}" IsVisible="{Binding HasPackages}" />
                         </StackPanel>
 
                         <!-- SYNC -->

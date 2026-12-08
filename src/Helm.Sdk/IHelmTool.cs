@@ -43,7 +43,10 @@ public sealed record ToolInfo(string Id, string Name, string Description, ToolGr
     /// <summary>What every synced collection name of the tool starts with.</summary>
     public string DataPrefix => Id + ".";
 
+    /// <summary>Names Helm uses next to the tools' own folders.</summary>
+    private static readonly string[] Reserved = ["inbox", "dev"];
+
     public static bool IsValidId(string id) =>
-        id.Length is > 0 and <= 40 && char.IsAsciiLetterLower(id[0])
+        id.Length is > 0 and <= 40 && char.IsAsciiLetterLower(id[0]) && !Reserved.Contains(id)
         && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 }

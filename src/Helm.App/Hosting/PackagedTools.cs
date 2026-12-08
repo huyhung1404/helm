@@ -24,6 +24,9 @@ internal static class PackagedTools
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         services.AddSingleton<WindowsToolShell>();
         services.AddSingleton<ToolPagesRegistry>();
+        services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
+        // Home and General show a packaged tool with its own icon (the built-in ones have theirs in Helm.ToolIcons).
+        services.AddSingleton<Helm.Home.IToolIcons>(sp => new PackageAwareToolIcons(sp));
         ToolPackages.Add(services, paths, Platform, extraInboxes: null,
             addModule: (s, tool) => s.AddSingleton<IHelmModule>(sp => new PackagedToolModule(tool, sp.GetRequiredService<ToolPagesRegistry>().For(tool))),
             ensureStarted: (sp, tool) => sp.GetRequiredService<ToolPagesRegistry>().For(tool).EnsureStarted,
@@ -77,4 +80,17 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
     }
 
     public void OpenTool(string id) => services.GetRequiredService<IShellNavigation>().ShowTool(id);
+}
+
+/// <summary>General → Tools' tool packages part.</summary>
+internal sealed class GeneralPackagesPart(ToolCatalog catalog) : Helm.General.IGeneralPackagesPart
+{
+    public object? CreateView() => ToolPackagesView.Create(catalog);
+}
+
+/// <summary>Helm.ToolIcons' picture of a built-in tool, else the module's own (a packaged tool's).</summary>
+internal sealed class PackageAwareToolIcons(IServiceProvider services) : Helm.Home.IToolIcons
+{
+    public IImage? For(string moduleId) =>
+        Helm.ToolIcons.ToolIcons.Of(moduleId) ?? services.GetRequiredService<IModuleHost>().Find(moduleId)?.IconImage;
 }

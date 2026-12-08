@@ -90,6 +90,7 @@ internal static class AndroidHost
                 sp.GetRequiredService<SyncViewModel>(), sp.GetRequiredService<UpdatesViewModel>(), sp.GetRequiredService<BackgroundActivitiesViewModel>(),
                 sp.GetRequiredService<Helm.Shell.Home.IGeneralPlatform>(), $"v{AppInfo.Version}", isDesktop: false);
             composer.Model.SetTools(sp.GetRequiredService<Helm.Home.ShellTools>().All);
+            composer.Model.AttachPackages(sp.GetService<Helm.General.IGeneralPackagesPart>()?.CreateView());
             return composer;
         });
         services.AddSingleton<MainViewModel>();

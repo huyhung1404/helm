@@ -182,6 +182,21 @@ public sealed partial class GeneralViewModel : ObservableObject
         OnPropertyChanged(nameof(McpContent));
     }
 
+    /// <summary>
+    /// Below the tools: the tool packages on this device (versions, problems, rollback), the platform's view from
+    /// <see cref="IGeneralPackagesPart"/>; null when no tool is a package.
+    /// </summary>
+    public object? PackagesContent { get; private set; }
+
+    public bool HasPackages => PackagesContent is not null;
+
+    public void AttachPackages(object? content)
+    {
+        PackagesContent = content;
+        OnPropertyChanged(nameof(PackagesContent));
+        OnPropertyChanged(nameof(HasPackages));
+    }
+
     public ObservableCollection<HomeTool> Tools { get; } = [];
 
     public ObservableCollection<SyncTarget> SyncTargets { get; } = [];

@@ -245,6 +245,31 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
 3. **Dev mode builds**: Helm runs `dotnet build` on save (true live reload).
 4. **First open on Android**: JIT for now; measure, and look at AOT for packages only if it is slow.
 
+## P0 as built (2026-12-08, `feat/tool-packages`)
+
+- `src/Helm.Sdk` v1.0: `IHelmTool`, `ToolInfo`, `IToolContext` (data, settings, MCP, shell), `AddToolPage<T>`.
+  `IToolShell` is smaller than §1 said: notify, post to the UI thread, open a tool (the clipboard is Avalonia's).
+- `src/Helm.ToolHost`: manifest, ECDSA signatures, `ToolPackageStore` (inbox, verify, keep 3, rollback), loader,
+  `ToolPages` (start, open, record failures, the problem page), `ToolPackagesView` (General → Tools → Tool packages).
+- `src/Helm.ToolPack` (`helm-toolpack keygen | pack`), `samples/Helm.Tools.Hello`, keys: release in
+  `%USERPROFILE%\.helm\tool-signing` (not in git; goes to CI in P2), dev in `scripts/tool-signing` (Debug builds only).
+- Windows: `Helm.App/Hosting/PackagedTools.cs`. Android: `Helm.App.Android/Hosting/PackagedTools.cs` +
+  `IPageFactory`, the SDK set rooted in the csproj.
+- Not yet: updates from CI (P2), dev mode (P1), a package's first open timed on Android.
+
+### Trying a package by hand
+
+```powershell
+dotnet build samples/Helm.Tools.Hello
+dotnet src/Helm.ToolPack/bin/Debug/net8.0/helm-toolpack.dll pack --dir samples/Helm.Tools.Hello/bin/Debug/net8.0 `
+  --entry Helm.Tools.Hello.dll --platform windows --version 0.1.0 --key scripts/tool-signing/private.pem `
+  --out <data>/tool-packages/inbox/hello.zip
+```
+
+A Debug Helm on that data folder installs it at its next start. Android: `--platform android`, then
+`adb push hello.zip /sdcard/Android/data/<package>/files/tool-packages/inbox/` (a Release APK accepts only the release
+key).
+
 ## CLAUDE.md (added with P0)
 
 Under "UI: one Avalonia codebase":

@@ -42,6 +42,7 @@ public static class ShellWindowsServices
                 sp.GetRequiredService<SyncViewModel>(), sp.GetRequiredService<UpdatesViewModel>(), sp.GetRequiredService<BackgroundActivitiesViewModel>(),
                 sp.GetRequiredService<IGeneralPlatform>(), $"v{AppInfo.Version}", isDesktop: true);
             composer.Model.SetTools(sp.GetRequiredService<ShellTools>().All);
+            composer.Model.AttachPackages(sp.GetService<IGeneralPackagesPart>()?.CreateView());
             sp.GetRequiredService<GeneralSelection>().Model = composer.Model;
             return composer;
         });
