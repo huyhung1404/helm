@@ -3,6 +3,12 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- Developer mode's Release… no longer refuses a tool split into several assemblies (its view using its own core):
+  the package check now lets a tool's own assemblies use each other.
+
 ## [0.106.0] - 2026-12-08
 
 ### Changed

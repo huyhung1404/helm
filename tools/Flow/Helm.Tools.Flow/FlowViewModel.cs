@@ -419,6 +419,8 @@ public sealed partial class FlowViewModel : ObservableObject
         Flows.Clear();
         foreach (var f in wanted) Flows.Add(new FlowCard(f) { IsSelected = f.Id == _flowId });
         Show(_flowId is null ? null : book.Flow(_flowId) is { } open && open.IsDone == ShowDone ? open : null);
+        // Nothing open yet and a flow arrived (an agent, another device): open it.
+        if (Flow is null && wanted.FirstOrDefault() is { } first) Open(first.Id);
         OnPropertyChanged(nameof(HasNoFlows));
         OnPropertyChanged(nameof(HasFlows));
         OnPropertyChanged(nameof(CountsLine));

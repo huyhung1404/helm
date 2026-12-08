@@ -9,9 +9,12 @@ namespace Helm.Tools.Flow;
 /// </summary>
 public sealed class FlowTool : IHelmTool
 {
-    // A waterfall: three falls stepping down to the right.
+    // The flow itself: a main line from a node at the top to one at the bottom, a branch leaving it and joining again
+    // (with its own node). Filled shapes in a 24 box, as Helm fills a package's icon.
     public ToolInfo Info { get; } = new("flow", "Flow", "Where each piece of work stands, and how it got there.", ToolGroup.Planning,
-        Icon: "M5 3 V9 H11 V15 H17 V21 M5 9 A2 2 0 1 0 5 9.01 M11 15 A2 2 0 1 0 11 15.01 M17 21 A2 2 0 1 0 17 21.01 M5 3 A2 2 0 1 0 5 3.01",
+        Icon: "M6 3 H9 V21 H6 Z M9 5 L15.5 9.5 L15.5 12.5 L9 8 Z M15.5 11.5 L15.5 14.5 L9 19 L9 16 Z "
+            + "M4 4 A3.5 3.5 0 1 0 11 4 A3.5 3.5 0 1 0 4 4 Z M4 20 A3.5 3.5 0 1 0 11 20 A3.5 3.5 0 1 0 4 20 Z "
+            + "M13 12 A3.5 3.5 0 1 0 20 12 A3.5 3.5 0 1 0 13 12 Z",
         Color: "#22D3EE");
 
     public void ConfigureServices(IServiceCollection services, IToolContext context)

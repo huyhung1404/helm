@@ -320,6 +320,20 @@ public sealed class ToolUpdateTests : IDisposable
     }
 
     [Fact]
+    public void The_sdk_check_lets_a_packages_own_assemblies_use_each_other()
+    {
+        // A tool split in two (its view using its core) is fine; Helm's insides still are not.
+        var tool = Directory.CreateDirectory(Path.Combine(_dir, "split")).FullName;
+        var bin = Path.GetDirectoryName(typeof(ToolSdkCheck).Assembly.Location)!;
+        foreach (var name in new[] { "Helm.Modules.Habits.UI.dll", "Helm.Modules.Habits.Core.dll" })
+            File.Copy(Path.Combine(bin, name), Path.Combine(tool, name));
+
+        var problems = ToolSdkCheck.Problems(tool);
+        Assert.DoesNotContain(problems, p => p.Contains("uses Helm.Modules.Habits.Core:", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("uses Helm.Core", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Tool_json_reads_and_a_new_version_keeps_the_rest()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_dir, "Flow")).FullName;

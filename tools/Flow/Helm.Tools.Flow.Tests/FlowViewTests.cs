@@ -116,6 +116,21 @@ public sealed class FlowViewTests(ITestOutputHelper output)
     }
 
     [AvaloniaFact]
+    public void A_first_flow_written_elsewhere_opens_by_itself()
+    {
+        var (window, _, model) = Show(FlowDemoStage.FirstRun);
+        Assert.True(model.HasNoFlows);
+
+        // Claude starts one over MCP while the page is open.
+        model.Store.CreateFlow("Pick a backup plan", by: FlowAuthor.Claude);
+        Settle();
+
+        Assert.True(model.HasFlow);
+        Assert.Equal("Pick a backup plan", model.Title);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_thousand_nodes_open_and_scroll_without_building_a_control_per_node()
     {
         var model = FlowDemo.Model(FlowDemoStage.Big);

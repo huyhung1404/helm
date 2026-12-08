@@ -27,15 +27,21 @@ public static class ToolSdkCheck
     public static IReadOnlyList<string> OwnAssemblies(string directory) =>
         Directory.GetFiles(directory, "*.dll").Where(f => !IsHostAssembly(Path.GetFileName(f))).Order(StringComparer.Ordinal).ToList();
 
-    /// <summary>The problems of a build folder: references to Helm's insides; empty when it is fine.</summary>
+    /// <summary>
+    /// The problems of a build folder: references to Helm's insides; empty when it is fine. The package's own
+    /// assemblies may use each other, whatever their names (Helm.Tools.Flow uses Helm.Tools.Flow.Core).
+    /// </summary>
     public static IReadOnlyList<string> Problems(string directory)
     {
         var problems = new List<string>();
-        foreach (var file in OwnAssemblies(directory))
+        var own = OwnAssemblies(directory);
+        var ownNames = own.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in own)
         {
             foreach (var reference in References(file))
             {
-                if (reference.StartsWith("Helm.", StringComparison.Ordinal) && !AllowedHelm.Contains(reference, StringComparer.Ordinal))
+                if (reference.StartsWith("Helm.", StringComparison.Ordinal) && !AllowedHelm.Contains(reference, StringComparer.Ordinal)
+                    && !ownNames.Contains(reference))
                     problems.Add($"{Path.GetFileName(file)} uses {reference}: a tool may use only Helm.Sdk and Helm.Ui of Helm's assemblies.");
             }
         }
