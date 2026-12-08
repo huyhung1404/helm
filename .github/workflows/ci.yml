@@ -62,7 +62,8 @@ jobs:
 
           $env:HELM_SYNC_TEST_URL = 'http://127.0.0.1:8787'
           $env:HELM_SYNC_TEST_ADMIN = $admin
-          dotnet test --configuration Release --no-build --logger "trx;LogFileName=results.trx"
+          # Detailed console output: a crash outside a test ("Catastrophic failure") prints its stack trace only there.
+          dotnet test --configuration Release --no-build --logger "trx;LogFileName=results.trx" --logger "console;verbosity=detailed"
           $code = $LASTEXITCODE
           if ($code -ne 0) { Write-Output '--- wrangler log ---'; Get-Content (Join-Path $worker 'wrangler.log') -Tail 80 }
           Stop-Process -Id $wrangler.Id -Force -ErrorAction SilentlyContinue
