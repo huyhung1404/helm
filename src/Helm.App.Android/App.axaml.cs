@@ -98,6 +98,8 @@ public partial class App : Avalonia.Application
             // Started from a widget or a bank notification, Helm is in the background: the phone's slow poll.
             sync.Start(ActivityHost.Current is null ? SyncEngine.PhoneBackgroundPollInterval : SyncEngine.ForegroundPollInterval);
             services.GetRequiredService<AndroidUpdateService>().StartBackgroundChecks();
+            // Tool packages: new versions install now and run from the next start.
+            services.GetRequiredService<Helm.ToolHost.Updates.ToolUpdater>().Start();
         }
         catch (Exception ex)
         {

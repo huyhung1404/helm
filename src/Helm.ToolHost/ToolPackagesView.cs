@@ -18,13 +18,17 @@ namespace Helm.ToolHost;
 public sealed class ToolPackagesView : UserControl
 {
     private readonly ToolCatalog _catalog;
+    private readonly Updates.ToolUpdater? _updater;
     private readonly ToolDeveloper? _developer;
     private readonly StackPanel _rows = new() { Spacing = 8 };
     private readonly StackPanel _develop = new() { Spacing = 8 };
+    private readonly TextBlock _checked = new() { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _checkNow = new() { Classes = { "chip" }, Content = "Check now" };
 
-    private ToolPackagesView(ToolCatalog catalog, ToolDeveloper? developer)
+    private ToolPackagesView(ToolCatalog catalog, Updates.ToolUpdater? updater, ToolDeveloper? developer)
     {
         _catalog = catalog;
+        _updater = updater;
         _developer = developer;
         var header = new StackPanel { Spacing = 2 };
         header.Children.Add(new TextBlock { Classes = { "head" }, Text = "Tool packages" });
@@ -35,32 +39,58 @@ public sealed class ToolPackagesView : UserControl
             Text = "These tools update on their own, without a Helm update. A version that fails to open twice in a row is set aside for the one before it.",
         });
         var body = new StackPanel { Spacing = 12, Children = { header, _rows } };
+        if (updater is not null)
+        {
+            AutomationProperties.SetName(_checkNow, "Check for tool updates");
+            _checkNow.Click += async (_, _) =>
+            {
+                _checkNow.IsEnabled = false;
+                _checked.Text = "Checking…";
+                await updater.CheckAsync(CancellationToken.None).ConfigureAwait(true);
+                _checkNow.IsEnabled = true;
+                Fill();
+            };
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { _checked } };
+            Grid.SetColumn(_checkNow, 1);
+            line.Children.Add(_checkNow);
+            body.Children.Add(line);
+        }
         if (developer is not null) body.Children.Add(_develop);
         Content = new Border { Classes = { "glass" }, Child = body };
         Fill();
     }
 
-    /// <summary>The view, or null when this device has no tool package and no developer mode.</summary>
-    public static ToolPackagesView? Create(ToolCatalog catalog, ToolDeveloper? developer = null) =>
-        catalog.Entries().Count == 0 && developer is null ? null : new ToolPackagesView(catalog, developer);
+    /// <summary>The view, or null when this device has no tool package, no updates and no developer mode.</summary>
+    public static ToolPackagesView? Create(ToolCatalog catalog, Updates.ToolUpdater? updater = null, ToolDeveloper? developer = null) =>
+        catalog.Entries().Count == 0 && updater is null && developer is null ? null : new ToolPackagesView(catalog, updater, developer);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         if (_developer is not null) _developer.Changed += OnDeveloperChanged;
+        if (_updater is not null) _updater.Changed += OnUpdaterChanged;
         Fill();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         if (_developer is not null) _developer.Changed -= OnDeveloperChanged;
+        if (_updater is not null) _updater.Changed -= OnUpdaterChanged;
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnDeveloperChanged(object? sender, string id) => Dispatcher.UIThread.Post(Fill);
 
+    private void OnUpdaterChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Fill);
+
     private void Fill()
     {
+        if (_updater is not null)
+        {
+            _checked.Text = _updater.LastError is { } error ? $"Updates: {error}"
+                : _updater.LastChecked is { } at ? $"Checked for updates at {at.ToLocalTime():HH:mm}."
+                : "Checks for updates soon after Helm starts, then every 6 hours.";
+        }
         _rows.Children.Clear();
         foreach (var entry in _catalog.Entries().OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
             _rows.Children.Add(Row(entry));
@@ -81,6 +111,8 @@ public sealed class ToolPackagesView : UserControl
             : entry.Loaded ? $"Version {entry.Version}"
             : $"Version {entry.Version} · not loaded";
         text.Children.Add(new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = state });
+        if (_updater?.Note(entry.Id) is { } note && session is null)
+            text.Children.Add(new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = note });
         if (entry.Problem is { } problem && session is null)
             text.Children.Add(new SelectableTextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, Text = problem });
         var status = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };

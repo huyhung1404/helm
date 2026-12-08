@@ -93,11 +93,21 @@ public static class ToolPackages
         var catalog = new ToolCatalog(store, slots, problems);
         services.AddSingleton(catalog);
         services.AddSingleton(sp => new ToolRuntime(catalog, sp, shell(sp), platform, sp.GetRequiredService<ILoggerFactory>()));
+        services.AddSingleton(sp => new Updates.ToolUpdater(
+            sp.GetRequiredService<ToolRuntime>(),
+            new Updates.GitHubToolIndexSource(new HttpClient { Timeout = TimeSpan.FromMinutes(2) }),
+            () => sp.GetRequiredService<ISettingsStoreFactory>().Get<GeneralSettings>(GeneralSettings.StoreId).Current.Updates.Channel == UpdateChannel.Preview
+                ? Updates.ToolIndex.Preview
+                : Updates.ToolIndex.Stable,
+            ToolTrust.Keys,
+            swapInPlace: development,
+            sp.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton(sp => new ToolForks(paths, sp.GetRequiredService<SyncEngine>(), sp.GetRequiredService<ISecretProtector>(), sp.GetRequiredService<ILoggerFactory>()));
         if (development)
         {
             services.AddSingleton(registry);
-            services.AddSingleton(sp => new ToolDeveloper(registry, sp.GetRequiredService<ToolRuntime>(), sp.GetRequiredService<ToolForks>(), sp.GetRequiredService<ILoggerFactory>()));
+            services.AddSingleton(sp => new ToolDeveloper(registry, sp.GetRequiredService<ToolRuntime>(), sp.GetRequiredService<ToolForks>(),
+                sp.GetRequiredService<Updates.ToolUpdater>(), sp.GetRequiredService<ILoggerFactory>()));
         }
         return catalog;
     }

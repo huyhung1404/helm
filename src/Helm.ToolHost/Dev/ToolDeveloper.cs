@@ -108,7 +108,7 @@ public sealed class ToolDeveloper : IDisposable
     private readonly Dictionary<string, ToolDevSession> _sessions = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
 
-    public ToolDeveloper(ToolDevRegistry registry, ToolRuntime runtime, ToolForks forks, ILoggerFactory loggers, TimeProvider? time = null)
+    public ToolDeveloper(ToolDevRegistry registry, ToolRuntime runtime, ToolForks forks, Updates.ToolUpdater updater, ILoggerFactory loggers, TimeProvider? time = null)
     {
         _registry = registry;
         _runtime = runtime;
@@ -116,7 +116,15 @@ public sealed class ToolDeveloper : IDisposable
         _time = time ?? TimeProvider.System;
         _log = loggers.CreateLogger("Helm.ToolHost.Dev");
         _forks.Refreshed += (_, id) => Raise(id);
+        Releaser = new ToolReleaser(this, updater, new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, loggers);
     }
+
+    public ToolDevRegistry Registry => _registry;
+
+    /// <summary>Release from developer mode: tag, CI, install.</summary>
+    public ToolReleaser Releaser { get; }
+
+    internal void RaiseChanged(string id) => Raise(id);
 
     /// <summary>Something about a tool's developer mode changed (the tool's id); raised on any thread.</summary>
     public event EventHandler<string>? Changed;
@@ -155,6 +163,7 @@ public sealed class ToolDeveloper : IDisposable
             // Edits made while Helm was closed.
             _ = BuildAsync(session);
         }
+        Releaser.Resume(_stop.Token);
     }
 
     /// <summary>
@@ -182,6 +191,9 @@ public sealed class ToolDeveloper : IDisposable
         }
         if (Session(info.Id) is not null) throw new ToolPackageException($"{info.Name} is in developer mode already.");
 
+        // A release left from an earlier time in developer mode.
+        var oldRelease = Path.Combine(_registry.Root, info.Id, "release.json");
+        if (File.Exists(oldRelease)) File.Delete(oldRelease);
         var entry = new ToolDevEntry(info.Id, Directory.Exists(folder) ? Path.GetFullPath(folder) : Path.GetDirectoryName(project)!, project, _time.GetUtcNow());
         CopyInto(trial, _registry.BinDirectory(info.Id));
         _registry.Add(entry);

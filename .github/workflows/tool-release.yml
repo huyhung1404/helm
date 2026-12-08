@@ -1,0 +1,158 @@
+name: Tool release
+
+# A tool package release (docs/tool-packages.md §3), without a Helm release: push a tag tool/<id>/v<x.y.z> (the DEV
+# band's Release does it). The tool's folder has a tool.json whose id and version match the tag.
+# 1. build: builds the tool for Windows and Android, runs its tests and the SDK check (no Helm build).
+# 2. publish: in the "release" environment (waits for the owner's approval; holds HELM_TOOL_SIGNING_KEY) signs both
+#    packages, uploads them to the GitHub release "tools" and lists them in its tool-index.json as the preview version.
+# The release "tools" is a pre-release that is never "latest": Helm's own updater reads releases/latest.
+on:
+  push:
+    tags: ['tool/*/v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tool tag to build and publish again, e.g. tool/flow/v0.3.0'
+        required: true
+
+permissions:
+  contents: write
+
+# One writer of tool-index.json at a time.
+concurrency:
+  group: tool-index
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      id: ${{ steps.tool.outputs.id }}
+      version: ${{ steps.tool.outputs.version }}
+      entry: ${{ steps.tool.outputs.entry }}
+      commit: ${{ steps.tool.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag && format('refs/tags/{0}', github.event.inputs.tag) || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Find the tool
+        id: tool
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^tool/([a-z0-9][a-z0-9-]*)/v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "Bad tag '$env:TAG': tool/<id>/v<x.y.z>" }
+          $id = $Matches[1]; $version = $Matches[2]
+          $file = Get-ChildItem -Path tools, samples -Filter tool.json -Recurse -Depth 1 -ErrorAction SilentlyContinue |
+            Where-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).id -eq $id } | Select-Object -First 1
+          if (-not $file) { throw "No tool.json with id '$id' under tools/ or samples/" }
+          $tool = Get-Content $file.FullName -Raw | ConvertFrom-Json
+          if ($tool.version -ne $version) { throw "$($file.FullName) says version $($tool.version), the tag says $version" }
+          $dir = $file.DirectoryName
+          $windows = Join-Path $dir $tool.windows
+          $android = if ($tool.android) { Join-Path $dir $tool.android } else { $windows }
+          $xml = [xml](Get-Content $windows -Raw)
+          $name = ($xml.Project.PropertyGroup | ForEach-Object { $_.AssemblyName } | Where-Object { $_ } | Select-Object -First 1)
+          if (-not $name) { $name = [IO.Path]::GetFileNameWithoutExtension($windows) }
+          "id=$id" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "entry=$name.dll" >> $env:GITHUB_OUTPUT
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+          "windows=$windows" >> $env:GITHUB_OUTPUT
+          "android=$android" >> $env:GITHUB_OUTPUT
+          "tests=$(if ($tool.tests) { Join-Path $dir $tool.tests })" >> $env:GITHUB_OUTPUT
+          Write-Host "$id $version from $dir (entry $name.dll)"
+
+      - name: Build for Windows
+        shell: pwsh
+        run: dotnet build "${{ steps.tool.outputs.windows }}" -c Release -o out/windows -p:UseAppHost=false
+
+      - name: Build for Android
+        shell: pwsh
+        run: |
+          $android = "${{ steps.tool.outputs.android }}"
+          if ((Get-Content $android -Raw) -match 'TargetFrameworks?>[^<]*android') { dotnet workload restore $android }
+          dotnet build $android -c Release -o out/android -p:UseAppHost=false
+
+      - name: Tests
+        if: steps.tool.outputs.tests != ''
+        shell: pwsh
+        run: dotnet test "${{ steps.tool.outputs.tests }}" -c Release
+
+      - name: SDK check (only Helm.Sdk and Helm.Ui of Helm's assemblies)
+        shell: pwsh
+        run: |
+          dotnet build src/Helm.ToolPack/Helm.ToolPack.csproj -c Release -o out/toolpack
+          dotnet out/toolpack/helm-toolpack.dll check --dir out/windows
+          dotnet out/toolpack/helm-toolpack.dll check --dir out/android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tool-build
+          path: out/
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: windows-latest
+    environment: release
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HELM_TOOL_SIGNING_KEY: ${{ secrets.HELM_TOOL_SIGNING_KEY }}
+      ID: ${{ needs.build.outputs.id }}
+      VERSION: ${{ needs.build.outputs.version }}
+      ENTRY: ${{ needs.build.outputs.entry }}
+      COMMIT: ${{ needs.build.outputs.commit }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tool-build
+          path: out/
+
+      - name: Sign the packages
+        shell: pwsh
+        run: |
+          if (-not $env:HELM_TOOL_SIGNING_KEY) { throw "The release environment has no HELM_TOOL_SIGNING_KEY secret." }
+          foreach ($platform in 'windows', 'android') {
+            dotnet out/toolpack/helm-toolpack.dll pack --dir "out/$platform" --entry $env:ENTRY --id $env:ID --platform $platform `
+              --version $env:VERSION --channel preview --commit $env:COMMIT --out "packages/$env:ID-$env:VERSION-$platform.zip"
+            if ($LASTEXITCODE -ne 0) { throw "pack $platform failed" }
+          }
+
+      - name: Publish to the release "tools" and list in the index
+        shell: pwsh
+        run: |
+          gh release view tools --repo $env:REPO *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create tools --repo $env:REPO --prerelease --latest=false --title "Tool packages" `
+              --notes "Helm's tool packages and tool-index.json (docs/tool-packages.md). Not a Helm release."
+            if ($LASTEXITCODE -ne 0) { throw "could not create the release 'tools'" }
+          }
+          New-Item -ItemType Directory -Force index | Out-Null
+          gh release download tools --repo $env:REPO --pattern tool-index.json --dir index --clobber 2>$null
+          $global:LASTEXITCODE = 0
+          gh release upload tools (Get-ChildItem packages/*.zip).FullName --repo $env:REPO --clobber
+          if ($LASTEXITCODE -ne 0) { throw "upload failed" }
+          foreach ($zip in Get-ChildItem packages/*.zip) {
+            dotnet out/toolpack/helm-toolpack.dll index-add --index index/tool-index.json --zip $zip.FullName --channel preview `
+              --url "https://github.com/$env:REPO/releases/download/tools/$($zip.Name)"
+            if ($LASTEXITCODE -ne 0) { throw "index-add $($zip.Name) failed" }
+          }
+          gh release upload tools index/tool-index.json index/tool-index.json.sig --repo $env:REPO --clobber
+          if ($LASTEXITCODE -ne 0) { throw "index upload failed" }
+          Write-Host "$env:ID $env:VERSION is the preview version. Promote it to stable with the 'Tool promote' workflow."

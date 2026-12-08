@@ -5,27 +5,27 @@ namespace Helm.ToolPack;
 
 /// <summary>
 /// helm-toolpack keygen &lt;dir&gt;
+/// helm-toolpack check --dir &lt;build output&gt;
 /// helm-toolpack pack --dir &lt;build output&gt; --entry &lt;Entry.dll&gt; --platform windows|android --version 1.2.3
 ///                    [--channel stable] [--commit sha] [--sdk 1.0] --key &lt;private.pem&gt; (or env HELM_TOOL_SIGNING_KEY) --out &lt;zip&gt;
+/// helm-toolpack index-add --index &lt;tool-index.json&gt; --zip &lt;package&gt; --url &lt;download url&gt; [--channel preview] --key …
+/// helm-toolpack index-promote --index &lt;tool-index.json&gt; --id &lt;id&gt; --version &lt;x.y.z&gt; --key …
+/// The index commands write the index and its signature (&lt;index&gt;.sig); a missing index starts empty.
 /// </summary>
 public static class Program
 {
-    /// <summary>Assemblies Helm carries (the SDK set and Helm's own): never copied into a package.</summary>
-    private static readonly string[] HostAssemblies =
-    [
-        "Avalonia", "Helm.Sdk", "Helm.Ui", "Helm.Core", "Helm.Shell", "Helm.ToolHost", "CommunityToolkit.", "FluentIcons.",
-        "Microsoft.", "SkiaSharp", "HarfBuzzSharp", "MicroCom.", "System.", "Tmds.", "Konscious.", "SQLitePCLRaw.",
-        "Mono.", "Java.", "Xamarin.", "_Microsoft.", "netstandard", "mscorlib", "WindowsBase",
-    ];
-
     public static int Main(string[] args)
     {
         try
         {
+            var rest = args.Skip(1).ToArray();
             return args.FirstOrDefault() switch
             {
                 "keygen" when args.Length == 2 => KeyGen(args[1]),
-                "pack" => Pack(Options(args.Skip(1).ToArray())),
+                "check" => Check(Options(rest, "dir")),
+                "pack" => Pack(Options(rest, "dir", "entry", "platform", "version", "out")),
+                "index-add" => IndexAdd(Options(rest, "index", "zip", "url")),
+                "index-promote" => IndexPromote(Options(rest, "index", "id", "version")),
                 _ => Usage(),
             };
         }
@@ -48,6 +48,20 @@ public static class Program
         return 0;
     }
 
+    private static string Key(Dictionary<string, string> o) =>
+        o.TryGetValue("key", out var keyFile) ? File.ReadAllText(keyFile)
+        : Environment.GetEnvironmentVariable("HELM_TOOL_SIGNING_KEY") is { Length: > 0 } key ? key
+        : throw new ArgumentException("No key: --key or HELM_TOOL_SIGNING_KEY.");
+
+    /// <summary>The SDK check: the build's own assemblies reference only the SDK set of Helm's.</summary>
+    private static int Check(Dictionary<string, string> o)
+    {
+        var problems = ToolSdkCheck.Problems(Path.GetFullPath(o["dir"]));
+        foreach (var problem in problems) Console.Error.WriteLine($"error: {problem}");
+        if (problems.Count == 0) Console.WriteLine($"SDK check passed ({ToolSdkCheck.OwnAssemblies(o["dir"]).Count} assemblies).");
+        return problems.Count == 0 ? 0 : 1;
+    }
+
     private static int Pack(Dictionary<string, string> o)
     {
         var dir = Path.GetFullPath(o["dir"]);
@@ -55,8 +69,8 @@ public static class Program
         var entryPath = Path.Combine(dir, entryName);
         if (!File.Exists(entryPath)) throw new IOException($"{entryPath} does not exist.");
         var platform = o["platform"];
-        var key = o.TryGetValue("key", out var keyFile) ? File.ReadAllText(keyFile)
-            : Environment.GetEnvironmentVariable("HELM_TOOL_SIGNING_KEY") ?? throw new ArgumentException("No key: --key or HELM_TOOL_SIGNING_KEY.");
+        var key = Key(o);
+        if (ToolSdkCheck.Problems(dir) is { Count: > 0 } problems) throw new ArgumentException(string.Join(Environment.NewLine, problems));
 
         // The tool's id from its own code, so the package and the tool never disagree (--id for an Android entry,
         // which cannot be loaded on a PC; Helm still checks the two match when it loads the package).
@@ -71,7 +85,7 @@ public static class Program
 
         var files = Directory.GetFiles(dir)
             .Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
-            .Where(f => !HostAssemblies.Any(h => Path.GetFileName(f).StartsWith(h, StringComparison.OrdinalIgnoreCase)))
+            .Where(f => !ToolSdkCheck.IsHostAssembly(Path.GetFileName(f)))
             .Order(StringComparer.Ordinal).ToList();
         if (!files.Any(f => Path.GetFileName(f).Equals(entryName, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"{entryName} looks like one of Helm's own assemblies; rename the tool's project.");
@@ -105,12 +119,57 @@ public static class Program
         return 0;
     }
 
+    /// <summary>Lists a package in the index (its id, version, SDK and commit from its own manifest) and signs the index.</summary>
+    private static int IndexAdd(Dictionary<string, string> o)
+    {
+        var key = Key(o);
+        var zipPath = Path.GetFullPath(o["zip"]);
+        ToolManifest manifest;
+        using (var zip = ZipFile.OpenRead(zipPath))
+        {
+            var entry = zip.GetEntry("manifest.json") ?? throw new ToolPackageException($"{zipPath} has no manifest.json.");
+            using var stream = entry.Open();
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            manifest = ToolManifest.Parse(memory.ToArray());
+        }
+        var channel = o.GetValueOrDefault("channel", Helm.ToolHost.Updates.ToolIndex.Preview);
+        var index = ReadIndex(o["index"]).With(manifest.Id, manifest.Platform, channel,
+            new Helm.ToolHost.Updates.ToolIndexEntry(manifest.Version, o["url"], ToolSignature.Sha256(File.ReadAllBytes(zipPath)), manifest.Sdk, manifest.Commit, manifest.BuiltAt),
+            DateTimeOffset.UtcNow);
+        WriteIndex(o["index"], index, key);
+        Console.WriteLine($"index: {manifest.Id} {manifest.Version} ({manifest.Platform}, {channel})");
+        return 0;
+    }
+
+    /// <summary>Makes a tool's preview version the stable one on every platform it has, and signs the index.</summary>
+    private static int IndexPromote(Dictionary<string, string> o)
+    {
+        var key = Key(o);
+        var index = ReadIndex(o["index"]).Promote(o["id"], o["version"], DateTimeOffset.UtcNow);
+        WriteIndex(o["index"], index, key);
+        Console.WriteLine($"index: {o["id"]} {o["version"]} is stable");
+        return 0;
+    }
+
+    private static Helm.ToolHost.Updates.ToolIndex ReadIndex(string path) =>
+        File.Exists(path) ? Helm.ToolHost.Updates.ToolIndex.Parse(File.ReadAllBytes(path)) : new Helm.ToolHost.Updates.ToolIndex();
+
+    private static void WriteIndex(string path, Helm.ToolHost.Updates.ToolIndex index, string key)
+    {
+        var bytes = index.ToUtf8();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllBytes(path, bytes);
+        File.WriteAllText(path + ".sig", ToolSignature.Sign(bytes, key));
+        Console.WriteLine($"signed by {ToolSignature.PublicKeyOf(key)}");
+    }
+
     private static void Using(this Stream stream, Action<Stream> write)
     {
         using (stream) write(stream);
     }
 
-    private static Dictionary<string, string> Options(string[] args)
+    private static Dictionary<string, string> Options(string[] args, params string[] required)
     {
         var o = new Dictionary<string, string>(StringComparer.Ordinal);
         for (var i = 0; i < args.Length; i++)
@@ -118,15 +177,18 @@ public static class Program
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length) throw new ArgumentException($"Unexpected “{args[i]}”.");
             o[args[i][2..]] = args[++i];
         }
-        foreach (var required in new[] { "dir", "entry", "platform", "version", "out" })
-            if (!o.ContainsKey(required)) throw new ArgumentException($"--{required} is required.");
+        foreach (var name in required)
+            if (!o.ContainsKey(name)) throw new ArgumentException($"--{name} is required.");
         return o;
     }
 
     private static int Usage()
     {
         Console.Error.WriteLine("helm-toolpack keygen <dir>");
+        Console.Error.WriteLine("helm-toolpack check --dir <build output>");
         Console.Error.WriteLine("helm-toolpack pack --dir <build output> --entry <Entry.dll> --platform windows|android --version <x.y.z> --key <private.pem> --out <zip>");
+        Console.Error.WriteLine("helm-toolpack index-add --index <tool-index.json> --zip <package> --url <download url> [--channel preview] --key <private.pem>");
+        Console.Error.WriteLine("helm-toolpack index-promote --index <tool-index.json> --id <id> --version <x.y.z> --key <private.pem>");
         return 2;
     }
 }

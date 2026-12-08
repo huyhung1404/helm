@@ -1,0 +1,50 @@
+name: Tool promote
+
+# Makes a tool's preview version the stable one (docs/tool-packages.md §2): devices on the Stable channel install it.
+# Runs in the "release" environment (the owner's approval; the key signs the index again).
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: 'Tool id, e.g. flow'
+        required: true
+      version:
+        description: 'Its preview version to make stable, e.g. 0.3.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tool-index
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: windows-latest
+    environment: release
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      HELM_TOOL_SIGNING_KEY: ${{ secrets.HELM_TOOL_SIGNING_KEY }}
+      REPO: ${{ github.repository }}
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Promote in tool-index.json
+        shell: pwsh
+        run: |
+          dotnet build src/Helm.ToolPack/Helm.ToolPack.csproj -c Release -o out/toolpack
+          New-Item -ItemType Directory -Force index | Out-Null
+          gh release download tools --repo $env:REPO --pattern tool-index.json --dir index --clobber
+          if ($LASTEXITCODE -ne 0) { throw "no tool-index.json on the release 'tools'" }
+          dotnet out/toolpack/helm-toolpack.dll index-promote --index index/tool-index.json --id "${{ github.event.inputs.id }}" --version "${{ github.event.inputs.version }}"
+          if ($LASTEXITCODE -ne 0) { throw "promote failed" }
+          gh release upload tools index/tool-index.json index/tool-index.json.sig --repo $env:REPO --clobber
+          if ($LASTEXITCODE -ne 0) { throw "index upload failed" }

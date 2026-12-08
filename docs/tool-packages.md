@@ -281,7 +281,7 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
   (`<data>/dev/tools.json`), deleted at a start after that.
 - **The DEV band** above the page: build time, load time, when the test data was copied; Rebuild, Reset test data,
   Turn off developer mode.
-- Moved to P2 (it needs CI): **Release** from the band.
+- Moved to P2 (it needs CI): **Release** from the band (done in P2).
 - Not done: `.axaml` changes without a build; MCP `tools/list_changed` (Helm's server says `listChanged: false`, so an
   agent sees a build's new tools at its next `tools/list`). An unloaded build may stay in memory while Avalonia still
   holds its types (small; gone at Helm's next start).
@@ -289,6 +289,56 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
   still running), fixing the project → reload, a live `.axaml` edit → reload with the data kept, Press in developer
   mode leaves the real count alone, Reset test data, Turn off → the package with the real data. Not hand-tested: the
   folder picker (a system dialog would show on the real desktop), the MCP tools in developer mode.
+
+## P2 as built (2026-12-08, `feat/tool-packages`)
+
+- **A tool's tool.json** (next to its projects): `{ "id", "version", "windows": "<project>", "android": "<project>",
+  "tests": "<project>" }` (android and tests optional; paths relative to the file). CI finds the tool of a tag by its id
+  under `tools/*/` and `samples/*/`, and the tag's version must equal tool.json's.
+- **`.github/workflows/tool-release.yml`** on a tag `tool/<id>/v<x.y.z>` (or by hand with the tag): job *build*
+  (Windows runner) builds the Windows and Android projects in Release, runs the tests, runs the SDK check
+  (`helm-toolpack check`: the tool's own assemblies may use only Helm.Sdk and Helm.Ui of Helm's); job *publish* (the
+  `release` environment: approval + `HELM_TOOL_SIGNING_KEY`) packs and signs both platforms, uploads
+  `<id>-<version>-<platform>.zip` to the GitHub release **`tools`** and lists them in its `tool-index.json` (+ `.sig`)
+  as the **preview** version. `tool-promote.yml` (by hand: id, version) makes a preview version stable. `ci.yml`
+  ignores `tool/**` and `tools` tags. One writer of the index at a time (`concurrency: tool-index`).
+- **The release `tools`** is a pre-release created with `--latest=false`: Helm's Windows updater reads
+  `releases/latest/download/` (Stable) and Velopack's GitHub source lists the newest releases (Preview), so tool
+  packages never sit in a Helm release's place. All tool versions are assets of that one release.
+- **`tool-index.json`** (`ToolIndex`): tool → platform → `preview`/`stable` → version, url, sha256 of the zip, sdk,
+  commit, builtAt; signed with the release key (`<index>.sig`). Helm refuses an index that does not verify or is older
+  than one it saw (`tool-packages/index-seen.txt`).
+- **Updates in Helm** (`ToolUpdater`, both platforms): 30 s after start, then every 6 hours, reads
+  `https://github.com/huyhung1404/helm/releases/download/tools/tool-index.json` (no API: no rate limit;
+  `HELM_TOOL_INDEX` = another URL or a local file, for test rigs). The channel is Helm's own update channel: Stable
+  installs stable versions, Preview the newer of preview and stable. Installs what is newer than every installed
+  version, not set aside here, and needs no newer SDK (else a note "needs a newer Helm"); also new tools (they join
+  the menu at the next start). The zip must match the index's hash; the store then checks the package's signature and
+  hashes as for any package. **PC**: a tool with no open page switches at once; an open page shows "<Tool> x is ready ·
+  Reload". **Android**: from the next start. A tool in developer mode keeps its build. General → Tools shows when it
+  last checked, **Check now**, and each tool's note.
+- **Release from the DEV band** (`ToolReleaser`): Release… → version (next patch of tool.json) → checks (tool.json and
+  its id, the folder has no uncommitted change, the tag is new), a Release build + SDK check + tests, then sets the
+  version in tool.json, `git commit -- tool.json` ("release(<id>): v<x>"), `git tag -a tool/<id>/v<x>`,
+  `git push origin <tag>` (only the tag; the commit goes with it). Then every 2 minutes: the run of tool-release.yml
+  for the tag (public API: waiting for approval / building / failed with its link) and the index; when the index lists
+  the version **built from that commit**, Helm installs it, turns developer mode off and the band's work is done. State
+  in `<data>/dev/<id>/release.json`, resumed after a restart; gives up after 2 days.
+- Hand-tested on a test Helm: the CI steps run locally with the dev key (find the tool, build, SDK check, pack, index,
+  promote; a tool using Helm.Core fails the check), Preview update → "Reload" band → 0.3.0 with the data kept, a release
+  without tool.json refused, a full release into a local git origin (commit + tag pushed), the "CI" done by hand →
+  installed 0.3.1 and developer mode off. **Not run yet: the workflows on GitHub** (they need the setup below), Android
+  installing an update.
+
+### Setting up CI (once, by Hùng)
+
+1. GitHub → Settings → Environments → `release` → **Secrets** → add `HELM_TOOL_SIGNING_KEY` = the whole content of
+   `%USERPROFILE%\.helm\tool-signing\private.pem` (from `-----BEGIN` to `-----END …-----`).
+2. Same environment → **Deployment branches and tags** → add the tag pattern `tool/*/v*` and the branch `main` (Tool
+   promote runs from main). Keep `v*` and the required reviewer.
+3. First real run: tag the sample, `git tag tool/hello/v0.1.0 && git push origin tool/hello/v0.1.0`, approve the run.
+   The release `tools` appears with `hello-0.1.0-*.zip` and `tool-index.json`. Devices on Preview install Hello;
+   Stable devices only after Tool promote.
 
 ### Trying a package by hand
 

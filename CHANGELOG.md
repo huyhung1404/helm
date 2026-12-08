@@ -10,6 +10,13 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
   builds it after every change and loads it again in place, in about a second. The tool works on a copy of its data
   that never syncs, so your real data is not touched; "Reset test data" copies the real data again. A DEV band on the
   tool's page shows the last build and its errors. Turning it off goes back to the installed version.
+- **Tool packages update on their own.** Helm checks for new tool versions soon after it starts and every 6 hours,
+  on its own update channel (Stable or Preview), and installs them without a Helm update. On a PC a tool switches at
+  once, or shows "Reload" when its page is open; on a phone the new version runs from the next start. General → Tools
+  shows when Helm last checked, with "Check now".
+- **Release a tool from developer mode.** "Release…" on the DEV band checks and builds the tool, commits its new
+  version and pushes a tool tag; CI publishes it after approval, and Helm then runs the released version and leaves
+  developer mode.
 
 ## [0.103.0] - 2026-12-08
 

@@ -118,7 +118,7 @@ internal sealed class AndroidToolShell(IServiceProvider services, ILogger<Androi
 }
 
 /// <summary>General → Tools' tool packages part.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog) : Helm.General.IGeneralPackagesPart
+internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog);
+    public object? CreateView() => ToolPackagesView.Create(catalog, updater);
 }

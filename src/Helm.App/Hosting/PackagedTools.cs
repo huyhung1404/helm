@@ -32,11 +32,12 @@ internal static class PackagedTools
             logger);
     }
 
-    /// <summary>Once Helm runs: developer mode watches and builds the tools in it.</summary>
+    /// <summary>Once Helm runs: tool updates are checked, and developer mode watches and builds the tools in it.</summary>
     public static void Start(IServiceProvider services)
     {
         try
         {
+            services.GetRequiredService<Helm.ToolHost.Updates.ToolUpdater>().Start();
             services.GetRequiredService<Helm.ToolHost.Dev.ToolDeveloper>().Start();
         }
         catch (Exception ex)
@@ -89,9 +90,9 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
 }
 
 /// <summary>General → Tools' tool packages part.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Dev.ToolDeveloper developer) : Helm.General.IGeneralPackagesPart
+internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper developer) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog, developer);
+    public object? CreateView() => ToolPackagesView.Create(catalog, updater, developer);
 }
 
 /// <summary>Helm.ToolIcons' picture of a built-in tool, else the module's own (a packaged tool's).</summary>
