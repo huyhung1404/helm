@@ -3,6 +3,20 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.102.0] - 2026-12-08
+
+### Added
+- **Wallet: ACB's balance e-mail.** Helm reads Gmail's notification of ACB's "Dich vu bao so du tu dong" e-mail on the
+  phone. Only an e-mail for one of your own ACB accounts counts (anyone can send a look-alike); the same transaction
+  from ACB's app and from the e-mail is saved once.
+
+### Fixed
+- **Wallet: Techcombank's Zalo messages are saved.** Zalo's notification leaves the balance out, so every message was
+  put aside as unread. A message now counts when it names your own Techcombank account; a group chat never does.
+- **Wallet: each Zalo message once.** Zalo shows every message not read yet again in each new notification. Helm reads
+  each message once while the notification shows it, forgets it when it is gone, and a transaction you deleted does not
+  come back.
+- **Wallet:** Techcombank's card labels without a colon ("Nội dung" on its own line) are read.
 ## [0.101.0] - 2026-12-07
 
 ### Added
