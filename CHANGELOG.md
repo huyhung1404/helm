@@ -3,6 +3,14 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Developer mode for tool packages (PC).** General → Tools → Develop… runs a tool from its source folder: Helm
+  builds it after every change and loads it again in place, in about a second. The tool works on a copy of its data
+  that never syncs, so your real data is not touched; "Reset test data" copies the real data again. A DEV band on the
+  tool's page shows the last build and its errors. Turning it off goes back to the installed version.
+
 ## [0.103.0] - 2026-12-08
 
 ### Added

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Avalonia.Controls;
 using Avalonia.Media;
 using FluentIcons.Common;
@@ -23,40 +22,47 @@ internal static class PackagedTools
     {
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         services.AddSingleton<WindowsToolShell>();
-        services.AddSingleton<ToolPagesRegistry>();
         services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
         // Home and General show a packaged tool with its own icon (the built-in ones have theirs in Helm.ToolIcons).
         services.AddSingleton<Helm.Home.IToolIcons>(sp => new PackageAwareToolIcons(sp));
         ToolPackages.Add(services, paths, Platform, extraInboxes: null,
-            addModule: (s, tool) => s.AddSingleton<IHelmModule>(sp => new PackagedToolModule(tool, sp.GetRequiredService<ToolPagesRegistry>().For(tool))),
-            ensureStarted: (sp, tool) => sp.GetRequiredService<ToolPagesRegistry>().For(tool).EnsureStarted,
+            addModule: (s, slot) => s.AddSingleton<IHelmModule>(sp => new PackagedToolModule(slot, sp.GetRequiredService<ToolRuntime>())),
+            shell: sp => sp.GetRequiredService<WindowsToolShell>(),
+            development: true,
             logger);
+    }
+
+    /// <summary>Once Helm runs: developer mode watches and builds the tools in it.</summary>
+    public static void Start(IServiceProvider services)
+    {
+        try
+        {
+            services.GetRequiredService<Helm.ToolHost.Dev.ToolDeveloper>().Start();
+        }
+        catch (Exception ex)
+        {
+            services.GetRequiredService<ILoggerFactory>().CreateLogger("Helm.ToolHost").LogError(ex, "Developer mode did not start");
+        }
     }
 }
 
-/// <summary>One <see cref="ToolPages"/> per tool, shared by its module and its MCP provider.</summary>
-internal sealed class ToolPagesRegistry(IServiceProvider services, ToolCatalog catalog, WindowsToolShell shell, ILoggerFactory loggers)
-{
-    private readonly ConcurrentDictionary<string, ToolPages> _pages = new(StringComparer.Ordinal);
-
-    public ToolPages For(ToolInstance tool) =>
-        _pages.GetOrAdd(tool.Info.Id, _ => new ToolPages(tool, catalog, services, shell, PackagedTools.Platform, loggers.CreateLogger("Helm.ToolHost")));
-}
-
-/// <summary>A packaged tool in the Windows menu: its page comes from the package.</summary>
-internal sealed class PackagedToolModule(ToolInstance tool, ToolPages pages) : HelmModuleBase
+/// <summary>
+/// A packaged tool in the Windows menu: its page comes from the version in use (a package, or in developer mode a
+/// build of its source, with the DEV band).
+/// </summary>
+internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : HelmModuleBase
 {
     private IImage? _icon;
 
-    public override string Id => tool.Info.Id;
-    public override string DisplayName => tool.Info.Name;
-    public override string Description => tool.Info.Description;
-    public override ModuleGroup Group => ToolLook.Group(tool.Info.Group);
+    public override string Id => slot.Id;
+    public override string DisplayName => slot.Current.Info.Name;
+    public override string Description => slot.Current.Info.Description;
+    public override ModuleGroup Group => ToolLook.Group(slot.Current.Info.Group);
     public override Symbol Icon => Symbol.Box;
-    public override IImage? IconImage => _icon ??= ToolLook.Icon(tool.Info);
+    public override IImage? IconImage => _icon ??= ToolLook.Icon(slot.Current.Info);
     public override IReadOnlyList<HotkeyDefinition> Hotkeys => [];
 
-    public override Control CreatePage() => pages.Open();
+    public override Control CreatePage() => runtime.Pages(slot).Open(runtime.Developer);
 
     public override Task EnableAsync(CancellationToken ct) => Task.CompletedTask;
 
@@ -83,9 +89,9 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
 }
 
 /// <summary>General → Tools' tool packages part.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog) : Helm.General.IGeneralPackagesPart
+internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Dev.ToolDeveloper developer) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog);
+    public object? CreateView() => ToolPackagesView.Create(catalog, developer);
 }
 
 /// <summary>Helm.ToolIcons' picture of a built-in tool, else the module's own (a packaged tool's).</summary>

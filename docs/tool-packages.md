@@ -257,7 +257,38 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
   `%USERPROFILE%\.helm\tool-signing` (not in git; goes to CI in P2), dev in `scripts/tool-signing` (Debug builds only).
 - Windows: `Helm.App/Hosting/PackagedTools.cs`. Android: `Helm.App.Android/Hosting/PackagedTools.cs` +
   `IPageFactory`, the SDK set rooted in the csproj.
-- Not yet: updates from CI (P2), dev mode (P1), a package's first open timed on Android.
+- Not yet: updates from CI (P2), a package's first open timed on Android.
+
+## P1 as built (2026-12-08, `feat/tool-packages`)
+
+- **Turning it on**: General → Tools → Tool packages → a tool's **Develop…** (or **Develop a new tool…**) → pick the
+  source folder → confirm. Helm finds the project (the only .csproj at the top, else `<Name>.Windows/*.csproj`), builds
+  it, copies the tool's data, and runs the build in place of the package at once. A new tool joins the menu at Helm's
+  next start (the menu is built once). PC only; Android has no developer mode.
+- **Live reload** (`ToolDeveloper`, `ToolBuilder`): a change to `.cs`, `.axaml`, `.csproj`, `.props` or `.targets`
+  (not under bin/obj) and 0.8 s of quiet → `dotnet build -c Debug -o <data>/dev/<id>/build`; it works → copied to
+  `<data>/dev/<id>/bin` (what the next start loads) and swapped in on the UI thread (`ToolPages.SwapIn`: start, open
+  one page as the check, then `ToolSlot.Replace`; that page is the one the tab shows). A build whose entry assembly is
+  byte for byte the running one (builds are deterministic) is not reloaded. Fails → the running version stays, the
+  band turns red with the first error, "All errors" shows the rest. Measured with Hello: build 2.0–2.4 s, load 7–30 ms.
+- **A tool's place** is a `ToolSlot` (menu module, MCP provider, page host follow `Current`); on PC packages load into
+  collectible contexts so they can be swapped too.
+- **Test data** (`SyncFork`, `ToolForks`): `<data>/dev/<id>/replica.db` with its own DPAPI-protected key, the same
+  format as the sync replica, filled from the real replica's live records of the tool's prefix (as stored, no
+  migration) plus a copy of the tool's settings folder. Its engine has no transport: nothing syncs. The tool's MCP
+  tools in developer mode are the build's, on the same test data. **Reset test data** (two clicks) copies the real data
+  again and reloads. Turning off goes back to the newest working package and keeps the test data 7 days
+  (`<data>/dev/tools.json`), deleted at a start after that.
+- **The DEV band** above the page: build time, load time, when the test data was copied; Rebuild, Reset test data,
+  Turn off developer mode.
+- Moved to P2 (it needs CI): **Release** from the band.
+- Not done: `.axaml` changes without a build; MCP `tools/list_changed` (Helm's server says `listChanged: false`, so an
+  agent sees a build's new tools at its next `tools/list`). An unloaded build may stay in memory while Avalonia still
+  holds its types (small; gone at Helm's next start).
+- Hand-tested on a test Helm (Hello in developer mode from a copy of its source): a failed build (red band, package
+  still running), fixing the project → reload, a live `.axaml` edit → reload with the data kept, Press in developer
+  mode leaves the real count alone, Reset test data, Turn off → the package with the real data. Not hand-tested: the
+  folder picker (a system dialog would show on the real desktop), the MCP tools in developer mode.
 
 ### Trying a package by hand
 

@@ -31,6 +31,7 @@
   release. Built-in tools move to packages only when they are next worked on.
 - Something a tool needs that the SDK lacks goes into `Helm.Sdk` first, **add-only** (never change or remove a public
   member), in a core release.
-- Develop a tool in dev mode (its data is a fork); never against real data.
+- Develop a tool in developer mode (General → Tools → Develop…: builds on save, reloads in place, works on a copy of
+  the tool's data that never syncs); never against real data.
 - A test Helm: `--no-elevate --allow-multiple --data-dir <scratch> --test-offscreen`, with only the tool under test
   turned on in `<scratch>/settings/general.json` (a fresh data folder turns every tool on, Keyboard's hook included).

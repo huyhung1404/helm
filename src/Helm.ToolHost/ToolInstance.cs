@@ -18,6 +18,7 @@ public sealed class ToolInstance : IDisposable
     private readonly IHelmTool _tool;
     private ServiceProvider? _services;
     private ToolContext? _context;
+    private ToolData? _data;
 
     private ToolInstance(IHelmTool tool, ToolLoadContext loadContext, string version, bool development)
     {
@@ -40,9 +41,11 @@ public sealed class ToolInstance : IDisposable
 
     /// <summary>Loads the entry assembly and makes its <see cref="IHelmTool"/>. Cheap: nothing of the tool runs but its constructor.</summary>
     /// <exception cref="ToolPackageException">No single public IHelmTool, or its id differs from <paramref name="expectedId"/>.</exception>
-    public static ToolInstance Load(string entryPath, string version, string? expectedId, bool development = false)
+    /// <param name="development">A developer-mode build: it runs on the tool's test data.</param>
+    /// <param name="collectible">Its load context can be unloaded (always for a developer-mode build).</param>
+    public static ToolInstance Load(string entryPath, string version, string? expectedId, bool development = false, bool collectible = false)
     {
-        var context = new ToolLoadContext($"tool:{Path.GetFileNameWithoutExtension(entryPath)}:{version}", Path.GetDirectoryName(entryPath)!, collectible: development);
+        var context = new ToolLoadContext($"tool:{Path.GetFileNameWithoutExtension(entryPath)}:{version}", Path.GetDirectoryName(entryPath)!, collectible: development || collectible);
         try
         {
             var assembly = context.LoadTool(entryPath);
@@ -58,26 +61,38 @@ public sealed class ToolInstance : IDisposable
         }
         catch
         {
-            if (development) context.Unload();
+            if (context.IsCollectible) context.Unload();
             throw;
         }
     }
 
-    public static ToolInstance Load(ToolCandidate candidate) => Load(candidate.EntryPath, candidate.Manifest.Version, candidate.Manifest.Id);
+    public static ToolInstance Load(ToolCandidate candidate, bool collectible = false) =>
+        Load(candidate.EntryPath, candidate.Manifest.Version, candidate.Manifest.Id, development: false, collectible);
 
     /// <summary>
     /// Builds the tool's services (once). <paramref name="host"/> is Helm's container: the sync engine, paths and logging
-    /// come from it; <paramref name="shell"/> and <paramref name="platform"/> from the platform.
+    /// come from it; <paramref name="shell"/> and <paramref name="platform"/> from the platform. In developer mode the
+    /// tool's data and settings are its fork (<see cref="ToolForks"/>), never the real ones.
     /// </summary>
     public void Start(IServiceProvider host, IToolShell shell, string platform)
     {
         if (_services is not null) return;
         var paths = host.GetRequiredService<HelmPaths>();
         var loggers = host.GetRequiredService<ILoggerFactory>();
-        var settingsDir = IsDevelopment
-            ? Path.Combine(paths.Root, "dev", Info.Id, "settings")
-            : paths.ModuleDataDirectory(Info.Id);
-        var data = new ToolData(Info, host.GetRequiredService<SyncEngine>(), loggers);
+        string settingsDir;
+        SyncEngine engine;
+        if (IsDevelopment)
+        {
+            var forks = host.GetRequiredService<ToolForks>();
+            engine = forks.Get(Info).Engine;
+            settingsDir = forks.SettingsDirectory(Info.Id);
+        }
+        else
+        {
+            engine = host.GetRequiredService<SyncEngine>();
+            settingsDir = paths.ModuleDataDirectory(Info.Id);
+        }
+        var data = _data = new ToolData(Info, engine, loggers);
         _context = new ToolContext(Info, data, new ToolSettings(settingsDir), new ToolMcp(Info), shell, platform, IsDevelopment, IsDevelopment ? "dev" : Version);
 
         var services = new ServiceCollection();
@@ -109,7 +124,10 @@ public sealed class ToolInstance : IDisposable
     {
         _services?.Dispose();
         _services = null;
-        if (IsDevelopment) LoadContext.Unload();
+        _data?.Dispose();
+        _data = null;
+        _context = null;
+        if (LoadContext.IsCollectible) LoadContext.Unload();
     }
 
     private sealed record ToolContext(ToolInfo Info, Sdk.Data.IToolData Data, Sdk.Data.IToolSettings Settings, IToolMcp Mcp,

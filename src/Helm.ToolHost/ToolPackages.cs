@@ -1,27 +1,41 @@
 using Helm.Core.Mcp;
 using Helm.Core.Settings;
 using Helm.Core.Sync;
+using Helm.Sdk.Shell;
+using Helm.ToolHost.Dev;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Helm.ToolHost;
 
 /// <summary>A packaged tool as General → Tools lists it.</summary>
-public sealed record ToolCatalogEntry(string Id, string Name, string? Version, IReadOnlyList<string> Versions, string? PreviousVersion, string? Problem, bool Loaded);
+/// <param name="Development">It runs a developer-mode build of its source.</param>
+public sealed record ToolCatalogEntry(string Id, string Name, string? Version, IReadOnlyList<string> Versions, string? PreviousVersion, string? Problem,
+    bool Loaded, bool Development = false);
 
 /// <summary>The packaged tools of this run: what loaded, what did not and why, and the versions to fall back to.</summary>
-public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<string, ToolInstance> loaded, IReadOnlyDictionary<string, string> loadProblems)
+public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<string, ToolSlot> slots, IReadOnlyDictionary<string, string> loadProblems)
 {
     public ToolPackageStore Store { get; } = store;
 
-    public IReadOnlyDictionary<string, ToolInstance> Loaded { get; } = loaded;
+    /// <summary>The tools in the menu this run, by id.</summary>
+    public IReadOnlyDictionary<string, ToolSlot> Slots { get; } = slots;
 
-    public IReadOnlyList<ToolCatalogEntry> Entries() => Store.Entries().Select(e =>
+    public IReadOnlyList<ToolCatalogEntry> Entries()
     {
-        Loaded.TryGetValue(e.Id, out var tool);
-        loadProblems.TryGetValue(e.Id, out var problem);
-        return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem, tool is not null);
-    }).ToList();
+        var entries = Store.Entries().Select(e =>
+        {
+            Slots.TryGetValue(e.Id, out var slot);
+            loadProblems.TryGetValue(e.Id, out var problem);
+            var tool = slot?.Current;
+            return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem,
+                tool is not null, tool?.IsDevelopment == true);
+        }).ToList();
+        // Tools that are only a developer-mode build (no package installed).
+        foreach (var slot in Slots.Values.Where(s => entries.All(e => e.Id != s.Id)))
+            entries.Add(new ToolCatalogEntry(slot.Id, slot.Current.Info.Name, null, [], null, null, true, slot.Current.IsDevelopment));
+        return entries;
+    }
 }
 
 public static class ToolPackages
@@ -32,26 +46,29 @@ public static class ToolPackages
     /// MCP provider and, through <paramref name="addModule"/>, the platform's menu module. Never throws: a tool that
     /// does not load is listed in <see cref="ToolCatalog"/> with the reason.
     /// </summary>
-    /// <param name="ensureStarted">The platform's way to start a tool (it knows the shell): used by the MCP provider.</param>
+    /// <param name="shell">The platform's <see cref="IToolShell"/>, from Helm's services.</param>
+    /// <param name="development">This platform has developer mode (a PC): the last build of each tool in developer
+    /// mode runs in place of its package, packages load so they can be swapped, and <see cref="ToolDeveloper"/> is
+    /// registered (the platform calls its Start once Helm runs).</param>
     /// <param name="log">Helm's services are not built yet: the platform's logger for this step.</param>
     public static ToolCatalog Add(IServiceCollection services, HelmPaths paths, string platform, IEnumerable<string>? extraInboxes,
-        Action<IServiceCollection, ToolInstance> addModule, Func<IServiceProvider, ToolInstance, Action> ensureStarted, ILogger log)
+        Action<IServiceCollection, ToolSlot> addModule, Func<IServiceProvider, IToolShell> shell, bool development, ILogger log)
     {
         var store = new ToolPackageStore(Path.Combine(paths.Root, "tool-packages"), platform, ToolTrust.Keys, log);
-        var loaded = new Dictionary<string, ToolInstance>(StringComparer.Ordinal);
+        var registry = new ToolDevRegistry(Path.Combine(paths.Root, "dev"));
+        var slots = new Dictionary<string, ToolSlot>(StringComparer.Ordinal);
         var problems = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
+            if (development) AddDevelopmentBuilds(registry, slots, log);
             store.ProcessInboxes(extraInboxes);
             foreach (var candidate in store.Candidates())
             {
+                if (slots.ContainsKey(candidate.Manifest.Id)) continue;
                 try
                 {
-                    var tool = ToolInstance.Load(candidate);
-                    loaded[tool.Info.Id] = tool;
-                    services.AddSyncGroup(tool.Info.DataPrefix, tool.Info.Name);
-                    services.AddSingleton<IMcpToolProvider>(sp => new ToolMcpProvider(tool, ensureStarted(sp, tool)));
-                    addModule(services, tool);
+                    var tool = ToolInstance.Load(candidate, collectible: development);
+                    slots[tool.Info.Id] = new ToolSlot(tool);
                     log.LogInformation("Tool {Id} {Version} loaded", tool.Info.Id, tool.Version);
                 }
                 catch (Exception ex)
@@ -66,8 +83,42 @@ public static class ToolPackages
         {
             log.LogError(ex, "Tool packages could not be read");
         }
-        var catalog = new ToolCatalog(store, loaded, problems);
+
+        foreach (var slot in slots.Values)
+        {
+            services.AddSyncGroup(slot.Current.Info.DataPrefix, slot.Current.Info.Name);
+            services.AddSingleton<IMcpToolProvider>(sp => new ToolMcpProvider(slot, () => sp.GetRequiredService<ToolRuntime>().Pages(slot)));
+            addModule(services, slot);
+        }
+        var catalog = new ToolCatalog(store, slots, problems);
         services.AddSingleton(catalog);
+        services.AddSingleton(sp => new ToolRuntime(catalog, sp, shell(sp), platform, sp.GetRequiredService<ILoggerFactory>()));
+        services.AddSingleton(sp => new ToolForks(paths, sp.GetRequiredService<SyncEngine>(), sp.GetRequiredService<ISecretProtector>(), sp.GetRequiredService<ILoggerFactory>()));
+        if (development)
+        {
+            services.AddSingleton(registry);
+            services.AddSingleton(sp => new ToolDeveloper(registry, sp.GetRequiredService<ToolRuntime>(), sp.GetRequiredService<ToolForks>(), sp.GetRequiredService<ILoggerFactory>()));
+        }
         return catalog;
+    }
+
+    private static void AddDevelopmentBuilds(ToolDevRegistry registry, Dictionary<string, ToolSlot> slots, ILogger log)
+    {
+        foreach (var entry in registry.Tools)
+        {
+            try
+            {
+                var dll = Path.Combine(registry.BinDirectory(entry.Id), ToolBuilder.AssemblyNameOf(entry.Project) + ".dll");
+                if (!File.Exists(dll)) continue;
+                var tool = ToolInstance.Load(dll, "dev", entry.Id, development: true);
+                slots[entry.Id] = new ToolSlot(tool);
+                log.LogInformation("Tool {Id}: developer build from {Source}", entry.Id, entry.Source);
+            }
+            catch (Exception ex)
+            {
+                // The package (if any) runs instead; developer mode builds again once Helm runs.
+                log.LogError(ex, "Tool {Id}: the developer build did not load", entry.Id);
+            }
+        }
     }
 }

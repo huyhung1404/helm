@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
@@ -31,42 +30,34 @@ internal static class PackagedTools
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         var external = AndroidApp.Context.GetExternalFilesDir(null)?.AbsolutePath;
         services.AddSingleton<AndroidToolShell>();
-        services.AddSingleton<ToolPagesRegistry>();
         services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
+        // No developer mode on the phone (docs/tool-packages.md §5).
         ToolPackages.Add(services, paths, Platform,
             extraInboxes: external is null ? null : [Path.Combine(external, "tool-packages", "inbox")],
-            addModule: (s, tool) => s.AddSingleton<IAndroidModule>(sp => new PackagedToolModule(tool, sp.GetRequiredService<ToolPagesRegistry>().For(tool))),
-            ensureStarted: (sp, tool) => sp.GetRequiredService<ToolPagesRegistry>().For(tool).EnsureStarted,
+            addModule: (s, slot) => s.AddSingleton<IAndroidModule>(sp => new PackagedToolModule(slot, sp.GetRequiredService<ToolRuntime>())),
+            shell: sp => sp.GetRequiredService<AndroidToolShell>(),
+            development: false,
             logger);
     }
-}
-
-/// <summary>One <see cref="ToolPages"/> per tool, shared by its module and its MCP provider.</summary>
-internal sealed class ToolPagesRegistry(IServiceProvider services, ToolCatalog catalog, AndroidToolShell shell, ILoggerFactory loggers)
-{
-    private readonly ConcurrentDictionary<string, ToolPages> _pages = new(StringComparer.Ordinal);
-
-    public ToolPages For(ToolInstance tool) =>
-        _pages.GetOrAdd(tool.Info.Id, _ => new ToolPages(tool, catalog, services, shell, PackagedTools.Platform, loggers.CreateLogger("Helm.ToolHost")));
 }
 
 /// <summary>The page type of every packaged tool: never resolved, the module makes the page (<see cref="IPageFactory"/>).</summary>
 internal sealed class PackagedToolPage;
 
 /// <summary>A packaged tool in the drawer: its page comes from the package.</summary>
-internal sealed class PackagedToolModule(ToolInstance tool, ToolPages pages) : AndroidModuleBase, IPageFactory
+internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : AndroidModuleBase, IPageFactory
 {
     private IImage? _icon;
 
-    public override string Id => tool.Info.Id;
-    public override string DisplayName => tool.Info.Name;
-    public override string Description => tool.Info.Description;
-    public override ModuleGroup Group => ToolLook.Group(tool.Info.Group);
+    public override string Id => slot.Id;
+    public override string DisplayName => slot.Current.Info.Name;
+    public override string Description => slot.Current.Info.Description;
+    public override ModuleGroup Group => ToolLook.Group(slot.Current.Info.Group);
     public override Symbol Icon => Symbol.Box;
-    public override IImage? IconImage => _icon ??= ToolLook.Icon(tool.Info);
+    public override IImage? IconImage => _icon ??= ToolLook.Icon(slot.Current.Info);
     public override Type PageType => typeof(PackagedToolPage);
 
-    public Control CreatePage() => pages.Open();
+    public Control CreatePage() => runtime.Pages(slot).Open();
 
     public override Task EnableAsync(CancellationToken ct) => Task.CompletedTask;
 

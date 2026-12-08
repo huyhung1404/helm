@@ -6,10 +6,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Helm.ToolHost;
 
-/// <summary>A tool's synced data on Helm's sync engine: collections named "&lt;id&gt;.…" only.</summary>
-internal sealed class ToolData(ToolInfo info, SyncEngine engine, ILoggerFactory loggers) : IToolData
+/// <summary>
+/// A tool's synced data: collections named "&lt;id&gt;.…" only, on Helm's sync engine (or, in developer mode, on the
+/// tool's fork). Disposed with the tool, so the engine lets go of a tool that is loaded again.
+/// </summary>
+internal sealed class ToolData(ToolInfo info, SyncEngine engine, ILoggerFactory loggers) : IToolData, IDisposable
 {
     private readonly ConcurrentDictionary<string, object> _collections = new(StringComparer.Ordinal);
+
+    public void Dispose()
+    {
+        foreach (var collection in _collections.Values) (collection as IDisposable)?.Dispose();
+        _collections.Clear();
+    }
 
     public IToolCollection<T> Collection<T>(ToolCollectionOptions<T> options) where T : class
     {
@@ -34,8 +43,15 @@ internal sealed class ToolData(ToolInfo info, SyncEngine engine, ILoggerFactory 
         Urgent = options.Urgent,
     };
 
-    private sealed class ToolCollection<T>(SyncedCollection<T> inner) : IToolCollection<T> where T : class
+    private sealed class ToolCollection<T>(SyncedCollection<T> inner) : IToolCollection<T>, IDisposable where T : class
     {
+        public void Dispose()
+        {
+            lock (_handlers) _handlers.Clear();
+            inner.Changed -= Forward;
+            inner.Dispose();
+        }
+
         public string Name => inner.Name;
 
         public T? Get(string id) => inner.Get(id);

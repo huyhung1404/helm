@@ -29,17 +29,20 @@ internal sealed class ToolMcp(ToolInfo info) : IToolMcp
     }
 }
 
-/// <summary>A packaged tool's MCP tools on Helm's MCP server, offered while the tool is on.</summary>
-public sealed class ToolMcpProvider(ToolInstance tool, Action ensureStarted) : IMcpToolProvider
+/// <summary>
+/// A packaged tool's MCP tools on Helm's MCP server, offered while the tool is on: those of the version in use, so in
+/// developer mode an agent gets the build's tools, working on the test data.
+/// </summary>
+public sealed class ToolMcpProvider(ToolSlot slot, Func<ToolPages> pages) : IMcpToolProvider
 {
-    public string? ModuleId => tool.Info.Id;
+    public string? ModuleId => slot.Id;
 
     public IEnumerable<McpTool> Tools
     {
         get
         {
-            ensureStarted();
-            return tool.McpTools.Select(t => new McpTool(t.Name, t.Description, t.InputSchema, t.Run)
+            pages().EnsureStarted();
+            return slot.Current.McpTools.Select(t => new McpTool(t.Name, t.Description, t.InputSchema, t.Run)
             {
                 ReadOnly = t.ReadOnly,
                 Destructive = t.Destructive,
