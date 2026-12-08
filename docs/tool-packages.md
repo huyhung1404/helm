@@ -1,0 +1,257 @@
+# Tool packages
+
+Status: **design, for review** (2026-12-08). Spikes on `spike/tool-packages`: Android load (`50854d5`), PC reload
+(`1b0aea1`). Nothing here is built yet.
+
+## Why
+
+Helm ships as one app: a change to one tool means building, testing and releasing all of Helm, then waiting for the
+updater on every device. Tools that change often (Flow first) should update on their own, in seconds, on PC and
+Android, and be developed live inside the Helm in daily use.
+
+## What changes
+
+| Today | With tool packages |
+|---|---|
+| Every tool is compiled into Helm | Helm = **core** (shell, sync, MCP, platform pieces, `Helm.Sdk`) + **tools loaded at run time** |
+| A tool change = a Helm release | A tool change = a **tool release**: CI builds, tests and signs that tool only |
+| Developing a tool = Gallery or a test Helm | **Dev mode** in the main Helm: one tool runs from the local source, reloads on save, on a **fork of its data** |
+
+Built-in tools stay built in until someone moves them (one at a time, when touched). New tools are packages from day
+one. The core is released only when `Helm.Sdk` gains something, or for the core's own work.
+
+## Spike results (the facts this design rests on)
+
+- **Android** (LDPlayer, Release build): a tool DLL Helm was not built with loads into its own `AssemblyLoadContext`,
+  shows in the menu, opens its page, and shares Avalonia, Helm.Core and DI with Helm. Rebuilding the tool took ~3 s
+  and needed no Helm rebuild.
+- **Trimming is the catch on Android**: a Release build strips what Helm itself does not use (Avalonia lost
+  `Expander`; .NET lost `BigInteger.Pow`, a `Regex` overload, `PriorityQueue`; `System.Formats.Tar` was not in the
+  APK). Rooting the shared assemblies fixes it: APK x64 71.6 → 73.8 MB (Helm's shared libraries) → 76.9 MB (+ the
+  main .NET libraries). Turning trimming off is not allowed with AOT. Size is accepted (Hùng, 2026-12-08).
+- **PC**: a tool loaded from bytes into a collectible context reloads in place while Helm runs: **73–79 ms**, tool
+  build ~2 s, the tab keeps its place. Old contexts were never collected but cost ~0.1 MB per reload.
+- Expected, not yet measured: on Android a package's code is JIT-compiled (Helm's own code is AOT), so a tool's first
+  page open is slower than a built-in tool's; later opens are the same.
+
+## 1. `Helm.Sdk`: what a tool may use
+
+A tool references **only** the SDK set. Anything else it ships inside its package (private, managed-only).
+
+| In the SDK set | Notes |
+|---|---|
+| `Helm.Sdk` (new) | The contract: tool entry point, data, settings, MCP, notifications, navigation, hotkeys (PC), clipboard, dispatcher |
+| `Helm.Ui` | `HelmTheme`, shared controls, `PageFrame` |
+| Avalonia (Base, Controls, Markup, Markup.Xaml, Themes.Fluent) | **Pinned version**: an Avalonia upgrade that breaks tools is an SDK major bump |
+| CommunityToolkit.Mvvm, FluentIcons | |
+| Microsoft.Extensions.DependencyInjection.Abstractions, Logging.Abstractions | |
+| .NET: CoreLib, Runtime, Collections, Linq, Runtime.Numerics, Text.RegularExpressions, IO.Compression, Formats.Tar, Text.Json, Net.Http | Grows on request (a core release) |
+
+Not in the set: `Helm.Core`, `Helm.Core.Windows`, `Helm.Shell*`, module projects. Today's tools use those directly;
+`Helm.Sdk` wraps the parts a tool needs, so the core can change without breaking packages.
+
+The Android app roots the whole SDK set (`TrimmerRootAssembly RootMode="All"`, as in the spike's
+`HelmToolPackages`/`HelmToolPackagesBcl` switches, made permanent).
+
+### Entry point
+
+```csharp
+// Helm.Sdk
+public interface IHelmTool
+{
+    ToolInfo Info { get; }                        // id, name, description, group, icon (vector), platforms
+    void ConfigureServices(IServiceCollection services, IToolContext context);
+}
+
+public interface IToolContext
+{
+    IToolData Data { get; }                       // synced collections, logs and settings of this tool only
+    IToolSettings Settings { get; }               // device-local settings
+    IToolMcp Mcp { get; }                         // register the tool's MCP tools
+    IToolShell Shell { get; }                     // open a page, show a notification, clipboard, dispatcher
+    IToolHotkeys? Hotkeys { get; }                // PC only, null on Android
+    bool IsDevelopment { get; }                   // dev mode: data is the fork
+}
+```
+
+The tool also registers its page (`services.AddToolPage<FlowView>()`) and, per platform, an optional platform piece
+(the Android widget, a Windows-only window), in the platform part of the package.
+
+**Each tool gets its own DI container**, built from what it registers plus the `IToolContext` services. Helm never
+puts tool types into its own container, so a tool can be unloaded and loaded again (dev mode, PC updates).
+
+### Data through the SDK
+
+`context.Data.Collection<T>(options)` replaces `services.AddSyncedCollection<T>`. The SDK enforces the tool's prefix
+(`flow.`) and adds the tool to General → Sync's list (`SyncGroup`). In dev mode the same call returns a collection on
+the **fork** (§4); the tool cannot tell, and does not need to.
+
+### Versioning: add-only
+
+- `Helm.Sdk` has a version `major.minor`. A package declares the minimum it needs (`"sdk": "1.3"`).
+- Within a major, the SDK only **adds** (types, members, overloads). CI checks this against the last released SDK
+  (`Microsoft.DotNet.ApiCompat`), and fails a core build that removes or changes something.
+- A Helm whose SDK is older than a package asks for: keeps the tool's current version and says "Cần cập nhật Helm".
+- A new major (rare: Avalonia major, a redesign) keeps loading tools built for the previous major for at least one
+  release, or rebuilds them in the same PR.
+
+## 2. Packages
+
+A package is a zip per tool, version and platform:
+
+```
+flow-0.3.0-windows.zip / flow-0.3.0-android.zip
+  manifest.json
+  lib/Helm.Tools.Flow.Core.dll        portable (same file on both platforms)
+  lib/Helm.Tools.Flow.UI.dll          portable
+  lib/Helm.Tools.Flow.Windows.dll     the platform part (or .Android)
+  lib/<private dependency>.dll
+  signature                            Ed25519 over manifest.json
+```
+
+```json
+{
+  "id": "flow", "version": "0.3.0", "channel": "stable",
+  "sdk": "1.0", "platform": "windows",
+  "entry": "Helm.Tools.Flow.Windows.dll",
+  "commit": "1b0aea1…", "builtAt": "2026-12-20T10:00:00Z",
+  "files": { "lib/Helm.Tools.Flow.Core.dll": "sha256:…", "…": "…" }
+}
+```
+
+On disk: `<data>/tool-packages/<id>/<version>/…` plus `current` (the version in use). The last **3** versions stay
+for rollback.
+
+### Signing
+
+- One **tool signing key** (Ed25519). Its public key is compiled into Helm (pinned, like the Android release cert).
+- The private key is a secret of the GitHub `release` environment, so it signs only in a run Hùng approved (the same
+  gate as Helm releases, see [release lockdown](development.md#who-can-release)).
+- Helm verifies the signature and every file hash **when it installs** a package, and the hashes again **before each
+  load** (cheap: a few small files). A failure: the package is not loaded, the previous version is used, the tool
+  page says why.
+- Only dev mode (§4) runs unsigned code, on PC, from a folder Hùng picked, with the DEV band visible.
+
+### Loading
+
+- Each tool loads into its own `AssemblyLoadContext`: what Helm carries (the SDK set) resolves to Helm's copy,
+  anything else from the package's `lib/`.
+- A tool that fails to load or throws while opening never takes Helm down: its page shows the error (Release builds
+  on Android have no readable log) with **Dùng bản trước**.
+- Helm counts failed opens; two in a row on a new version → back to the previous version automatically, with a
+  notice.
+
+### Updates
+
+- CI keeps one signed **index** (`tool-index.json` on a fixed GitHub release `tools`): the latest version of each tool
+  per channel and platform, with the package URL and hash. Helm reads it at start and every 6 hours (one request),
+  as the Helm updater does.
+- Channels per device, reusing Helm's update channel setting: **Preview** (PC by default) gets every approved tool
+  release; **Stable** gets a version once it is promoted (a button in the tool's settings sheet on any device, or a
+  workflow input).
+- Applying: **Android** at the next app start (Mono cannot reliably unload). **PC** at once when the tool's tab is
+  closed, otherwise a "Bản mới — mở lại tool" chip on the tab, which swaps it in place (the dev-mode reload).
+- General → **Tools**: every package tool with its version, channel, "Dùng bản trước", and its last error.
+
+## 3. Repository and CI
+
+- Package tools live in the Helm repo: `tools/<Name>/` with `<Name>.Core`, `<Name>.UI`, `<Name>.Windows`,
+  `<Name>.Android`, `<Name>.Tests`. The rules of CLAUDE.md hold (portable Core/UI, thin platform parts, one adaptive
+  view); a tool's projects reference the SDK set only (enforced by `tools/Directory.Build.targets`).
+- `Helm.Gallery` shows package tools too (the real view + fake data), unchanged.
+- **Tool release** = a tag `tool/<id>/v<version>` (not `v*`, so Helm's release ruleset does not apply). Workflow
+  `tool-release.yml`:
+  1. build the tool for Windows and Android (no Helm build);
+  2. run the tool's tests and the **SDK check** (its assemblies reference only the SDK set, at a version ≤ the declared
+     one);
+  3. package, hash, sign (in the `release` environment: waits for Hùng's approval);
+  4. upload the zips to the tag's release and update `tool-index.json`.
+- PC packages are built ReadyToRun (less JIT on first open). Android packages are JIT for now; measure, and look at
+  AOT for packages only if first opens are slow.
+
+## 4. Dev mode (PC)
+
+Turned on per tool, in the main Helm: General → Tools → the tool → **Chế độ phát triển** → pick the tool's folder
+(`tools/Flow`). Confirmation required; only on PC.
+
+### Live reload
+
+- Helm watches the tool's source folder (`*.cs`, `*.axaml`, `*.csproj`). After a quiet 0.8 s it runs
+  `dotnet build tools/<Name>/<Name>.Windows -c Debug` in the background (the machine needs the .NET SDK; Helm says so
+  if it is missing).
+- Build OK → the tool reloads in place (spike: ~75 ms): new collectible load context, its DI container rebuilt, its
+  MCP tools re-registered (agents get `tools/list_changed`), the tab keeps its place and reopens the same page.
+- Build failed or the new version throws while opening → the running version stays; the DEV band turns red with the
+  first error, click for all.
+- The **DEV band** on the tool's page: version number, last reload (time, ms), data fork state, buttons **Phát hành**,
+  **Làm mới dữ liệu thử**, **Tắt chế độ phát triển**.
+- Later, if useful: `.axaml`-only changes applied without a build (Avalonia's runtime XAML loader).
+
+### Data fork (Hùng, 2026-12-08: a dev build never touches real data)
+
+- Turning dev mode on **copies** the tool's synced records (its prefix, e.g. `flow.*`), its synced settings and its
+  device settings into `<data>/dev/<id>/` (its own encrypted replica file, same format as the sync replica).
+- In dev mode `context.Data` and `context.Settings` read and write **the fork only**; the fork is **never synced**.
+  The real records keep syncing between the other devices and this one untouched.
+- The tool's MCP tools in dev mode work on the fork too (an agent testing Flow cannot damage real flows).
+- **Làm mới dữ liệu thử** copies the real data again (asks first: the fork's changes are lost). Leaving dev mode keeps
+  the fork 7 days, then deletes it.
+- A schema change made in dev mode is tried on the fork. At release, real records go through the collection's
+  `Migrate` (today's mechanism), and other devices on the old version keep working because newer records are
+  invisible to them and never overwritten (`SchemaVersion`).
+
+### Release from dev mode
+
+**Phát hành** (or asking Claude to release):
+
+1. checks: the tool builds in Release, its tests pass, the SDK check passes, its folder has no uncommitted change;
+2. bumps the version (patch by default, editable), commits `release(<id>): v<version>`, tags `tool/<id>/v<version>`,
+   pushes the tag and the commit (the button is Hùng's own action; Claude asks first, as for every push);
+3. the band shows "Đang phát hành v0.3.1 · chờ duyệt" until CI publishes (approval in Actions);
+4. when the index lists that version **built from the same commit**, Helm installs it, verifies it, leaves dev mode
+   for that tool, and keeps the fork 7 days. CI failed → stays in dev mode, the band shows the failed step.
+
+## 5. Android
+
+- Package tools load at start from `<data>/tool-packages`; updates apply at the next start (§2).
+- No dev mode on the phone. To try a dev build on a phone or LDPlayer: `scripts/push-tool.cmd <Name> android` builds
+  the Android package with a **dev signing key**, which only Debug builds of Helm accept.
+- Widgets, notification listeners and other manifest-declared Android components cannot come from a package (the
+  manifest is fixed at APK build). A tool that needs one keeps that piece in the core (a thin, generic host the SDK
+  exposes, e.g. "a home-screen widget showing a tool's card"), added in a core release.
+
+## 6. Performance (Hùng, 2026-12-08: today's Avalonia tools feel slow on phone and PC)
+
+Not caused by packages (load is milliseconds; only Android first opens pay JIT). The likely causes are in how pages are
+written: 376 `ItemsControl` with no virtualization and 55 `BoxShadow` in the current views. Flow is built
+performance-first as the proof (virtualized or self-drawn waterfall, no per-row shadows), measured on LDPlayer and PC
+(page open time, frame time while scrolling 1,000 nodes) before the other tools are fixed.
+
+## 7. Plan
+
+| Step | What | Ships as |
+|---|---|---|
+| P0 | `Helm.Sdk` v1.0 (entry point, data, settings, MCP, shell); loader with signature and hash checks; package store and rollback; Android roots; General → Tools page; fix `--test-offscreen` (the window still appeared at 0,100) | **one Helm release** |
+| P1 | Dev mode on PC: watch + build + reload, data fork, DEV band, release button | Helm release (core) |
+| P2 | `tool-release.yml`, signing key, `tool-index.json`, channels, update check, auto rollback | CI + core release |
+| P3 | Flow as the first package tool (its own design: waterfall, "Hiện tại", MCP) | tool releases only |
+| P4 | Move built-in tools to packages when they are next touched (each a choice, not a project) | tool releases |
+
+## 8. To decide (Hùng)
+
+1. **Signing key**: in the GitHub `release` environment, signing only in approved runs (recommended), or on Hùng's PC
+   (each release needs that PC)?
+2. **Where tools live**: `tools/<Name>/` in the Helm repo (recommended: one repo, one CI, shared Gallery), or a repo
+   per tool?
+3. **Dev mode builds**: Helm runs `dotnet build` on save (recommended: true live reload), or Helm only watches the
+   DLL and Hùng/Claude build?
+4. **First open on Android**: accept JIT for now and measure (recommended), or plan package AOT from the start?
+
+## CLAUDE.md, once approved
+
+Add under "UI: one Avalonia codebase":
+
+- A **new tool is a package**: `tools/<Name>/` (Core, UI, Windows, Android, Tests), referencing `Helm.Sdk` and the SDK
+  set only; released with a `tool/<id>/v<version>` tag, never with a Helm release. See docs/tool-packages.md.
+- Something a tool needs that the SDK lacks goes into `Helm.Sdk` (add-only) in a core release first.
+- Develop a tool in dev mode (its data is a fork); never against real data.
