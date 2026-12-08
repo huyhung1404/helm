@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Helm.Core.Windows\Helm.Core.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Helm.ToolHost\Helm.ToolHost.csproj" />
     <ProjectReference Include="..\..\src\Helm.Ui.Windows\Helm.Ui.Windows.csproj" />
     <ProjectReference Include="..\..\src\Helm.Shell\Helm.Shell.csproj" />
     <ProjectReference Include="..\..\src\Helm.Core.Linux\Helm.Core.Linux.csproj" />
