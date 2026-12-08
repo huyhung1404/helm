@@ -356,6 +356,39 @@ A Debug Helm on that data folder installs it at its next start. Android: `--plat
 `adb push hello.zip /sdcard/Android/data/<package>/files/tool-packages/inbox/` (a Release APK accepts only the release
 key).
 
+## P3 as built (2026-12-08, `feat/flow`): Flow
+
+Flow lives in `tools/Flow/` (Core, the entry + view project `Helm.Tools.Flow`, Tests; `tool.json` id `flow`). Decided
+by Hùng: one flow = one problem (project tags to filter); Hùng and Claude write it equally (hand editing and MCP from
+the first version); a node belongs to one flow (other flows are links); work for iKame goes in it too (E2EE).
+
+- **Data**: an append-only event log in the synced collection `flow.events` (`RemoteWins`, `Urgent`): flows, nodes,
+  branches and their states are rebuilt from it (`FlowBook`), so concurrent writers never conflict and nothing is
+  lost. Creations are applied first, so an event from a device whose clock ran behind still finds its branch;
+  unknown events are skipped.
+- **Shape**: `FlowLayout` puts each node on a row and each branch on a lane (main = lane 0, other lanes reused once a
+  branch ends), with fork, merge and reopen edges; hidden nodes (skeleton, filters) are joined to their nearest shown
+  ancestor. `FlowViews`: skeleton, filters (decisions, dropped, open), accent-blind search, the way to a node.
+  `FlowNow`: live branches with their next step, open questions and left-off thoughts, what others wrote since this
+  device last looked, latest decisions.
+- **Page**: Now beside the waterfall on a PC (tabs on a phone). The waterfall is one drawn control
+  (`WaterfallCanvas`) in a ScrollViewer that draws only the rows in view, with text layouts cached per node.
+  Headless, 1,000 nodes open in ~0.6 s and scroll at a median ~28 ms per full-window CPU frame; the page has under 40
+  visuals in the waterfall whatever the flow's size. A node opens in a sheet: resolve, branch from here, next step,
+  merge, reopen (a new branch pointing back, never editing the dropped one), show the way here, edit, drop (reason
+  required).
+- **MCP**: `flow_list`, `flow_get` (views now / skeleton / full / branch / path: never the whole graph by default),
+  `flow_create`, `flow_add`, `flow_branch`, `flow_merge`, `flow_decide` (drops the branches it weighed),
+  `flow_drop`, `flow_reopen`, `flow_ask`, `flow_resolve`, `flow_next`, `flow_complete`; written as Claude's with the
+  session id. How an agent should write a flow belongs in a Skill Hub skill, not in the tool descriptions.
+- **Checked**: 29 tests (core, view, timings); Gallery pages Flow · Story / 1,000 nodes / First run; a test Helm
+  installed the dev-signed package from its inbox, an MCP client wrote a flow over the data folder's pipe, and the
+  page showed it and resolved Claude's question by hand.
+- **Found on the way**: the SDK check refused a tool's own second assembly (fixed in ToolHost: developer mode's
+  Release… needs the next Helm release for it; CI builds helm-toolpack from the tool's tag, so it already has it).
+- **Not yet**: Android on a phone, the global "left off" shortcut (needs an SDK addition), turning a Claude Code
+  session into a flow from Helm's side, decisions pushed back into a running session, opening a node's session.
+
 ## CLAUDE.md (added with P0)
 
 Under "UI: one Avalonia codebase":
