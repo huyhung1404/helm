@@ -3,6 +3,15 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.103.0] - 2026-12-08
+
+### Added
+- **Tool packages.** Helm can now load a tool as a signed package, on Windows and Android, so a tool can be updated
+  without a new Helm release. A package is installed only when its signature and its files check out. Helm keeps the
+  last three versions: when a tool fails to open twice in a row, Helm goes back to the version before.
+  General → Tools lists each package with its version and any problem, and offers "Use" the previous version.
+- **Helm.Sdk 1.0** for writing such tools: a page, synced data, settings, MCP tools and notifications.
+
 ## [0.102.0] - 2026-12-08
 
 ### Added
