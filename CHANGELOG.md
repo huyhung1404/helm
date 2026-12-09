@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 
 ## [Unreleased]
 
+### Changed
+- **Helm Keyboard is a tool package now** (General → Tools), released on its own instead of with Helm. Its settings
+  and the keyboard each app and web site keeps carry over. It updates itself while every app stays open: a new
+  version reaches apps that are already open at once, with no restart.
+- Helm Keyboard no longer switches the language when another program (an AI agent driving the keyboard, a test runner)
+  sends Ctrl+Shift: only keys you press count.
+- In Helm and other apps of its kind, a word being typed is no longer lost when you click a button (Send, +) right
+  after it, and a space after a word can no longer come out twice. In VS Code, Enter sends at once instead of needing
+  a second press.
+- The shortcut of one's own for switching keyboards is gone: left Ctrl+Shift or right Ctrl.
+
+### Added
+- Tool SDK 1.1: a tool can run work in the background while it is on, and carry files that are not .NET assemblies
+  (native DLLs) in its package.
+
 ### Fixed
 - Developer mode's Release… no longer refuses a tool split into several assemblies (its view using its own core):
   the package check now lets a tool's own assemblies use each other.

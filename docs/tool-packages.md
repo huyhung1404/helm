@@ -389,6 +389,38 @@ the first version); a node belongs to one flow (other flows are links); work for
 - **Not yet**: Android on a phone, the global "left off" shortcut (needs an SDK addition), turning a Claude Code
   session into a flow from Helm's side, decisions pushed back into a running session, opening a node's session.
 
+## P4 as built (2026-12-09, `feat/keyboard-tool`): Helm Keyboard
+
+The first built-in tool moved to a package (Hùng: "tách helm keyboard ra 1 dạng tool riêng"). It is Windows only and
+carries native code, which took two SDK additions (1.1, add-only):
+
+- `IToolBackground` (`AddToolBackground<T>`): work while the tool is on. Helm starts it when the module is enabled
+  (at start, or turned on), stops it when turned off, and on a new version stops the old one's before starting the new
+  one's (`ToolPages.SetBackgroundAsync`, `HandOverAsync`). Starting a tool's background starts the tool (its services).
+- `IToolFiles`: the package's `lib/` folder, for files that are not assemblies.
+- tool.json `"native": { "<name>": "<project>" }`: CI publishes each NativeAOT project for win-x64 and win-x86 into
+  `lib/native/<name>/<arch>/`, signed and hash-checked like the rest, never loaded as assemblies. `"platforms":
+  ["windows"]` skips the Android package.
+- A tool's settings store `"settings"` starts from `settings/<id>.json`, where Helm kept a built-in tool's settings.
+  The synced data needs nothing: a built-in tool's collections were already named `<id>.…`.
+
+The input method is split in two so updates reach open apps without a restart:
+
+- **Shell** (`Helm.Tools.Keyboard.Shell`, `HelmKeyboard.dll`): the COM class Windows registers (same CLSID and profile
+  as before). It loads the core named by `Program Files\Helm Keyboard\core.txt`, activates it with TSF's own thread
+  manager and client id (so the core hears keys itself), and on the `CoreChanged` global compartment deactivates it
+  and activates the new one (falling back to the old one if the new one refuses). Meant never to change
+  (`ShellIds.Version`); it is registered again only when its file changes.
+- **Core** (`Helm.Tools.Keyboard.Ime`, `HelmKeyboardIme.dll`, one folder per version under `core\`): the typing. A
+  native DLL cannot be unloaded, so an old core stays idle in an app until it closes (a few MB).
+
+Typing fixes found on the way (Hùng tried each in the Gallery and VS Code with a test install): IMM32 apps (Avalonia,
+so Helm itself; VS Code) take a composition only once finished. A thread mouse hook hands the word over before a click
+and posts the click again; every non-letter key is held, the word handed over, the key replayed. Chromium finishes a
+composition late (a replayed Enter was dropped; waiting 100 ms worked but was felt), so in a `Chrome_*` window words
+are typed as keys instead (Unicode keys; Backspaces and arrows with scan code 0 so the core knows its own). Typing as
+keys in Avalonia flickered at every tone mark, so Avalonia keeps compositions.
+
 ## CLAUDE.md (added with P0)
 
 Under "UI: one Avalonia codebase":
