@@ -179,6 +179,20 @@ public sealed class ToolPackageStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_removed_tool_keeps_its_name_and_is_forgotten_only_once_its_files_are_gone()
+    {
+        var store = Store();
+        store.Install(Package("1.0.0"));
+        store.MarkRemoved("flow", "Flow");
+        Assert.Equal("Flow", store.Entries().Single().Name);
+        Assert.False(store.Forget("flow")); // still installed: it leaves at the next start first
+
+        Assert.Empty(store.Candidates()); // the next start deletes its files
+        Assert.True(store.Forget("flow"));
+        Assert.Empty(store.Entries());
+    }
+
+    [Fact]
     public void A_removal_undone_before_the_next_start_keeps_the_tool()
     {
         var store = Store();

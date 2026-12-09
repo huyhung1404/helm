@@ -260,6 +260,9 @@ public sealed class ToolUpdater : IDisposable
         try
         {
             var index = await ReadIndexAsync(ct).ConfigureAwait(false);
+            // A removed tool the index no longer lists cannot be installed again: it leaves General → Tools.
+            foreach (var gone in _runtime.Catalog.Store.Entries().Where(e => e.Removed && index.For(e.Id, _runtime.Platform, _channel()) is null))
+                _runtime.Catalog.Store.Forget(gone.Id);
             var plans = Plan(index, _runtime.Catalog.Store.Entries(), _runtime.Platform, _channel(), out var notes);
             lock (_notes)
             {

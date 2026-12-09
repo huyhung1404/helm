@@ -13,7 +13,9 @@ public sealed record ToolCandidate(ToolManifest Manifest, string Directory)
 
 /// <summary>What the store knows about one tool (General → Tools).</summary>
 /// <param name="Removed">The user removed the tool: it no longer loads or updates; "Install again" brings it back.</param>
-public sealed record ToolStoreEntry(string Id, string? Current, IReadOnlyList<string> Versions, IReadOnlyList<string> Bad, string? Problem, bool Removed = false);
+/// <param name="Name">Its name, kept when it was removed (nothing of it loads to say it then); null otherwise.</param>
+public sealed record ToolStoreEntry(string Id, string? Current, IReadOnlyList<string> Versions, IReadOnlyList<string> Bad, string? Problem, bool Removed = false,
+    string? Name = null);
 
 /// <summary>
 /// The tool packages on this device:
@@ -207,11 +209,25 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
     /// The user removed the tool (General → Tools): from the next start it does not load, its files are deleted and the
     /// updater leaves it out. Its data stays.
     /// </summary>
-    public void MarkRemoved(string id)
+    public void MarkRemoved(string id, string? name = null)
     {
         var state = ReadState(id);
         state.Removed = true;
+        state.Name = name ?? state.Name;
         WriteState(id, state);
+    }
+
+    /// <summary>
+    /// Forgets a removed tool whose files are gone (its state too), once it can no longer be installed again (the index
+    /// no longer lists it): it leaves General → Tools. False when it is not such a tool.
+    /// </summary>
+    public bool Forget(string id)
+    {
+        var state = ReadState(id);
+        if (!state.Removed || state.Current is not null || InstalledVersions(id).Any()) return false;
+        TryDeleteDirectory(Path.Combine(Root, id));
+        logger.LogInformation("Tool {Id} forgotten: removed, and no longer offered", id);
+        return true;
     }
 
     /// <summary>Undoes <see cref="MarkRemoved"/>: the tool loads again (still installed) or the updater installs it again.</summary>
@@ -241,7 +257,7 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
             .Select(id =>
             {
                 var state = ReadState(id);
-                return new ToolStoreEntry(id, state.Current, InstalledVersions(id).OrderDescending().Select(v => v.ToString()).ToList(), state.Bad.ToList(), state.LastProblem, state.Removed);
+                return new ToolStoreEntry(id, state.Current, InstalledVersions(id).OrderDescending().Select(v => v.ToString()).ToList(), state.Bad.ToList(), state.LastProblem, state.Removed, state.Name);
             })
             .ToList();
     }
@@ -369,5 +385,6 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
         public List<string> Bad { get; set; } = [];
         public string? LastProblem { get; set; }
         public bool Removed { get; set; }
+        public string? Name { get; set; }
     }
 }

@@ -52,7 +52,7 @@ public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<stri
             Slots.TryGetValue(e.Id, out var slot);
             loadProblems.TryGetValue(e.Id, out var problem);
             var tool = slot?.Current;
-            return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem,
+            return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem,
                 tool is not null, tool?.IsDevelopment == true, tool is { IsDevelopment: false } ? tool.Version : null, e.Removed);
         }).ToList();
         // Tools that are only a developer-mode build (no package installed).

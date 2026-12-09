@@ -3,6 +3,12 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- A removed tool keeps its row in General → Tools only while it can be installed again; once the tools list no longer
+  offers it, it leaves the list. Its row shows its real name, not its id.
+
 ## [0.108.0] - 2026-12-09
 
 ### Added

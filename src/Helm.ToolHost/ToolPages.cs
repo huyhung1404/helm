@@ -29,7 +29,7 @@ public sealed class ToolRuntime(ToolCatalog catalog, IServiceProvider host, IToo
     public async Task<string?> RemoveAsync(string id)
     {
         var problem = catalog.Slots.TryGetValue(id, out var slot) ? await Pages(slot).RemoveAsync().ConfigureAwait(true) : null;
-        catalog.Store.MarkRemoved(id);
+        catalog.Store.MarkRemoved(id, slot?.Current.Info.Name);
         loggers.CreateLogger("Helm.ToolHost").LogInformation("Tool {Id} removed by the user: it leaves at the next start", id);
         return problem;
     }
