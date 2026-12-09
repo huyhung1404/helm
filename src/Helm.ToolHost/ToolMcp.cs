@@ -33,6 +33,11 @@ internal sealed class ToolMcp(ToolInfo info) : IToolMcp
 /// A packaged tool's MCP tools on Helm's MCP server, offered while the tool is on: those of the version in use, so in
 /// developer mode an agent gets the build's tools, working on the test data.
 /// </summary>
+/// <remarks>
+/// A connection lists the tools once, when the agent connects, but the version in use can change while it stays
+/// connected (a developer-mode rebuild, an update in place): each call runs the tool of the version in use at the
+/// time of the call, never one of the version that was in use when the agent connected.
+/// </remarks>
 public sealed class ToolMcpProvider(ToolSlot slot, Func<ToolPages> pages) : IMcpToolProvider
 {
     public string? ModuleId => slot.Id;
@@ -42,11 +47,19 @@ public sealed class ToolMcpProvider(ToolSlot slot, Func<ToolPages> pages) : IMcp
         get
         {
             pages().EnsureStarted();
-            return slot.Current.McpTools.Select(t => new McpTool(t.Name, t.Description, t.InputSchema, t.Run)
+            return slot.Current.McpTools.Select(t => new McpTool(t.Name, t.Description, t.InputSchema, (args, ct) => RunCurrent(t.Name, args, ct))
             {
                 ReadOnly = t.ReadOnly,
                 Destructive = t.Destructive,
             });
         }
+    }
+
+    private Task<object?> RunCurrent(string name, System.Text.Json.JsonElement args, CancellationToken ct)
+    {
+        pages().EnsureStarted();
+        var tool = slot.Current.McpTools.FirstOrDefault(t => t.Name == name)
+            ?? throw new McpToolException($"{name} is no longer offered by this version of the tool: reconnect to Helm's MCP server.");
+        return tool.Run(args, ct);
     }
 }
