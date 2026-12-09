@@ -66,14 +66,6 @@
                 <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" Margin="0,0,0,14" />
                 <ScrollViewer Grid.Row="1" Padding="0,0,14,14" core:ScrollFade.Enabled="True">
                     <StackPanel>
-                        <!-- No items yet: what brings them here -->
-                        <Border x:Name="NoItems" Classes="glass" Padding="16,14" IsVisible="{Binding HasNoItems}">
-                            <StackPanel Spacing="6">
-                                <TextBlock Text="Chưa có bản nào" FontWeight="SemiBold" />
-                                <TextBlock Classes="muted" TextWrapping="Wrap"
-                                           Text="Kết quả có ảnh, trang HTML, plan hay câu hỏi thì Claude tự gửi lên đây, và tab này tự mở. Câu trả lời ngắn vẫn ở chat." />
-                            </StackPanel>
-                        </Border>
                         <ItemsControl ItemsSource="{Binding Temp}" />
                         <TextBlock Classes="eyebrow section" Text="ĐÃ LƯU" IsVisible="{Binding HasSaved}" />
                         <ItemsControl ItemsSource="{Binding Saved}" />
@@ -102,6 +94,39 @@
                     <ic:SymbolIcon Symbol="ArrowLeft" FontSize="18" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,10,0" />
                     <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap" Text="Chọn một bản bên trái để xem. Claude gửi bản mới thì tab này tự mở." />
                 </Grid>
+            </Border>
+
+            <!-- No items yet: one card in the middle of the page, what brings items here and the settings at hand -->
+            <Border x:Name="NoItems" Grid.ColumnSpan="2" Grid.RowSpan="2" Classes="glass enter" IsVisible="{Binding HasNoItems}"
+                    MaxWidth="520" Padding="28,26" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <Border Width="52" Height="52" CornerRadius="14" HorizontalAlignment="Center" Background="{DynamicResource HelmGlassHover}"
+                            BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1">
+                        <ic:SymbolIcon Symbol="DocumentSearch" FontSize="26" Foreground="{DynamicResource HelmEyebrow}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Chưa có bản nào" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="Kết quả có ảnh, trang HTML, plan hay câu hỏi thì Claude tự gửi lên đây, và tab này tự mở. Câu trả lời ngắn vẫn ở chat." />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,10,*" Margin="0,4,0,0">
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Settings_Click"
+                                AutomationProperties.Name="Cài đặt Review">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ic:SymbolIcon Symbol="Settings" FontSize="16" />
+                                <TextBlock Text="Cài đặt" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{Binding OpenStorageCommand}" AutomationProperties.Name="Mở thư mục lưu trữ">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                                <TextBlock Text="Mở thư mục" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
             </Border>
         </Grid>
     </Panel>

@@ -101,10 +101,11 @@ public partial class ReviewView : UserControl
     private void ShowParts()
     {
         var open = Model?.Current is not null;
-        ListPart.IsVisible = !_narrow || !_showDetail || !open;
+        var any = Model?.HasItems == true;
+        // No items: the card in the middle (NoItems) replaces the list and its bar.
+        ListPart.IsVisible = any && (!_narrow || !_showDetail || !open);
         DetailPart.IsVisible = open && (!_narrow || _showDetail);
-        // No items: the card in the list says what brings them, so the right side stays empty.
-        NothingOpen.IsVisible = !open && !_narrow && Model?.HasItems == true;
+        NothingOpen.IsVisible = !open && !_narrow && any;
     }
 
     private void Item_Click(object? sender, RoutedEventArgs e)
