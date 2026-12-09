@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-09T08:35:19.5898551+00:00",
+  "updated": "2026-12-09T12:57:58.1883894+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -19,6 +19,28 @@
           "sdk": "1.2",
           "commit": "70736151cd4c59cc072d3e3aa2a82eac1bebf55a",
           "builtAt": "2026-12-09T08:35:14.3816018+00:00"
+        }
+      }
+    },
+    "review": {
+      "android": {
+        "preview": {
+          "version": "0.1.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.0-android.zip",
+          "sha256": "sha256:0bb2c53a8fc9ce1994fe362fa4644ee482f141174f70d039d82a7068c9a88aa5",
+          "sdk": "1.3",
+          "commit": "5f9ea01cb891024c4a63b9320e03fd02a0982201",
+          "builtAt": "2026-12-09T12:57:53.088541+00:00"
+        }
+      },
+      "windows": {
+        "preview": {
+          "version": "0.1.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.0-windows.zip",
+          "sha256": "sha256:a0f77b941f6017d08007125b37dc1383f9807099755287216a36805b8c8a1604",
+          "sdk": "1.3",
+          "commit": "5f9ea01cb891024c4a63b9320e03fd02a0982201",
+          "builtAt": "2026-12-09T12:57:52.4963638+00:00"
         }
       }
     }
