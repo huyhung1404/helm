@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:vm="using:Helm.Tools.Review"
+             x:Class="Helm.Tools.Review.ReviewItemView"
+             x:DataType="vm:ItemModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,2" />
+        </Style>
+        <!-- Answered: the corner button stays, quieter -->
+        <Style Selector="Button.pill.answered">
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- One item: header, its tabs, the content; Claude's questions behind a small button in the corner.
+         The same view in the Review tab and in a window of its own. -->
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto">
+            <Button x:Name="BackButton" Classes="chip" Click="Back_Click" IsVisible="False" Margin="0,0,10,0" VerticalAlignment="Top"
+                    ToolTip.Tip="Danh sách" AutomationProperties.Name="Về danh sách">
+                <ic:SymbolIcon Symbol="ArrowLeft" FontSize="16" />
+            </Button>
+            <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,16,0">
+                <TextBlock Classes="eyebrow" Text="{Binding Eyebrow, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" />
+                <TextBlock Classes="display" FontSize="28" Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="None" />
+                <TextBlock Classes="muted" FontSize="13" Text="{Binding Summary}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                <Button Classes="pill" Command="{Binding SaveCommand}" IsVisible="{Binding IsTemp}"
+                        ToolTip.Tip="Giữ lại: đồng bộ sang các máy khác, không tự xoá" AutomationProperties.Name="Lưu">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="Save" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                        <TextBlock Classes="label" Text="Lưu" Foreground="{DynamicResource HelmPillForeground}" />
+                    </StackPanel>
+                </Button>
+                <Border Classes="badge" IsVisible="{Binding IsSaved}" VerticalAlignment="Center" Height="40" CornerRadius="10" Padding="12,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ic:SymbolIcon Symbol="CloudCheckmark" FontSize="16" Foreground="{DynamicResource HelmEyebrow}" />
+                        <TextBlock Classes="label" Text="Đã lưu" Foreground="{DynamicResource HelmEyebrow}" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="PopOutButton" Classes="chip" Command="{Binding PopOutCommand}"
+                        ToolTip.Tip="Mở trong cửa sổ riêng" AutomationProperties.Name="Mở trong cửa sổ riêng">
+                    <ic:SymbolIcon Symbol="WindowNew" FontSize="16" />
+                </Button>
+                <Button x:Name="ToTabButton" Classes="chip" Command="{Binding ShowInTabCommand}" IsVisible="False"
+                        ToolTip.Tip="Mở trong tab Review (cùng các bản khác)" AutomationProperties.Name="Mở trong tab Review">
+                    <ic:SymbolIcon Symbol="PanelLeft" FontSize="16" />
+                </Button>
+                <Button Classes="chip" Click="Folder_Click"
+                        ToolTip.Tip="Mở thư mục của bản này" AutomationProperties.Name="Mở thư mục của bản này">
+                    <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                </Button>
+                <Button Classes="ghost" Command="{Binding CloseCommand}" ToolTip.Tip="Đóng (bản tạm: xoá)" AutomationProperties.Name="Đóng">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+                        <TextBlock Classes="label" Text="Đóng" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Báo cáo · Ảnh (n) · one tab per page or text file (made in code: their number changes) -->
+        <Border x:Name="TabGroup" Grid.Row="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left"
+                Margin="0,16,0,12" IsVisible="{Binding HasTabs}">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="TabBar" Orientation="Horizontal" Spacing="2" />
+            </ScrollViewer>
+        </Border>
+
+        <ContentControl x:Name="TabContent" Grid.Row="2" Margin="0,4,0,0" />
+
+        <!-- Claude's questions, docked under the report (the report stays readable above); closed: a small button in the corner -->
+        <Border x:Name="AskPanel" Grid.Row="3" Classes="glass" Margin="0,12,0,0" Padding="0" IsVisible="False">
+            <ScrollViewer x:Name="AskScroll" Padding="16,14,14,14" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True" />
+        </Border>
+
+        <Button x:Name="AskButton" Grid.Row="2" Classes="pill" Classes.answered="{Binding IsAnswered}" IsVisible="{Binding HasAsk}"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,16" Height="44" CornerRadius="22" Padding="16,0"
+                Click="Ask_Click" ToolTip.Tip="Xem và trả lời câu hỏi của Claude" AutomationProperties.Name="{Binding AskButton}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ic:SymbolIcon x:Name="AskIcon" Symbol="ChatHelp" FontSize="18" Foreground="{DynamicResource HelmPillForeground}" />
+                <TextBlock Text="{Binding AskButton}" Foreground="{DynamicResource HelmPillForeground}" FontWeight="SemiBold" />
+            </StackPanel>
+        </Button>
+    </Grid>
+</UserControl>

@@ -1,0 +1,166 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+
+namespace Helm.Tools.Review.Tests;
+
+public sealed class ReviewViewTests
+{
+    private static (Window Window, ReviewView View, ReviewViewModel Model) Show(ReviewDemoStage stage, double width = 1280)
+    {
+        var model = ReviewDemo.Model(stage);
+        var view = new ReviewView(model);
+        var window = new Window { Width = width, Height = 860, Content = view };
+        window.Show();
+        return (window, view, model);
+    }
+
+    [AvaloniaFact]
+    public void Opens_the_waiting_item_with_its_tabs()
+    {
+        var (window, view, model) = Show(ReviewDemoStage.Report);
+        Assert.Equal("fix", model.Current?.Id);
+        var item = view.ItemView!;
+        Assert.Equal(["Báo cáo", "Ảnh (4)"], item.FindControl<StackPanel>("TabBar")!.Children.OfType<RadioButton>().Select(r => (string)r.Content!));
+        item.SelectTab("pictures");
+        Assert.Equal("pictures", model.Current!.Tab);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Answering_sends_every_question_together()
+    {
+        var (window, _, model) = Show(ReviewDemoStage.Report);
+        var item = model.Current!;
+        Assert.Equal(3, item.Questions.Count);
+        Assert.Equal("Claude hỏi · 3", item.AskButton);
+        Assert.False(item.SendCommand.CanExecute(null));
+
+        item.Questions[0].PickCommand.Execute(item.Questions[0].Choices[1]);
+        item.Questions[0].Note = "chưa build";
+        item.Questions[1].PickCommand.Execute(item.Questions[1].Choices[1]);
+        Assert.Equal("Còn 1 câu chưa trả lời", item.SendHint);
+        Assert.False(item.SendCommand.CanExecute(null));
+        // A question without choices is answered in words.
+        item.Questions[2].Note = "em viết cheat gọi shipper";
+        item.SendCommand.Execute(null);
+
+        var answered = model.Current!;
+        Assert.True(answered.IsAnswered);
+        Assert.Equal("Đã trả lời", answered.AskButton);
+        Assert.Equal(["Chỉ commit — chưa build", "Trả về 0", "em viết cheat gọi shipper"], answered.Questions.Select(q => q.Answered));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Closing_a_temporary_item_asks_unless_told_not_to()
+    {
+        var (window, _, model) = Show(ReviewDemoStage.Report);
+        var asked = false;
+        var item = model.Current!;
+        item.CloseAsked += () => asked = true;
+        item.CloseCommand.Execute(null);
+        Assert.True(asked);
+
+        model.Delete("fix");
+        model.AskBeforeClose = false;
+        model.Open("log");
+        model.Current!.CloseCommand.Execute(null);
+        Assert.DoesNotContain(model.Temp, c => c.Id == "log");
+        Assert.Null(model.Current);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_phone_shows_the_list_or_the_item()
+    {
+        var (window, view, _) = Show(ReviewDemoStage.Report, width: 390);
+        Assert.Contains("narrow", view.Classes);
+        Assert.False(view.FindControl<Grid>("ListPart")!.IsVisible);
+        Assert.True(view.FindControl<ContentControl>("DetailPart")!.IsVisible);
+        window.Close();
+    }
+}
+
+public sealed class ReviewProjectTests
+{
+    [AvaloniaFact]
+    public void Each_project_has_a_tab_and_lists_only_its_items()
+    {
+        var model = ReviewDemo.Model(ReviewDemoStage.Report);
+        Assert.Equal(["QDC_Android · 1", "Helm · 1"], model.Projects.Select(p => p.Label));
+        Assert.Equal("QDC_Android", model.Project);
+        Assert.Equal(["fix", "log"], model.Temp.Select(c => c.Id));
+        Assert.Empty(model.Saved);
+
+        model.SelectProject("Helm");
+        Assert.Equal(["plan"], model.Temp.Select(c => c.Id));
+        Assert.Equal(["wallet"], model.Saved.Select(c => c.Id));
+        Assert.Equal("plan", model.Current?.Id);
+
+        // Opening an item of another project brings its tab.
+        model.Open("log");
+        Assert.Equal("QDC_Android", model.Project);
+    }
+}
+
+public sealed class ReviewWindowTests
+{
+    [AvaloniaFact]
+    public void A_new_item_opens_where_chosen_and_its_window_follows_it()
+    {
+        var model = ReviewDemo.Model(ReviewDemoStage.Report);
+        ItemModel? popped = null;
+        model.WindowRequested += i => popped = i;
+
+        model.Arrived("plan");
+        Assert.Null(popped);
+        Assert.Equal("plan", model.Current?.Id);
+
+        model.OpenIn = ReviewOpenIn.Window;
+        model.Arrived("fix");
+        Assert.Equal("fix", popped?.Id);
+
+        var view = new ReviewWindowView(model, popped!);
+        var window = new Window { Width = 1000, Height = 800, Content = view };
+        window.Show();
+        var closed = false;
+        view.CloseRequested += () => closed = true;
+
+        // Answered elsewhere: the window shows it.
+        var questions = popped!.Questions;
+        foreach (var q in questions)
+        {
+            if (q.HasChoices) q.PickCommand.Execute(q.Choices[0]);
+            else q.Note = "ok";
+        }
+        popped.SendCommand.Execute(null);
+        Assert.True(view.ItemView!.Item.IsAnswered);
+
+        model.Delete("fix");
+        Assert.True(closed);
+        window.Close();
+    }
+}
+
+public sealed class ReviewReadingTests
+{
+    [AvaloniaFact]
+    public void Questions_dock_under_the_report_and_text_size_follows_the_setting()
+    {
+        var model = ReviewDemo.Model(ReviewDemoStage.Report);
+        var view = new ReviewView(model);
+        var window = new Window { Width = 1280, Height = 860, Content = view };
+        window.Show();
+
+        var item = view.ItemView!;
+        item.OpenQuestions();
+        Assert.True(item.QuestionsOpen);
+        // Docked, not a sheet: the report is still on the page beside it.
+        Assert.NotNull(item.FindControl<ContentControl>("TabContent")!.Content);
+        Assert.False(item.FindControl<Button>("AskButton")!.IsVisible);
+
+        model.TextSize = 19;
+        Assert.Equal(19, view.ItemView!.Item.Page.TextSize);
+        window.Close();
+    }
+}

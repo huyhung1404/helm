@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Review's logic: an item Claude sent (report, files, question, answers), the Markdown it is written in, the list
+       of items with its 7-day sweep. Portable, no UI and no Helm types. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.Review</RootNamespace>
+  </PropertyGroup>
+
+</Project>

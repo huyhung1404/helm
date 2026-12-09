@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:vm="using:Helm.Tools.Review"
+             x:Class="Helm.Tools.Review.ReviewView"
+             x:DataType="vm:ReviewViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="Margin" Value="2,14,0,8" />
+        </Style>
+        <!-- The yellow-ish dot of an item Claude waits on: the accent, never a raw colour -->
+        <Style Selector="Border.waiting">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,2" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="vm:ItemCard">
+            <Button Classes="glass" Classes.selected="{Binding IsSelected}" Padding="12,10" Margin="0,0,0,8" Click="Item_Click"
+                    AutomationProperties.Name="{Binding Title}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0" Background="{DynamicResource HelmGlassHover}"
+                            BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1" VerticalAlignment="Top">
+                        <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="17" Foreground="{DynamicResource HelmEyebrow}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Meta}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Border Grid.Column="2" Classes="waiting" Margin="8,6,0,0" VerticalAlignment="Top" IsVisible="{Binding IsWaiting}"
+                            ToolTip.Tip="Claude đang chờ Anh trả lời" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Panel>
+        <core:Backdrop />
+
+        <!-- Nothing yet: what makes items come here -->
+        <Border x:Name="FirstRun" Classes="glass hero enter" IsVisible="{Binding HasNoItems}" Margin="40,28" Padding="28,26" VerticalAlignment="Top">
+            <StackPanel Spacing="18">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="eyebrow" Text="BẮT ĐẦU TỪ ĐÂY" />
+                    <TextBlock Text="Kết quả của Claude mở ở đây, không cần sửa đường dẫn" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+                <UniformGrid x:Name="FirstRunSteps" Columns="3">
+                    <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="1" />
+                            <TextBlock Text="Bật trong chat cần xem" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Nói với Claude: &quot;bật review&quot;. Các chat khác vẫn báo như cũ." />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="2" />
+                            <TextBlock Text="Xem và trả lời" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Báo cáo, ảnh, trang HTML mở ngay tại đây; câu trả lời về thẳng session đang chờ." />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="eyebrow" Text="3" />
+                            <TextBlock Text="Lưu hoặc bỏ" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Không lưu thì đóng là xoá, không để rác trong thư mục dự án." />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="Page" ColumnDefinitions="300,*" RowDefinitions="Auto,*" Margin="40,28,40,24" IsVisible="{Binding HasItems}">
+
+            <!-- One tab per project: items of the same project share it (made in code: projects come and go) -->
+            <Border x:Name="ProjectGroup" Grid.ColumnSpan="2" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left"
+                    Margin="0,0,0,20">
+                <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="ProjectBar" Orientation="Horizontal" Spacing="2" />
+                </ScrollViewer>
+            </Border>
+
+            <!-- The items: waiting first, then the other temporary ones, then the saved ones -->
+            <Grid x:Name="ListPart" RowDefinitions="Auto,*,Auto" Grid.Row="1" Margin="0,0,28,0">
+                <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                <ScrollViewer Grid.Row="1" Padding="0,0,14,14" core:ScrollFade.Enabled="True">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Temp}" />
+                        <TextBlock Classes="eyebrow section" Text="ĐÃ LƯU" IsVisible="{Binding HasSaved}" />
+                        <ItemsControl ItemsSource="{Binding Saved}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,14,0">
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding StorageLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Button Classes="chip" Command="{Binding OpenStorageCommand}" ToolTip.Tip="Mở thư mục lưu trữ"
+                                AutomationProperties.Name="Mở thư mục lưu trữ">
+                            <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                        </Button>
+                        <Button Classes="chip" Click="Settings_Click" ToolTip.Tip="Cài đặt Review" AutomationProperties.Name="Cài đặt Review">
+                            <ic:SymbolIcon Symbol="Settings" FontSize="16" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- The open item (ReviewItemView, also used alone in a window) -->
+            <ContentControl x:Name="DetailPart" Grid.Column="1" Grid.Row="1" />
+
+            <!-- Nothing open (after Đóng) -->
+            <Border x:Name="NothingOpen" Grid.Column="1" Grid.Row="1" Classes="glass" VerticalAlignment="Top" Padding="20,18" IsVisible="{Binding !HasOpen}">
+                <Grid ColumnDefinitions="Auto,*">
+                    <ic:SymbolIcon Symbol="ArrowLeft" FontSize="18" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap" Text="Chọn một bản bên trái để xem. Claude gửi bản mới thì tab này tự mở." />
+                </Grid>
+            </Border>
+        </Grid>
+    </Panel>
+</UserControl>

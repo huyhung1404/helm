@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Tools.Review"
+             x:Class="Helm.Tools.Review.AskSheetView"
+             x:DataType="vm:ItemModel">
+
+    <!-- Claude's questions in full (they can be long, and there can be several), answered together -->
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding AskButton}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Thu gọn" AutomationProperties.Name="Thu gọn câu hỏi">
+                <ic:SymbolIcon Symbol="ChevronDown" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding History}" IsVisible="{Binding HasHistory}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ItemsControl ItemsSource="{Binding Questions}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:QuestionModel">
+                    <Border Classes="glass" Margin="0,0,0,10" Padding="16,14">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="eyebrow" Text="{Binding Number}" />
+                                <SelectableTextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <SelectableTextBlock Classes="secondary" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <!-- Waiting: the choices and a note -->
+                            <StackPanel Spacing="10" IsVisible="{Binding !IsAnswered}">
+                                <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ChoiceModel">
+                                            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Padding="14,0" Content="{Binding Text}"
+                                                    Command="{Binding $parent[ItemsControl].((vm:QuestionModel)DataContext).PickCommand}" CommandParameter="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBox Classes="glass" Text="{Binding Note}" PlaceholderText="{Binding NoteHint}" AcceptsReturn="True" TextWrapping="Wrap"
+                                         MaxHeight="140" AutomationProperties.Name="{Binding NoteHint}" />
+                            </StackPanel>
+
+                            <!-- Answered -->
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsAnswered}">
+                                <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="18" Foreground="{DynamicResource HelmSuccess}" Margin="0,1,8,0" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1" Text="{Binding Answered}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Spacing="8" IsVisible="{Binding CanAnswer}">
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding SendHint}" HorizontalAlignment="Center"
+                       IsVisible="{Binding SendHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SendCommand}" Click="Send_Click"
+                    AutomationProperties.Name="Gửi cho Claude">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <ic:SymbolIcon Symbol="Send" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Gửi cho Claude" Foreground="{DynamicResource HelmPillForeground}" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <TextBlock Classes="muted" FontSize="12" Text="{Binding AnsweredAt}" TextWrapping="Wrap" IsVisible="{Binding IsAnswered}" />
+    </StackPanel>
+</UserControl>
