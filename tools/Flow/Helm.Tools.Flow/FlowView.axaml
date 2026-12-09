@@ -10,6 +10,9 @@
         <Style Selector="TextBlock.section">
             <Setter Property="Margin" Value="2,4,0,0" />
         </Style>
+        <Style Selector="Button.done">
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
         <Style Selector="Border.newmark">
             <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
             <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
@@ -37,16 +40,8 @@
 
             <!-- Which flow -->
             <StackPanel Grid.Row="0" Spacing="0">
-                <Grid x:Name="TopBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                    <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
-                               IsVisible="{Binding CountsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Margin="0,0,12,0" />
-                    <Border x:Name="StateTabs" Grid.Column="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left" IsVisible="{Binding HasFlows}">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton Classes="seg" GroupName="FlowState" Content="Đang làm" IsChecked="{Binding !ShowDone}" />
-                            <RadioButton Classes="seg" GroupName="FlowState" Content="Đã xong" IsChecked="{Binding ShowDone}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}"
+                           IsVisible="{Binding CountsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
 
                 <!-- First run: what a flow is, one button -->
                 <Border Classes="glass hero enter" IsVisible="{Binding HasNoFlows}" Margin="0,28,0,0" Padding="28,26">
@@ -89,6 +84,14 @@
                                 <ic:SymbolIcon Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
                             </StackPanel>
                         </Button>
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SeedCommand}"
+                                IsVisible="{Binding CanSeed}" ToolTip.Tip="Chỉ có ở chế độ developer: thêm vài luồng bịa ra vào dữ liệu thử"
+                                AutomationProperties.Name="Dùng dữ liệu mẫu">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <ic:SymbolIcon Symbol="Beaker" FontSize="16" />
+                                <TextBlock Text="Dùng dữ liệu mẫu để thử" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
 
@@ -102,7 +105,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="vm:FlowCard">
-                                        <Button Classes="glass" Classes.selected="{Binding IsSelected}" MinWidth="170" MaxWidth="260" Padding="12,10"
+                                        <Button Classes="glass" Classes.selected="{Binding IsSelected}" Classes.done="{Binding IsDone}" MinWidth="170" MaxWidth="260" Padding="12,10"
                                                 Click="Flow_Click" AutomationProperties.Name="{Binding Title}">
                                             <Grid ColumnDefinitions="Auto,*">
                                                 <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0" Background="{DynamicResource HelmGlassHover}"
@@ -119,7 +122,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Classes="ghost" MinHeight="56" Click="NewFlow_Click" IsVisible="{Binding !ShowDone}" AutomationProperties.Name="Luồng mới">
+                            <Button Classes="ghost" MinHeight="56" Click="NewFlow_Click" AutomationProperties.Name="Luồng mới">
                                 <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="14" /><TextBlock Text="Luồng mới" /></StackPanel>
                             </Button>
                         </StackPanel>
@@ -178,24 +181,19 @@
                         <!-- Add: a kind, a line, Enter -->
                         <Border Classes="glass" Padding="12,10" IsVisible="{Binding CanWrite}">
                             <StackPanel Spacing="8">
-                                <ItemsControl ItemsSource="{Binding Kinds}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="vm:KindOption">
-                                            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Content="{Binding Label}" MinHeight="30" Padding="10,4" Margin="0,0,6,6"
-                                                    Command="{Binding $parent[UserControl].((vm:FlowViewModel)DataContext).PickKindCommand}" CommandParameter="{Binding}"
-                                                    AutomationProperties.Name="{Binding Label}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBox x:Name="AddBox" Classes="bare" Text="{Binding NewText}" PlaceholderText="{Binding AddPlaceholder}" TextWrapping="Wrap"
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <Button x:Name="KindButton" Classes="chip" MinHeight="40" Padding="10,0" Click="Kind_Click" ToolTip.Tip="Loại mốc"
+                                            AutomationProperties.Name="Loại mốc">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <TextBlock Text="{Binding NewKindLabel}" VerticalAlignment="Center" />
+                                            <ic:SymbolIcon Symbol="ChevronDown" FontSize="11" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <TextBox x:Name="AddBox" Grid.Column="1" Classes="bare" Text="{Binding NewText}" PlaceholderText="{Binding AddPlaceholder}" TextWrapping="Wrap"
                                              VerticalAlignment="Center" AutomationProperties.Name="Thêm vào luồng">
                                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /></TextBox.KeyBindings>
                                     </TextBox>
-                                    <Button Grid.Column="1" Classes="pill" Width="40" Height="40" MinHeight="40" Padding="0" Command="{Binding AddCommand}" AutomationProperties.Name="Thêm">
+                                    <Button Grid.Column="2" Classes="pill" Width="40" Height="40" MinHeight="40" Padding="0" Command="{Binding AddCommand}" AutomationProperties.Name="Thêm">
                                         <ic:SymbolIcon Symbol="Add" FontSize="18" Foreground="{DynamicResource HelmPillForeground}" />
                                     </Button>
                                 </Grid>
@@ -246,41 +244,33 @@
                 <!-- THE WATERFALL: the whole way, top to bottom -->
                 <Border x:Name="WaterfallPart" Grid.Column="1" Classes="glass" Padding="0">
                     <Grid RowDefinitions="Auto,*">
-                        <StackPanel Spacing="8" Margin="14,12,14,6">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
-                                    <StackPanel Orientation="Horizontal" Spacing="2">
-                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Đầy đủ" IsChecked="{Binding !IsSkeleton}" ToolTip.Tip="Mọi mốc" />
-                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Bộ khung" IsChecked="{Binding IsSkeleton}"
-                                                     ToolTip.Tip="Chỉ phần xương sống: rẽ nhánh, gộp, quyết định, nhánh đã bỏ" />
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="1" Classes="glass" Padding="10,0,6,0" CornerRadius="10" BoxShadow="">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
-                                        <ic:SymbolIcon Symbol="Search" FontSize="14" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
-                                        <TextBox Grid.Column="1" Classes="bare" core:TypingText.Text="{Binding Query}" PlaceholderText="Tìm trong luồng này" VerticalAlignment="Center"
-                                                 AutomationProperties.Name="Tìm trong luồng này">
-                                            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding NextHitCommand}" /></TextBox.KeyBindings>
-                                        </TextBox>
-                                        <TextBlock Grid.Column="2" Text="{Binding SearchLine}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
-                                        <Button Grid.Column="3" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding PreviousHitCommand}" AutomationProperties.Name="Kết quả trước"
-                                                IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronUp" FontSize="12" /></Button>
-                                        <Button Grid.Column="4" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding NextHitCommand}" AutomationProperties.Name="Kết quả sau"
-                                                IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronDown" FontSize="12" /></Button>
-                                    </Grid>
-                                </Border>
-                            </Grid>
-                            <WrapPanel>
-                                <ToggleButton x:Name="DecisionsFilter" Classes="chip" Content="Quyết định" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Chỉ các quyết định" />
-                                <ToggleButton x:Name="DroppedFilter" Classes="chip" Content="Đã bỏ" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Chỉ các nhánh đã gác lại, kèm lý do" />
-                                <ToggleButton x:Name="OpenFilter" Classes="chip" Content="Còn mở" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Chỉ câu hỏi còn mở và chỗ đang dở" />
-                                <Button Classes="chip" MinHeight="30" Padding="10,4" Command="{Binding ClearPathCommand}" IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                        Content="Hiện lại tất cả" AutomationProperties.Name="Hiện lại tất cả" />
-                            </WrapPanel>
-                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="14,12,14,6">
+                            <Border Classes="glass" Padding="10,0,6,0" CornerRadius="10" BoxShadow="">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
+                                    <ic:SymbolIcon Symbol="Search" FontSize="14" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Classes="bare" core:TypingText.Text="{Binding Query}" PlaceholderText="Tìm trong luồng này" VerticalAlignment="Center"
+                                             AutomationProperties.Name="Tìm trong luồng này">
+                                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding NextHitCommand}" /></TextBox.KeyBindings>
+                                    </TextBox>
+                                    <TextBlock Grid.Column="2" Text="{Binding SearchLine}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                                    <Button Grid.Column="3" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding PreviousHitCommand}" AutomationProperties.Name="Kết quả trước"
+                                            IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronUp" FontSize="12" /></Button>
+                                    <Button Grid.Column="4" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding NextHitCommand}" AutomationProperties.Name="Kết quả sau"
+                                            IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronDown" FontSize="12" /></Button>
+                                </Grid>
+                            </Border>
+                            <Button Grid.Column="1" Classes="chip" MinHeight="40" Padding="10,0" Command="{Binding ClearPathCommand}"
+                                    IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Hiện lại tất cả" AutomationProperties.Name="Hiện lại tất cả">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="13" />
+                            </Button>
+                            <Button x:Name="ShowButton" Grid.Column="2" Classes="chip" MinHeight="40" Padding="10,0" Click="Show_Click" ToolTip.Tip="Hiện những gì trong hành trình"
+                                    AutomationProperties.Name="Hiển thị">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="Filter" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Classes="label" Text="{Binding ShowLabel}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                         <ScrollViewer x:Name="WaterfallScroller" Grid.Row="1" Padding="0,0,14,0" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True">
                             <vm:WaterfallCanvas x:Name="Waterfall" Layout="{Binding Layout}" Path="{Binding Path}" FocusNode="{Binding FocusNode, Mode=TwoWay}"
                                                 Hits="{Binding Hits}" NewSince="{Binding NewSince}" AutomationProperties.Name="Hành trình của luồng" />

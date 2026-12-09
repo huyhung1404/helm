@@ -36,6 +36,70 @@ public static class FlowDemo
         return new FlowViewModel(store, seen, post ?? (a => a()));
     }
 
+    /// <summary>
+    /// Developer mode's "Dùng dữ liệu mẫu": made-up flows written into <paramref name="target"/> (the tool's test data),
+    /// spread over the last two weeks. Returns how many events were added.
+    /// </summary>
+    public static int SeedInto(IFlowLog target)
+    {
+        var at = DateTimeOffset.Now.AddDays(-14);
+        var log = new MemoryFlowLog();
+        var store = new FlowStore(log, () => at);
+        void Step(double hours) => at = at.AddHours(hours);
+        Finished(store, Step);
+        Story(store, new MemoryFlowSeen(), Step, () => at);
+        Work(store, Step);
+        var events = log.All();
+        foreach (var e in events) target.Add(e);
+        return events.Count;
+    }
+
+    /// <summary>A flow that ended: a backup plan picked, a branch dropped on the way.</summary>
+    private static void Finished(FlowStore s, Action<double> step)
+    {
+        var f = s.CreateFlow("Chọn cách sao lưu cho máy chủ nhà", "Ổ cứng máy chủ báo lỗi SMART; chưa có bản sao lưu nào", ["Máy chủ"]);
+        var main = s.Book.Flow(f)!.MainBranch;
+        step(1);
+        var idea = s.AddNode(f, FlowKind.Idea, "Sao lưu lên một ổ USB cắm sẵn");
+        step(2);
+        var (cloud, _) = s.Branch(f, idea, "Lên cloud", "Đẩy bản mã hoá lên một dịch vụ lưu trữ");
+        step(3);
+        s.AddNode(f, FlowKind.Work, "Tính phí: khoảng 40 nghìn mỗi tháng cho 200 GB", branchId: cloud);
+        step(2);
+        s.Drop(cloud, "Mạng nhà tải lên chậm: lần đầu mất gần hai ngày");
+        step(4);
+        s.Decide(f, "Ổ USB + một bản mỗi tháng mang lên công ty", "Nhanh, rẻ, vẫn có một bản ngoài nhà", branchId: main, considered: [cloud]);
+        step(3);
+        s.AddNode(f, FlowKind.Work, "Đã chạy thử khôi phục: lấy lại được cả thư mục ảnh");
+        step(1);
+        s.Complete(f, "Có sao lưu hằng đêm, đã thử khôi phục");
+        step(20);
+    }
+
+    /// <summary>A work flow left mid-way: a crash, two guesses, a question for a colleague.</summary>
+    private static void Work(FlowStore s, Action<double> step)
+    {
+        var f = s.CreateFlow("Game crash khi mở cửa hàng", "Báo cáo từ QA: mở cửa hàng lần thứ hai là văng, chỉ trên Android 12", ["iKame"]);
+        var main = s.Book.Flow(f)!.MainBranch;
+        step(1);
+        s.AddNode(f, FlowKind.Work, "Tái hiện được trên máy ảo Android 12, không bị trên 14");
+        step(1);
+        var guess = s.AddNode(f, FlowKind.Idea, "Có thể do ảnh sản phẩm tải về chưa xong đã bị huỷ");
+        step(1);
+        var (cache, _) = s.Branch(f, guess, "Bộ nhớ đệm ảnh", "Tắt bộ nhớ đệm ảnh để thử");
+        step(2);
+        s.AddNode(f, FlowKind.Work, "Tắt rồi vẫn crash: không phải do ảnh", branchId: cache);
+        step(1);
+        s.Drop(cache, "Tắt bộ nhớ đệm vẫn crash");
+        step(2);
+        s.AddNode(f, FlowKind.Work, "Stack trace chỉ vào SDK quảng cáo khi mở lại màn hình");
+        step(1);
+        s.AddNode(f, FlowKind.Question, "SDK quảng cáo bản mới đã sửa lỗi này chưa?", body: "Cần hỏi team SDK; changelog không nói rõ.");
+        step(1);
+        s.EditBranch(main, next: "Nâng SDK quảng cáo lên bản mới rồi thử lại trên Android 12");
+        s.AddNode(f, FlowKind.LeftOff, "Đang chờ team SDK trả lời; nhánh nâng SDK chưa bắt đầu");
+    }
+
     private static void Story(FlowStore s, MemoryFlowSeen seen, Action<double> step, Func<DateTimeOffset> now)
     {
         var other = s.CreateFlow("Viết lại app chi tiêu", "App chi tiêu cũ chạy chậm trên điện thoại", ["Dự án riêng"]);

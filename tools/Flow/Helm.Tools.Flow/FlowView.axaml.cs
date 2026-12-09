@@ -24,10 +24,6 @@ public partial class FlowView : UserControl
         DataContext = model;
         model.NodeRequested += OpenNode;
         model.ScrollRequested += id => Waterfall.ScrollTo(id);
-        model.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(FlowViewModel.Filter)) ShowFilter();
-        };
         Waterfall.NodeInvoked += node => Model?.Choose(node);
     }
 
@@ -41,9 +37,6 @@ public partial class FlowView : UserControl
         _narrow = narrow;
         Classes.Set("narrow", narrow);
         Page.Margin = narrow ? new Thickness(16, 18, 16, 12) : new Thickness(40, 28, 40, 24);
-        Grid.SetColumn(StateTabs, narrow ? 0 : 1);
-        Grid.SetRow(StateTabs, narrow ? 1 : 0);
-        StateTabs.Margin = narrow ? new Thickness(0, 8, 0, 0) : default;
         FirstRunSteps.Columns = narrow ? 1 : 3;
         PhoneTabs.IsVisible = narrow;
         Body.ColumnDefinitions = new ColumnDefinitions(narrow ? "*" : "360,*");
@@ -94,19 +87,37 @@ public partial class FlowView : UserControl
         Model?.Reveal(node);
     }
 
-    private void Filter_Click(object? sender, RoutedEventArgs e)
+    /// <summary>The kind of what is added next: one chip with a menu instead of a row of six.</summary>
+    private void Kind_Click(object? sender, RoutedEventArgs e)
     {
-        var filter = sender == DecisionsFilter ? FlowFilter.Decisions : sender == DroppedFilter ? FlowFilter.Dropped : FlowFilter.Open;
-        Model?.SetFilter(filter);
-        ShowFilter();
+        if (Model is not { } model) return;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var kind in model.Kinds)
+        {
+            var item = new MenuItem { Header = kind.Label, ToggleType = MenuItemToggleType.Radio, IsChecked = kind.IsSelected };
+            item.Click += (_, _) =>
+            {
+                model.PickKindCommand.Execute(kind);
+                AddBox.Focus();
+            };
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(KindButton);
     }
 
-    private void ShowFilter()
+    /// <summary>What the waterfall shows: everything, its skeleton, or only decisions / dropped branches / what is open.</summary>
+    private void Show_Click(object? sender, RoutedEventArgs e)
     {
-        var filter = Model?.Filter ?? FlowFilter.None;
-        DecisionsFilter.IsChecked = filter == FlowFilter.Decisions;
-        DroppedFilter.IsChecked = filter == FlowFilter.Dropped;
-        OpenFilter.IsChecked = filter == FlowFilter.Open;
+        if (Model is not { } model) return;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var (key, label, tip) in FlowViewModel.ShowChoices)
+        {
+            var item = new MenuItem { Header = label, ToggleType = MenuItemToggleType.Radio, IsChecked = model.ShowKey == key };
+            ToolTip.SetTip(item, tip);
+            item.Click += (_, _) => model.SetShow(key);
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(ShowButton);
     }
 
     private void OpenNode(FlowNode node)

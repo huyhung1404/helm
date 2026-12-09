@@ -29,6 +29,8 @@ public sealed partial class FlowCard(FlowItem flow) : ObservableObject
 
     public bool HasOpen => Flow.Nodes.Any(n => n.IsOpen);
 
+    public bool IsDone => Flow.IsDone;
+
     [ObservableProperty]
     private bool _isSelected;
 }
@@ -93,11 +95,15 @@ public sealed partial class FlowViewModel : ObservableObject
     private string? _flowId;
     private bool _refreshQueued;
 
-    public FlowViewModel(FlowStore store, IFlowSeen seen, Action<Action> post)
+    private readonly Action? _seed;
+
+    /// <param name="seed">Developer mode only: fills the (test) data with made-up flows.</param>
+    public FlowViewModel(FlowStore store, IFlowSeen seen, Action<Action> post, Action? seed = null)
     {
         _store = store;
         _seen = seen;
         _post = post;
+        _seed = seed;
         foreach (var kind in FlowKind.Addable) Kinds.Add(new KindOption(kind) { IsSelected = kind == FlowKind.Work });
         _store.Changed += (_, _) => QueueRefresh();
         Refresh();
@@ -129,11 +135,17 @@ public sealed partial class FlowViewModel : ObservableObject
 
     public bool HasFlows => !HasNoFlows;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TabTitle))]
-    private bool _showDone;
+    /// <summary>Developer mode: the first-run card offers made-up flows to try the tool on.</summary>
+    public bool CanSeed => _seed is not null;
 
-    public string TabTitle => ShowDone ? "Đã xong" : "Đang làm";
+    [RelayCommand]
+    private void Seed()
+    {
+        _seed?.Invoke();
+        // The page may have opened the first flow as it arrived (one that ends later): start on one in progress.
+        Refresh();
+        if (_store.Book.Flows.FirstOrDefault(f => !f.IsDone) is { } first) Open(first.Id);
+    }
 
     public string Title => Flow?.Title ?? "";
 
@@ -141,7 +153,7 @@ public sealed partial class FlowViewModel : ObservableObject
     {
         get
         {
-            if (Flow is not { } f) return ShowDone ? "Chưa có luồng nào xong." : "";
+            if (Flow is not { } f) return "";
             var parts = new List<string>();
             if (f.Tags.Count > 0) parts.Add(string.Join(", ", f.Tags));
             parts.Add($"{f.Nodes.Count} mốc");
@@ -248,6 +260,40 @@ public sealed partial class FlowViewModel : ObservableObject
 
     public string NewKindLabel => Kinds.FirstOrDefault(k => k.IsSelected)?.Label ?? "Đã làm";
 
+    // ---- what the waterfall shows: one choice instead of a level and three filters ---------------------------
+
+    /// <summary>The choices of "Hiển thị", in order: (key, label).</summary>
+    public static IReadOnlyList<(string Key, string Label, string Tip)> ShowChoices { get; } =
+    [
+        ("all", "Tất cả", "Mọi mốc"),
+        ("skeleton", "Bộ khung", "Chỉ rẽ nhánh, gộp, quyết định, nhánh đã bỏ"),
+        ("decisions", "Quyết định", "Chỉ các quyết định"),
+        ("dropped", "Nhánh đã bỏ", "Các nhánh đã gác lại, kèm lý do"),
+        ("open", "Còn mở", "Câu hỏi còn mở và chỗ đang dở"),
+    ];
+
+    public string ShowKey => Filter switch
+    {
+        FlowFilter.Decisions => "decisions",
+        FlowFilter.Dropped => "dropped",
+        FlowFilter.Open => "open",
+        _ => Level == FlowLevel.Skeleton ? "skeleton" : "all",
+    };
+
+    public string ShowLabel => ShowChoices.First(c => c.Key == ShowKey).Label;
+
+    public void SetShow(string key)
+    {
+        Filter = key switch
+        {
+            "decisions" => FlowFilter.Decisions,
+            "dropped" => FlowFilter.Dropped,
+            "open" => FlowFilter.Open,
+            _ => FlowFilter.None,
+        };
+        Level = key == "skeleton" ? FlowLevel.Skeleton : FlowLevel.Full;
+    }
+
     public string AddPlaceholder => (Kinds.FirstOrDefault(k => k.IsSelected)?.Kind ?? FlowKind.Work) switch
     {
         FlowKind.Idea => "Một ý tưởng — nhấn Enter",
@@ -291,7 +337,6 @@ public sealed partial class FlowViewModel : ObservableObject
             var tags = NewFlowTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var id = _store.CreateFlow(NewFlowTitle, NewFlowStart, tags);
             NewFlowTitle = NewFlowStart = NewFlowTags = "";
-            ShowDone = false;
             Refresh();
             Open(id);
         });
@@ -313,26 +358,22 @@ public sealed partial class FlowViewModel : ObservableObject
             FocusNode = null;
             Query = "";
         }
-        if (flow.IsDone != ShowDone) ShowDone = flow.IsDone;
         Show(flow);
     }
 
-    partial void OnShowDoneChanged(bool value)
+    partial void OnLevelChanged(FlowLevel value)
     {
-        if (Flow?.IsDone == value) return;
-        var first = _store.Book.Flows.FirstOrDefault(f => f.IsDone == value);
-        if (first is null)
-        {
-            _flowId = null;
-            Show(null);
-        }
-        else Open(first.Id);
-        Refresh();
+        Relayout();
+        OnPropertyChanged(nameof(ShowKey));
+        OnPropertyChanged(nameof(ShowLabel));
     }
 
-    partial void OnLevelChanged(FlowLevel value) => Relayout();
-
-    partial void OnFilterChanged(FlowFilter value) => Relayout();
+    partial void OnFilterChanged(FlowFilter value)
+    {
+        Relayout();
+        OnPropertyChanged(nameof(ShowKey));
+        OnPropertyChanged(nameof(ShowLabel));
+    }
 
     partial void OnQueryChanged(string value)
     {
@@ -415,10 +456,11 @@ public sealed partial class FlowViewModel : ObservableObject
     public void Refresh()
     {
         var book = _store.Book;
-        var wanted = book.Flows.Where(f => f.IsDone == ShowDone).ToList();
+        // One row: the flows being worked on, then the finished ones (faded), latest first.
+        var wanted = book.Flows.Where(f => !f.IsDone).Concat(book.Flows.Where(f => f.IsDone).OrderByDescending(f => f.Updated)).ToList();
         Flows.Clear();
         foreach (var f in wanted) Flows.Add(new FlowCard(f) { IsSelected = f.Id == _flowId });
-        Show(_flowId is null ? null : book.Flow(_flowId) is { } open && open.IsDone == ShowDone ? open : null);
+        Show(_flowId is null ? null : book.Flow(_flowId));
         // Nothing open yet and a flow arrived (an agent, another device): open it.
         if (Flow is null && wanted.FirstOrDefault() is { } first) Open(first.Id);
         OnPropertyChanged(nameof(HasNoFlows));

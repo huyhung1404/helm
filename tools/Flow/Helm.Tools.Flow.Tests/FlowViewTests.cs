@@ -102,6 +102,41 @@ public sealed class FlowViewTests(ITestOutputHelper output)
     }
 
     [AvaloniaFact]
+    public void One_show_choice_stands_for_the_level_and_the_filters()
+    {
+        var (window, _, model) = Show(FlowDemoStage.Story);
+        var all = model.Layout.Rows.Count;
+
+        model.SetShow("skeleton");
+        Assert.Equal(("skeleton", "Bộ khung"), (model.ShowKey, model.ShowLabel));
+        Assert.InRange(model.Layout.Rows.Count, 2, all - 1);
+        model.SetShow("dropped");
+        Assert.Equal((FlowFilter.Dropped, FlowLevel.Full), (model.Filter, model.Level));
+        model.SetShow("all");
+        Assert.Equal(all, model.Layout.Rows.Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Sample_data_fills_a_first_run_with_flows_in_progress_and_done()
+    {
+        var store = new FlowStore(new MemoryFlowLog());
+        var log = new MemoryFlowLog();
+        var seeded = new FlowStore(log);
+        var model = new FlowViewModel(seeded, new MemoryFlowSeen(), a => a(), () => FlowDemo.SeedInto(log));
+        Assert.True(model.HasNoFlows);
+        Assert.True(model.CanSeed);
+        Assert.False(new FlowViewModel(store, new MemoryFlowSeen(), a => a()).CanSeed);
+
+        model.SeedCommand.Execute(null);
+
+        Assert.Equal(4, model.Flows.Count);
+        Assert.True(model.Flows[^1].IsDone);
+        Assert.All(seeded.Book.Flows.SelectMany(f => f.Nodes), n => Assert.True(n.At <= DateTimeOffset.Now));
+        Assert.False(model.IsDone);
+    }
+
+    [AvaloniaFact]
     public void Search_finds_without_accents_and_steps_through_matches()
     {
         var (window, _, model) = Show(FlowDemoStage.Story);

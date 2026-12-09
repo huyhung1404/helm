@@ -56,23 +56,24 @@
             <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Branch" IsVisible="{Binding CanBranch}" AutomationProperties.Name="Rẽ nhánh từ đây">
                 <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="BranchFork" FontSize="14" /><TextBlock Classes="label" Text="Rẽ nhánh từ đây" /></StackPanel>
             </Button>
-            <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Next" IsVisible="{Binding CanSetNext}" AutomationProperties.Name="Bước tiếp theo">
-                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowRight" FontSize="14" /><TextBlock Classes="label" Text="Bước tiếp theo" /></StackPanel>
-            </Button>
             <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Merge" IsVisible="{Binding CanMerge}" AutomationProperties.Name="Gộp nhánh này">
                 <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowJoin" FontSize="14" /><TextBlock Classes="label" Text="Gộp nhánh" /></StackPanel>
             </Button>
             <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Reopen" IsVisible="{Binding CanReopen}" AutomationProperties.Name="Mở lại nhánh này">
                 <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" /><TextBlock Classes="label" Text="Mở lại nhánh" Foreground="{DynamicResource HelmEyebrow}" /></StackPanel>
             </Button>
-            <Button Classes="act" Command="{Binding ShowWayCommand}" AutomationProperties.Name="Xem đường tới đây">
-                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Flow" FontSize="14" /><TextBlock Classes="label" Text="Xem đường tới đây" /></StackPanel>
-            </Button>
-            <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Edit" IsVisible="{Binding CanEdit}" AutomationProperties.Name="Sửa">
-                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Edit" FontSize="14" /><TextBlock Classes="label" Text="Sửa" /></StackPanel>
-            </Button>
-            <Button Classes="act" Command="{Binding BeginCommand}" CommandParameter="Drop" IsVisible="{Binding CanDrop}" AutomationProperties.Name="Bỏ nhánh này">
-                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Dismiss" FontSize="14" Foreground="{DynamicResource HelmDanger}" /><TextBlock Classes="label" Text="Bỏ nhánh" Foreground="{DynamicResource HelmDanger}" /></StackPanel>
+            <!-- The rest, less often needed, behind ⋯ -->
+            <Button Classes="act" ToolTip.Tip="Thêm" AutomationProperties.Name="Thêm hành động">
+                <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="16" />
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                        <MenuItem Header="Bước tiếp theo" Command="{Binding BeginCommand}" CommandParameter="Next" IsVisible="{Binding CanSetNext}" />
+                        <MenuItem Header="Xem đường tới đây" Command="{Binding ShowWayCommand}" />
+                        <MenuItem Header="Sửa" Command="{Binding BeginCommand}" CommandParameter="Edit" IsVisible="{Binding CanEdit}" />
+                        <MenuItem Header="Bỏ nhánh này…" Command="{Binding BeginCommand}" CommandParameter="Drop" IsVisible="{Binding CanDrop}"
+                                  Foreground="{DynamicResource HelmDanger}" />
+                    </MenuFlyout>
+                </Button.Flyout>
             </Button>
         </WrapPanel>
 

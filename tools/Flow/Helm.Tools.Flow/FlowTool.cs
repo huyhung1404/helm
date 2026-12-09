@@ -19,10 +19,13 @@ public sealed class FlowTool : IHelmTool
 
     public void ConfigureServices(IServiceCollection services, IToolContext context)
     {
-        var store = new FlowStore(new FlowCollectionLog(context.Data));
+        var log = new FlowCollectionLog(context.Data);
+        var store = new FlowStore(log);
         services.AddSingleton(store);
         services.AddSingleton<IFlowSeen>(new ToolFlowSeen(context.Settings));
-        services.AddTransient(sp => new FlowViewModel(store, sp.GetRequiredService<IFlowSeen>(), context.Shell.Post));
+        // Developer mode works on a copy of the data that never syncs: made-up flows to try the tool on are safe there.
+        Action? seed = context.IsDevelopment ? () => FlowDemo.SeedInto(log) : null;
+        services.AddTransient(sp => new FlowViewModel(store, sp.GetRequiredService<IFlowSeen>(), context.Shell.Post, seed));
         services.AddToolPage<FlowView>();
         FlowMcp.Register(context.Mcp, store);
     }
