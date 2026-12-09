@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.107.0] - 2026-12-09
 
 ### Changed
 - **Helm Keyboard is a tool package now** (General → Tools), released on its own instead of with Helm. Its settings
