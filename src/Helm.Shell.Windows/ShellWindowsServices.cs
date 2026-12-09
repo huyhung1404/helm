@@ -44,6 +44,7 @@ public static class ShellWindowsServices
             composer.Model.SetTools(sp.GetRequiredService<ShellTools>().All);
             var packages = sp.GetService<IGeneralPackagesPart>();
             composer.Model.AttachPackages(packages?.CreateView());
+            composer.Model.AttachPackageActions(packages?.Packages);
             composer.Model.AttachToolUpdates(packages?.Updates);
             sp.GetRequiredService<GeneralSelection>().Model = composer.Model;
             return composer;

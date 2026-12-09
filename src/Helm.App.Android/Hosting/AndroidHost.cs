@@ -92,6 +92,7 @@ internal static class AndroidHost
             composer.Model.SetTools(sp.GetRequiredService<Helm.Home.ShellTools>().All);
             var packages = sp.GetService<Helm.General.IGeneralPackagesPart>();
             composer.Model.AttachPackages(packages?.CreateView());
+            composer.Model.AttachPackageActions(packages?.Packages);
             composer.Model.AttachToolUpdates(packages?.Updates);
             return composer;
         });

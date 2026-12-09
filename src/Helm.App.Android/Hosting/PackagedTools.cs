@@ -121,7 +121,10 @@ internal sealed class AndroidToolShell(IServiceProvider services, ILogger<Androi
 /// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>
 internal sealed class GeneralPackagesPart(Helm.ToolHost.Updates.ToolUpdater updater) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(updater.Runtime);
+    // No developer mode on a phone: nothing under the list.
+    public object? CreateView() => null;
+
+    public Helm.General.IToolPackages? Packages { get; } = new PackagedToolPackages(updater);
 
     // A phone applies new versions when Helm next opens: no restart button.
     public Helm.General.IToolUpdates? Updates { get; } = new PackagedToolUpdates(updater, restart: null);
@@ -156,3 +159,51 @@ internal sealed class PackagedToolUpdates(Helm.ToolHost.Updates.ToolUpdater upda
     }
 }
 
+/// <summary>The tool packages as General → Tools lists them (a line and a ⋯ menu on each tool's row).</summary>
+internal sealed class PackagedToolPackages : Helm.General.IToolPackages
+{
+    private readonly Helm.ToolHost.Updates.ToolUpdater _updater;
+    private readonly Helm.ToolHost.Dev.ToolDeveloper? _developer;
+
+    public PackagedToolPackages(Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper? developer = null)
+    {
+        _updater = updater;
+        _developer = developer;
+        updater.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        if (developer is not null) developer.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private ToolRuntime Runtime => _updater.Runtime;
+
+    public IReadOnlyList<Helm.General.ToolPackageInfo> Packages() =>
+        Runtime.Entries().Select(e => new Helm.General.ToolPackageInfo(e.Id, e.Name, e.Version, e.Running, e.Versions, e.Problem, e.Loaded, e.Removed,
+            _developer?.Session(e.Id) is { } session ? Helm.ToolHost.Dev.ToolDevelopFlow.Describe(session) : e.Development ? "a build of its source" : null)).ToList();
+
+    public void UseVersion(string id, string version)
+    {
+        Runtime.UseVersion(id, version);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<string?> RemoveAsync(string id)
+    {
+        var problem = await Runtime.RemoveAsync(id).ConfigureAwait(true);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return problem;
+    }
+
+    public void Restore(string id)
+    {
+        Runtime.Restore(id);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public bool CanDevelop => _developer is not null;
+
+    public Task<string?> DevelopAsync(string id, string name, Avalonia.Controls.TopLevel top, Func<string, Task<bool>> confirm) =>
+        _developer is null ? Task.FromResult<string?>(null) : Helm.ToolHost.Dev.ToolDevelopFlow.PickAndTurnOnAsync(top, _developer, id, name, confirm);
+
+    public Task TurnOffDevelopmentAsync(string id) => _developer?.TurnOffAsync(id) ?? Task.CompletedTask;
+
+    public event EventHandler? Changed;
+}

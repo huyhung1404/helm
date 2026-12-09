@@ -172,7 +172,7 @@ internal sealed class ToolDevBand : Border
         ShowRelease();
     }
 
-    internal static string Describe(ToolDevSession session)
+    public static string Describe(ToolDevSession session)
     {
         var data = session.TestDataCopiedAt is { } copied
             ? $"test data copied {copied.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.CurrentCulture)}"

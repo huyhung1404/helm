@@ -25,6 +25,36 @@ public sealed partial class HomeTool(string id, string name, string group, Symbo
 
     /// <summary>On or off. The platform turns the tool on or off when this changes.</summary>
     [ObservableProperty] private bool _isEnabled = isEnabled;
+
+    /// <summary>The tool is a package (General → Tools adds its version and a ⋯ menu); null for a built-in tool.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Caption), nameof(IsProblem), nameof(IsPackage), nameof(CanSwitch))]
+    private Helm.General.ToolPackageInfo? _package;
+
+    /// <summary>A line about the last thing done from the ⋯ menu (until the package changes again).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Caption))]
+    private string? _note;
+
+    public bool IsPackage => Package is not null;
+
+    /// <summary>The second line in General → Tools: the group, and for a package its version or what is wrong.</summary>
+    public string Caption => Note ?? Package switch
+    {
+        null => Group,
+        { Removed: true, Loaded: true } => "Removed · leaves when Helm restarts",
+        { Removed: true } => "Removed · its data stays",
+        { Development: { } dev } => "Developer mode · " + dev,
+        { Problem: { } problem } when !Package.Loaded || Package.Version is null => problem,
+        { Version: null } => "No usable version",
+        { Running: { } running, Version: { } next } when running != next => $"{Group} · v{running} · v{next} from the next start",
+        { Version: { } version } => $"{Group} · v{version}",
+    };
+
+    public bool IsProblem => Note is null && Package is { Removed: false, Development: null } p && (p.Version is null || p.Problem is not null && !p.Loaded);
+
+    /// <summary>No switch for a package that is leaving, gone or did not load: there is nothing to turn on.</summary>
+    public bool CanSwitch => Package is null or { Removed: false, Loaded: true };
 }
 
 /// <summary>Something about Helm itself that needs the user: an update, a shortcut taken, a vault never backed up, sync stuck. No level: the list is in the order the platform gives, most important first.</summary>

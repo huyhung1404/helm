@@ -43,46 +43,9 @@
         <Style Selector="ToggleButton.chip">
             <Setter Property="Margin" Value="0,0,8,8" />
         </Style>
-        <!-- General → Updates: a tool's row, and its state as a tag (a dot and words: never colour alone) -->
-        <Style Selector="Border.toolrow">
-            <Setter Property="Background" Value="{DynamicResource HelmSubtleFill}" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-        </Style>
-        <Style Selector="Border.state">
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="9,3" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
-            <Setter Property="Background" Value="{DynamicResource HelmGlass}" />
-        </Style>
-        <Style Selector="Border.state TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource HelmSecondaryText}" />
-        </Style>
-        <Style Selector="Border.state Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource HelmSecondaryText}" />
-        </Style>
-        <Style Selector="Border.state.ok Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource HelmSuccess}" />
-        </Style>
-        <Style Selector="Border.state.news">
-            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
-        </Style>
-        <Style Selector="Border.state.news TextBlock">
+        <!-- General → Updates: a tool's line says news (a version out or ready) in the accent colour -->
+        <Style Selector="TextBlock.muted.news">
             <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
-        </Style>
-        <Style Selector="Border.state.news Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource HelmEyebrow}" />
-        </Style>
-        <Style Selector="Border.state.problem TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource HelmDanger}" />
-        </Style>
-        <Style Selector="Border.state.problem Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource HelmDanger}" />
         </Style>
     </UserControl.Styles>
 
@@ -148,14 +111,21 @@
                             <ItemsControl ItemsSource="{Binding Tools}" AutomationProperties.Name="Tools">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="home:HomeTool">
+                                        <!-- Built-in or package, the same row: a package adds its version to the second line and a ⋯ menu -->
                                         <Border Classes="glass fade" Padding="14,8,8,8" Margin="0,0,0,8">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
                                                 <core:ModuleIcon Symbol="{Binding Icon}" Image="{Binding Image}" Size="28" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Group}" />
+                                                    <TextBlock Classes="muted" Classes.late="{Binding IsProblem}" FontSize="12" Text="{Binding Caption}"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Caption}" />
                                                 </StackPanel>
-                                                <ToggleSwitch Grid.Column="2" IsChecked="{Binding IsEnabled}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
+                                                <Button Grid.Column="2" Classes="chip" Width="34" Height="34" Padding="0" VerticalAlignment="Center"
+                                                        IsVisible="{Binding IsPackage}" Click="PackageMenu_Click" ToolTip.Tip="Versions, remove…"
+                                                        AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: more'}">
+                                                    <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="16" />
+                                                </Button>
+                                                <ToggleSwitch Grid.Column="3" IsChecked="{Binding IsEnabled}" IsVisible="{Binding CanSwitch}" OnContent="" OffContent="" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -277,66 +247,47 @@
                                     <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding UpdateAction}" Command="{Binding UpdateCommand}" />
                                 </StackPanel>
                             </Border>
-                            <!-- Tools: each packaged tool with its version and its state; each chooses whether it updates on its own -->
+                            <!-- Tools: one short line per packaged tool (icon, name, "version · state"), an Update pill when one is
+                                 offered and its own auto-update switch under the column's head; the check and Restart in the last line -->
                             <Border Classes="glass" IsVisible="{Binding HasToolUpdates}">
-                                <StackPanel Spacing="14" DataContext="{Binding ToolUpdates}" x:DataType="vm:ToolUpdatesCard">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <ic:SymbolIcon Symbol="AppsAddIn" IconVariant="Filled" FontSize="26" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1">
+                                <StackPanel Spacing="10" DataContext="{Binding ToolUpdates}" x:DataType="vm:ToolUpdatesCard">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                        <ic:SymbolIcon Symbol="AppsAddIn" IconVariant="Filled" FontSize="24" Width="28" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Classes="head" Text="Tools" />
-                                            <TextBlock Classes="muted" Text="{Binding Summary}" Classes.late="{Binding SummaryIsProblem}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" Classes.late="{Binding SummaryIsProblem}" TextWrapping="Wrap" />
                                         </StackPanel>
+                                        <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="Auto-update" VerticalAlignment="Bottom" IsVisible="{Binding HasRows}"
+                                                   ToolTip.Tip="Off: the tool keeps its version until you update it here." />
                                     </Grid>
                                     <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ToolUpdateRow">
-                                                <Border Classes="toolrow">
-                                                    <StackPanel Spacing="10">
-                                                        <!-- Who, which version · what state -->
-                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                                                            <Panel Width="40" Height="40" VerticalAlignment="Center">
-                                                                <Border CornerRadius="10" Background="{DynamicResource HelmGlassHover}" BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1" />
-                                                                <Image Source="{Binding Image}" Width="26" Height="26" IsVisible="{Binding HasImage}" />
-                                                                <TextBlock Text="{Binding Initial}" IsVisible="{Binding !HasImage}" FontWeight="Bold" FontSize="16"
-                                                                           Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            </Panel>
-                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Classes="muted" FontSize="12" Text="{Binding VersionText}" TextTrimming="CharacterEllipsis" />
-                                                            </StackPanel>
-                                                            <Border Grid.Column="2" Classes="state" Classes.ok="{Binding IsOk}" Classes.news="{Binding IsNews}" Classes.problem="{Binding IsProblem}">
-                                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center" />
-                                                                    <TextBlock Text="{Binding StateText}" TextWrapping="NoWrap" />
-                                                                </StackPanel>
-                                                            </Border>
-                                                        </Grid>
-                                                        <TextBlock Classes="secondary" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" Margin="52,0,0,0" />
-                                                        <!-- Its own choice: update on its own, or wait to be told -->
-                                                        <DockPanel Margin="52,0,0,0" IsVisible="{Binding CanChooseAuto}">
-                                                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AutoUpdate}" OnContent="" OffContent=""
-                                                                          AutomationProperties.Name="{Binding Name, StringFormat='Update {0} automatically'}" />
-                                                            <TextBlock Classes="secondary" VerticalAlignment="Center" Text="Update automatically" />
-                                                        </DockPanel>
-                                                        <Button Classes="pill" Margin="52,0,0,0" MinHeight="36" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                                IsVisible="{Binding CanUpdate}" Content="{Binding UpdateLabel}" Command="{Binding UpdateCommand}"
-                                                                AutomationProperties.Name="{Binding Name, StringFormat='Update {0}'}" />
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" MinHeight="44">
+                                                    <Panel Width="28" Height="28" VerticalAlignment="Center">
+                                                        <Image Source="{Binding Image}" Width="24" Height="24" IsVisible="{Binding HasImage}" />
+                                                        <TextBlock Text="{Binding Initial}" IsVisible="{Binding !HasImage}" FontWeight="Bold" FontSize="15"
+                                                                   Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Panel>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Classes="muted" Classes.late="{Binding IsProblem}" Classes.news="{Binding IsNews}" FontSize="12"
+                                                                   Text="{Binding StatusLine}" TextWrapping="Wrap" />
                                                     </StackPanel>
-                                                </Border>
+                                                    <Button Grid.Column="2" Classes="pill" MinHeight="32" Height="32" Padding="14,0" VerticalAlignment="Center"
+                                                            IsVisible="{Binding CanUpdate}" Content="{Binding UpdateLabel}" Command="{Binding UpdateCommand}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Update {0}'}" />
+                                                    <ToggleSwitch Grid.Column="3" IsChecked="{Binding AutoUpdate}" IsVisible="{Binding CanChooseAuto}" OnContent="" OffContent=""
+                                                                  VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Update {0} automatically'}" />
+                                                </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <TextBlock Classes="secondary" Text="{Binding CheckedLine}" TextWrapping="Wrap" />
-                                    <TextBlock Classes="secondary" TextWrapping="Wrap"
-                                               Text="A tool that does not update automatically keeps its version until you update it here." />
-                                    <TextBlock Classes="secondary" IsVisible="{Binding StartsNextTime}" TextWrapping="Wrap"
-                                               Text="New versions start the next time Helm opens." />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                        <Button Classes="ghost" Grid.ColumnSpan="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding CheckLabel}"
-                                                Command="{Binding CheckCommand}" AutomationProperties.Name="Check for tool updates" IsVisible="{Binding !CanRestartNow}" />
-                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding CheckLabel}"
-                                                Command="{Binding CheckCommand}" AutomationProperties.Name="Check for tool updates" IsVisible="{Binding CanRestartNow}" />
-                                        <Button Classes="pill" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Restart Helm"
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBlock Classes="muted" FontSize="12" Text="{Binding CheckedLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ghost" MinHeight="32" Height="32" Padding="12,0" Content="{Binding CheckLabel}"
+                                                Command="{Binding CheckCommand}" AutomationProperties.Name="Check for tool updates" />
+                                        <Button Grid.Column="2" Classes="pill" MinHeight="32" Height="32" Padding="14,0" Content="Restart Helm"
                                                 Command="{Binding RestartCommand}" AutomationProperties.Name="Restart Helm to use the new tools" IsVisible="{Binding CanRestartNow}" />
                                     </Grid>
                                 </StackPanel>

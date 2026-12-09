@@ -84,10 +84,14 @@ public sealed class HomeViewTests
         var (window, view) = Show<GeneralView>(HomeDemo.General(desktop: true));
         var vm = (GeneralViewModel)view.DataContext!;
 
-        Assert.Equal("12 of 13 on", vm.Section("tools").Summary);
+        // 14 tools with a switch (Flow and Helm Keyboard are packages); Budget (did not load) and Hello (removed) have a
+        // row without one and do not count.
+        Assert.Equal("14 of 14 on", vm.Section("tools").Summary);
         Assert.True(vm.IsTools);
-        vm.Tools.Single(t => t.Name == "Helm Keyboard").IsEnabled = true;
-        Assert.Equal("13 of 13 on", vm.Section("tools").Summary);
+        vm.Tools.Single(t => t.Name == "Helm Keyboard").IsEnabled = false;
+        Assert.Equal("13 of 14 on", vm.Section("tools").Summary);
+        Assert.All(vm.Tools.Where(t => t.Name is "Budget" or "Hello"), t => Assert.False(t.CanSwitch));
+        Assert.Equal("Windows & Desktop · v0.1.3", vm.Tools.Single(t => t.Name == "Helm Keyboard").Caption);
 
         vm.Selected = vm.Section("sync");
         Dispatcher.UIThread.RunJobs();

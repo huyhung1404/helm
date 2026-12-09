@@ -197,6 +197,48 @@ public sealed partial class GeneralViewModel : ObservableObject
         OnPropertyChanged(nameof(HasPackages));
     }
 
+    /// <summary>The tool packages' actions (each package's ⋯ menu); null when this device has none.</summary>
+    public IToolPackages? Packages { get; private set; }
+
+    public void AttachPackageActions(IToolPackages? packages)
+    {
+        if (Packages is not null) Packages.Changed -= OnPackagesChanged;
+        Packages = packages;
+        if (packages is not null) packages.Changed += OnPackagesChanged;
+        RefreshPackages();
+    }
+
+    private void OnPackagesChanged(object? sender, EventArgs e) => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshPackages);
+
+    /// <summary>
+    /// Puts each package's state on its row. A package is a tool like any other in the list; one not in the menu (removed,
+    /// or it did not load) keeps a row without a switch, so it can be installed again or set back.
+    /// </summary>
+    public void RefreshPackages()
+    {
+        var infos = Packages?.Packages() ?? [];
+        var byId = infos.ToDictionary(i => i.Id, StringComparer.Ordinal);
+        foreach (var gone in Tools.Where(t => t.IsPackage && !byId.ContainsKey(t.Id) && !t.CanSwitch).ToList())
+        {
+            gone.PropertyChanged -= OnToolChanged;
+            Tools.Remove(gone);
+        }
+        foreach (var tool in Tools)
+        {
+            var info = byId.GetValueOrDefault(tool.Id);
+            if (tool.Package != info) tool.Note = null;
+            tool.Package = info;
+        }
+        // Not in the menu (removed and gone, or it did not load): a row of its own, so it can be seen and fixed.
+        foreach (var info in infos.Where(i => !i.Loaded && Tools.All(t => t.Id != i.Id)))
+        {
+            var row = new HomeTool(info.Id, info.Name, info.Removed ? "Removed" : "Not loaded", Symbol.Apps, null, isEnabled: false) { Package = info };
+            row.PropertyChanged += OnToolChanged;
+            Tools.Add(row);
+        }
+        Order();
+    }
+
     /// <summary>General → Updates, under Helm's update: the tool packages' updates; null when this device has none.</summary>
     public ToolUpdatesCard? ToolUpdates { get; private set; }
 
@@ -306,7 +348,7 @@ public sealed partial class GeneralViewModel : ObservableObject
     /// <summary>The state line of each part, in the list.</summary>
     public void Refresh()
     {
-        Section("tools").Summary = $"{Tools.Count(t => t.IsEnabled)} of {Tools.Count} on";
+        Section("tools").Summary = $"{Tools.Count(t => t.IsEnabled && t.CanSwitch)} of {Tools.Count(t => t.CanSwitch)} on";
         Section("sync").Summary = SyncStatus;
         Section("updates").Summary = $"{Version} · {UpdateTitle}";
         Section("appearance").Summary = Themes[Math.Clamp(ThemeIndex, 0, Themes.Count - 1)] + (IsDesktop && RunAtStartup ? " · starts with Windows" : "");

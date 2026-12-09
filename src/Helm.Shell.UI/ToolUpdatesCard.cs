@@ -53,6 +53,10 @@ public sealed partial class ToolUpdateRow : ObservableObject
 
     public string? Detail => Line.Detail;
 
+    /// <summary>The second line: version and state, then what to know ("v0.1.1 · Up to date · Updated at 13:54…").</summary>
+    public string StatusLine => string.Join(" · ", new[] { Line.Version is { } v ? $"v{v}" : "Not running yet", StateText, Line.Detail }
+        .Where(part => !string.IsNullOrWhiteSpace(part)));
+
     public bool HasDetail => !string.IsNullOrWhiteSpace(Line.Detail);
 
     public bool IsOk => Line.Kind == ToolUpdateKind.UpToDate;
@@ -74,7 +78,7 @@ public sealed partial class ToolUpdateRow : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     private bool _isUpdating;
 
-    public string UpdateLabel => IsUpdating ? "Updating…" : $"Update to {Line.Target}";
+    public string UpdateLabel => IsUpdating ? "Updating…" : "Update";
 
     partial void OnAutoUpdateChanged(bool value)
     {
@@ -162,8 +166,8 @@ public sealed partial class ToolUpdatesCard : ObservableObject
         SummaryIsProblem = !IsChecking && (_updates.LastError is not null || waiting == 0 && offered == 0 && problems > 0);
         var channel = _updates.Channel == "preview" ? "Preview" : "Stable";
         CheckedLine = _updates.LastChecked is { } at
-            ? $"Checked at {at.ToLocalTime():HH:mm} · {channel} channel, like Helm"
-            : $"Checks soon after Helm starts, then every 6 hours · {channel} channel, like Helm";
+            ? $"Checked {at.ToLocalTime():HH:mm} · {channel} channel"
+            : $"Checks soon after Helm starts, then every 6 hours · {channel}";
         CanRestartNow = waiting > 0 && _updates.CanRestart;
         StartsNextTime = waiting > 0 && !_updates.CanRestart;
         OnPropertyChanged(nameof(HasRows));

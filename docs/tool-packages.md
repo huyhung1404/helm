@@ -432,8 +432,10 @@ Under "UI: one Avalonia codebase":
 
 ## Removing a tool (SDK 1.2, 2026-12-09)
 
-General → Tools lists each package with "Versions" (folded: every version kept on the device, "Use" on the others)
-and "Remove" (Hùng: "không có nút gỡ tool"). Removing asks first, then:
+A package is a row of General → Tools like every built-in tool (Hùng: "coi nó là 1 dạng package giống các package
+đang được build"): its version on the second line and a ⋯ menu with "Go back to" (every version kept on the device),
+"Develop…" and "Remove…" (Hùng: "không có nút gỡ tool"). A package not in the menu (removed, or it did not load) keeps a
+row without a switch. Removing asks first (`GlassDialogs`), then:
 
 - the tool's background work stops and its `IToolRemoval` parts run (`AddToolRemoval<T>`, SDK 1.2, add-only): it
   undoes what it set up outside Helm. Helm Keyboard takes its input method off and unregisters it. A tool that is off
