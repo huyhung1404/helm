@@ -1,6 +1,7 @@
 {
   "id": "keyboard",
-  "version": "0.1.3",
+  "version": "0.1.4",
+  "channel": "stable",
   "platforms": ["windows"],
   "windows": "Helm.Tools.Keyboard/Helm.Tools.Keyboard.csproj",
   "native": {

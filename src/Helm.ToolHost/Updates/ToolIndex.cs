@@ -123,6 +123,14 @@ public sealed class ToolIndex
         return copy;
     }
 
+    /// <summary>A copy without the tool: no device installs it any more (those that have it keep it until removed there).</summary>
+    public ToolIndex Without(string id, DateTimeOffset now)
+    {
+        var copy = Copy(now);
+        copy.Tools.Remove(id);
+        return copy;
+    }
+
     private ToolIndex Copy(DateTimeOffset now) => new()
     {
         Schema = Schema,

@@ -5,7 +5,8 @@ name: Tool release
 # 1. build: builds the tool for Windows and Android, runs its tests and the SDK check (no Helm build).
 # 2. publish: in the "release" environment (waits for the owner's approval; holds HELM_TOOL_SIGNING_KEY) signs both
 #    packages, commits them to the branch "tool-packages" (packages/) and lists them in its tool-index.json (signed) as
-#    the preview version. Helm reads that branch through raw.githubusercontent.com. Not a GitHub release: releases are
+#    the preview version; a tool.json with "channel": "stable" makes it the stable one in the same run (one build, one
+#    approval). Tools whose source left the repository (no tool.json under tools/ or samples/) leave the index then. Helm reads that branch through raw.githubusercontent.com. Not a GitHub release: releases are
 #    immutable once published, and Helm's own updater reads the latest release.
 on:
   push:
@@ -37,6 +38,8 @@ jobs:
       version: ${{ steps.tool.outputs.version }}
       entry: ${{ steps.tool.outputs.entry }}
       commit: ${{ steps.tool.outputs.commit }}
+      channel: ${{ steps.tool.outputs.channel }}
+      known: ${{ steps.tool.outputs.known }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,6 +61,12 @@ jobs:
             Where-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).id -eq $id } | Select-Object -First 1
           if (-not $file) { throw "No tool.json with id '$id' under tools/ or samples/" }
           $tool = Get-Content $file.FullName -Raw | ConvertFrom-Json
+          # "channel": "stable" lists it as stable too, at once; default: preview, promoted later with Tool promote.
+          "channel=$(if ($tool.channel -eq 'stable') { 'stable' } else { 'preview' })" >> $env:GITHUB_OUTPUT
+          # Every tool still in the repository: the index keeps only these.
+          $known = Get-ChildItem -Path tools, samples -Filter tool.json -Recurse -Depth 1 -ErrorAction SilentlyContinue |
+            ForEach-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).id }
+          "known=$($known -join ' ')" >> $env:GITHUB_OUTPUT
           if ($tool.version -ne $version) { throw "$($file.FullName) says version $($tool.version), the tag says $version" }
           $dir = $file.DirectoryName
           $windows = Join-Path $dir $tool.windows
@@ -135,6 +144,8 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       ENTRY: ${{ needs.build.outputs.entry }}
       COMMIT: ${{ needs.build.outputs.commit }}
+      CHANNEL: ${{ needs.build.outputs.channel }}
+      KNOWN: ${{ needs.build.outputs.known }}
       REPO: ${{ github.repository }}
     steps:
       - uses: actions/setup-dotnet@v4
@@ -177,8 +188,27 @@ jobs:
               --url "$raw/packages/$($zip.Name)"
             if ($LASTEXITCODE -ne 0) { throw "index-add $($zip.Name) failed" }
           }
+          if ($env:CHANNEL -eq 'stable') {
+            dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id $env:ID --version $env:VERSION
+            if ($LASTEXITCODE -ne 0) { throw "index-promote failed" }
+          }
+          # Tools whose source left the repository: out of the index, with their packages. Devices that have one keep it
+          # until it is removed there. Never when the list of tools looks wrong (it must hold this tool).
+          $known = @($env:KNOWN -split ' ' | Where-Object { $_ })
+          $gone = @()
+          if ($known -contains $env:ID) {
+            $listed = (Get-Content tool-index.json -Raw | ConvertFrom-Json).tools.PSObject.Properties.Name
+            foreach ($old in @($listed | Where-Object { $known -notcontains $_ })) {
+              dotnet ../out/toolpack/helm-toolpack.dll index-remove --index tool-index.json --id $old
+              if ($LASTEXITCODE -ne 0) { throw "index-remove $old failed" }
+              Get-ChildItem "packages/$old-*.zip" -ErrorAction SilentlyContinue | Remove-Item
+              $gone += $old
+            }
+          }
+          $message = "tool: $env:ID $env:VERSION ($env:CHANNEL)" + $(if ($gone) { "; removed $($gone -join ', ')" } else { '' })
           git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "tool: $env:ID $env:VERSION (preview)"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m $message
           git push -q origin tool-packages
           if ($LASTEXITCODE -ne 0) { throw "push to tool-packages failed" }
-          Write-Host "$env:ID $env:VERSION is the preview version. Promote it to stable with the 'Tool promote' workflow."
+          Write-Host $message
+          if ($env:CHANNEL -ne 'stable') { Write-Host "Promote it to stable with the 'Tool promote' workflow." }

@@ -105,6 +105,18 @@ public sealed class ToolUpdateTests : IDisposable
     }
 
     [Fact]
+    public void A_tool_taken_out_of_the_index_is_no_longer_offered()
+    {
+        var index = new ToolIndex()
+            .With("keyboard", "windows", ToolIndex.Stable, Entry("0.1.3"), Now)
+            .With("hello", "windows", ToolIndex.Preview, Entry("0.1.0"), Now)
+            .Without("hello", Now);
+
+        Assert.Equal(["keyboard"], index.Tools.Keys);
+        Assert.Equal(["keyboard 0.1.3"], ToolUpdater.Plan(index, [], "windows", ToolIndex.Preview, out _).Select(p => $"{p.Id} {p.Entry.Version}"));
+    }
+
+    [Fact]
     public void A_tool_the_user_removed_is_not_installed_again()
     {
         var index = new ToolIndex()

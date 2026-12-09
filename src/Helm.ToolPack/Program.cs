@@ -10,6 +10,7 @@ namespace Helm.ToolPack;
 ///                    [--channel stable] [--commit sha] [--sdk 1.0] --key &lt;private.pem&gt; (or env HELM_TOOL_SIGNING_KEY) --out &lt;zip&gt;
 /// helm-toolpack index-add --index &lt;tool-index.json&gt; --zip &lt;package&gt; --url &lt;download url&gt; [--channel preview] --key …
 /// helm-toolpack index-promote --index &lt;tool-index.json&gt; --id &lt;id&gt; --version &lt;x.y.z&gt; --key …
+/// helm-toolpack index-remove --index &lt;tool-index.json&gt; --id &lt;id&gt; --key …
 /// The index commands write the index and its signature (&lt;index&gt;.sig); a missing index starts empty.
 /// </summary>
 public static class Program
@@ -26,6 +27,7 @@ public static class Program
                 "pack" => Pack(Options(rest, "dir", "entry", "platform", "version", "out")),
                 "index-add" => IndexAdd(Options(rest, "index", "zip", "url")),
                 "index-promote" => IndexPromote(Options(rest, "index", "id", "version")),
+                "index-remove" => IndexRemove(Options(rest, "index", "id")),
                 _ => Usage(),
             };
         }
@@ -156,6 +158,16 @@ public static class Program
         var index = ReadIndex(o["index"]).Promote(o["id"], o["version"], DateTimeOffset.UtcNow);
         WriteIndex(o["index"], index, key);
         Console.WriteLine($"index: {o["id"]} {o["version"]} is stable");
+        return 0;
+    }
+
+    /// <summary>Takes a tool out of the index (its source left the repository) and signs the index.</summary>
+    private static int IndexRemove(Dictionary<string, string> o)
+    {
+        var key = Key(o);
+        var index = ReadIndex(o["index"]).Without(o["id"], DateTimeOffset.UtcNow);
+        WriteIndex(o["index"], index, key);
+        Console.WriteLine($"index: {o["id"]} removed");
         return 0;
     }
 

@@ -445,3 +445,12 @@ row without a switch. Removing asks first (`GlassDialogs`), then:
 - the updater leaves a removed tool out (`ToolUpdater.Plan`), so the index does not bring it back. "Install again"
   clears the mark and checks at once. Its data (sync collections, settings) is never touched.
 
+## One run to stable, and tools leaving (2026-12-09)
+
+Hùng: "anh không muốn build nhiều lần nữa". A tool.json may say `"channel": "stable"`: its Tool release then lists the
+version as preview and stable in the same run (one build, one approval; Tool promote stays for tools without it).
+Helm Keyboard does. The same run takes out of the index every tool whose source left the repository (no tool.json
+under tools/ or samples/), with its packages (`helm-toolpack index-remove`, `ToolIndex.Without`); devices that have
+such a tool keep it until it is removed there (⋯ → Remove…). The Hello sample (samples/Helm.Tools.Hello) was removed
+this way with Helm Keyboard 0.1.4; the notes above that mention it are history.
+
