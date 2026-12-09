@@ -16,8 +16,8 @@
             </Button>
         </Grid>
 
-        <!-- Where a new item opens -->
-        <Border Classes="glass">
+        <!-- Where a new item opens (a PC: a phone has no windows) -->
+        <Border Classes="glass" IsVisible="{Binding WindowsSupported}">
             <StackPanel Spacing="12">
                 <StackPanel Spacing="2">
                     <TextBlock Classes="head" Text="Khi Claude gửi bản mới" />

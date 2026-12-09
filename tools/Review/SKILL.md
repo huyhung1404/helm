@@ -44,6 +44,10 @@ While on: every result with pictures, an HTML page, a long report, a plan to app
 3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
 4. End the turn. The answer comes back as a message in this session (or read `<slug>.answer.md` beside the folder).
 
+Developer mode (a dev build of Review): the same, in `%USERPROFILE%/.helm/review/inbox-dev/`.
+
+Waiting is optional: `review_wait(project, item)` returns the answer as soon as it is sent (MCP, read-only).
+
 Second round after a fix: the same folder name again, a short report ("Lần 2: …") and the new picture paths.
 
 Never write HTML or styling for a report: how it looks is Helm's job.

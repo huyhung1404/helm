@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Helm.Tools.Review;
 
 /// <summary>What a file of an item is shown as (from its extension).</summary>
@@ -12,6 +14,7 @@ public enum ReviewFileKind
 /// <summary>One file in an item's folder, named by Claude in <c>review_show</c>.</summary>
 public sealed record ReviewFile(string Name, long Size, string? Caption = null)
 {
+    [JsonIgnore]
     public ReviewFileKind Kind { get; } = KindOf(Name);
 
     public static ReviewFileKind KindOf(string name) => Path.GetExtension(name).ToLowerInvariant() switch
@@ -53,11 +56,17 @@ public sealed record ReviewItem
     public string? Project { get; init; }
     public required DateTimeOffset ShownAt { get; init; }
 
+    /// <summary>The inbox folder it came from ("&lt;project&gt;/&lt;folder&gt;"): the same folder again is a new round of this item.</summary>
+    public string? Source { get; init; }
+
     /// <summary>The last time Hùng opened or answered it; the 7-day sweep counts from here.</summary>
     public DateTimeOffset TouchedAt { get; init; }
 
     public string Body { get; init; } = "";
     public IReadOnlyList<ReviewFile> Files { get; init; } = [];
+    /// <summary>What Helm could not do with the folder (a picture not found or not allowed): shown above the report.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
     /// <summary>Claude's questions, in order (empty: nothing to answer).</summary>
     public IReadOnlyList<ReviewAsk> Asks { get; init; } = [];
 
@@ -70,6 +79,9 @@ public sealed record ReviewItem
     /// <summary>Kept by Hùng: synced, never swept. Otherwise temporary, on this device only.</summary>
     public bool Saved { get; init; }
 
+    [JsonIgnore]
     public bool Waiting => Asks.Count > 0 && Answer is null;
+
+    [JsonIgnore]
     public long Size => Files.Sum(f => f.Size);
 }

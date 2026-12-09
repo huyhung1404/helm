@@ -1,0 +1,7 @@
+{
+  "id": "review",
+  "version": "0.1.0",
+  "windows": "Helm.Tools.Review/Helm.Tools.Review.csproj",
+  "android": "Helm.Tools.Review/Helm.Tools.Review.csproj",
+  "tests": "Helm.Tools.Review.Tests/Helm.Tools.Review.Tests.csproj"
+}

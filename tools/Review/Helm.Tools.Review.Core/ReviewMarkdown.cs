@@ -46,6 +46,23 @@ public static partial class ReviewMarkdown
     /// <summary>A path's file name, whichever slash it uses (the item folder holds the copy under that name).</summary>
     public static string FileName(string path) => path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
 
+    /// <summary>Every picture path or name the text names, in order, once each (as written: a full path or a bare name).</summary>
+    public static IReadOnlyList<string> PicturePaths(string text)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<string>();
+        foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
+        {
+            var trimmed = line.Trim();
+            // ![caption](path) names its path between the brackets.
+            var close = trimmed.StartsWith("![") ? trimmed.IndexOf("](", StringComparison.Ordinal) : -1;
+            var candidates = close > 0 && trimmed.EndsWith(')') ? [trimmed[(close + 2)..^1].Trim()] : PicturePath().Matches(line).Select(m => m.Value);
+            foreach (var path in candidates)
+                if (seen.Add(path)) paths.Add(path);
+        }
+        return paths;
+    }
+
     public static IReadOnlyList<MdBlock> Parse(string text)
     {
         var blocks = new List<MdBlock>();
