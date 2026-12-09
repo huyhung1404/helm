@@ -3,6 +3,13 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [0.110.0] - 2026-12-09
+
+### Fixed
+- An AI agent connected to Helm keeps reaching a tool after the tool is updated or rebuilt in developer mode: its
+  calls go to the version in use now, not the one in use when it connected (Review's `review_wait` no longer waits
+  forever after a rebuild).
+
 ## [0.109.0] - 2026-12-09
 
 ### Added
