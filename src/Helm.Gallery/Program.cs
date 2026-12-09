@@ -54,7 +54,22 @@ internal sealed class GalleryWindow : Window
 
         _frame.Child = _scope;
         var stage = new Border { Padding = new Thickness(16), Background = Avalonia.Media.Brushes.Gainsboro, Child = _frame };
-        var side = new Border { Width = 240, Padding = new Thickness(8), Child = _pages };
+        // Pages come in groups (one per tool): pick one to see only its pages. --group <name> opens on it.
+        var groups = new[] { "All" }.Concat(GalleryPage.All.Select(p => p.Group).Distinct()).ToArray();
+        var group = new ComboBox { ItemsSource = groups, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8) };
+        group.SelectionChanged += (_, _) =>
+        {
+            var chosen = group.SelectedItem as string;
+            _pages.ItemsSource = chosen is null or "All" ? GalleryPage.All : GalleryPage.All.Where(p => p.Group == chosen).ToArray();
+            _pages.SelectedIndex = 0;
+        };
+        var sideList = new DockPanel();
+        DockPanel.SetDock(group, Dock.Top);
+        sideList.Children.Add(group);
+        sideList.Children.Add(_pages);
+        var side = new Border { Width = 240, Padding = new Thickness(8), Child = sideList };
+        var start = Shots.Value("--group");
+        group.SelectedItem = groups.FirstOrDefault(g => string.Equals(g, start, StringComparison.OrdinalIgnoreCase)) ?? "All";
 
         var dock = new DockPanel();
         DockPanel.SetDock(side, Dock.Left);
