@@ -1,38 +1,24 @@
 {
   "schema": 1,
-  "updated": "2026-12-09T08:10:40.5498371+00:00",
+  "updated": "2026-12-09T08:35:19.5898551+00:00",
   "tools": {
-    "hello": {
-      "android": {
-        "preview": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-android.zip",
-          "sha256": "sha256:b3878845a83a6818f0516cbb058e26e39d287eede1aef38070a5005e7e6e4837",
-          "sdk": "1.0",
-          "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
-          "builtAt": "2026-12-08T09:55:43.8799797+00:00"
-        }
-      },
-      "windows": {
-        "preview": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/hello-0.1.0-windows.zip",
-          "sha256": "sha256:2d205db079a1f2e407357aebc00a8ba4428dab2277474ef27e2ae70a216d0a97",
-          "sdk": "1.0",
-          "commit": "b075b7efedd52e885371dd1f6b146b069b570df3",
-          "builtAt": "2026-12-08T09:55:43.3723281+00:00"
-        }
-      }
-    },
     "keyboard": {
       "windows": {
         "preview": {
-          "version": "0.1.2",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.2-windows.zip",
-          "sha256": "sha256:6a2e45a19db6c42bf075a82fa1efc51deb662ad6bc53a96fbde2ddc4273b74bc",
+          "version": "0.1.4",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.4-windows.zip",
+          "sha256": "sha256:35f38d61bb387a728c433ead9eb28f64c8dab3e5be49fad1edef8f67e710472e",
           "sdk": "1.2",
-          "commit": "25ec6dcda4b6e72c5b75360479eb74d3fde7f2f8",
-          "builtAt": "2026-12-09T08:10:35.4366451+00:00"
+          "commit": "70736151cd4c59cc072d3e3aa2a82eac1bebf55a",
+          "builtAt": "2026-12-09T08:35:14.3816018+00:00"
+        },
+        "stable": {
+          "version": "0.1.4",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.4-windows.zip",
+          "sha256": "sha256:35f38d61bb387a728c433ead9eb28f64c8dab3e5be49fad1edef8f67e710472e",
+          "sdk": "1.2",
+          "commit": "70736151cd4c59cc072d3e3aa2a82eac1bebf55a",
+          "builtAt": "2026-12-09T08:35:14.3816018+00:00"
         }
       }
     }
