@@ -1,22 +1,60 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 
 namespace Helm.Tools.Review;
 
 /// <summary>
-/// Claude's questions of an item, in full, docked under the report; Gửi cho Claude sends every reply at once. Its text
-/// follows the panel's font size (Cài đặt → Cỡ chữ).
+/// Claude's questions of an item, in full, docked under the report; Gửi cho Claude sends every reply at once and puts
+/// the message for the Claude session on the clipboard (Hùng pastes it there). Its text follows the panel's font size
+/// (Cài đặt → Cỡ chữ).
 /// </summary>
 public partial class AskSheetView : UserControl
 {
+    private readonly ItemModel? _item;
+
     public AskSheetView() => InitializeComponent();
 
-    public AskSheetView(ItemModel item) : this() => DataContext = item;
+    public AskSheetView(ItemModel item) : this()
+    {
+        _item = item;
+        DataContext = item;
+        item.Sending += OnSending;
+        DetachedFromVisualTree += (_, _) => item.Sending -= OnSending;
+    }
 
     public event Action? CloseRequested;
 
+    /// <summary>The last message put on the clipboard (tests).</summary>
+    public string? Copied { get; private set; }
+
     private void Close_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
-    // The command ran first: once sent, the sheet has done its job.
-    private void Send_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+    // Called before the answer is booked (which refreshes the page): the clipboard is taken while the sheet is on screen.
+    private async void OnSending(string prompt)
+    {
+        var copy = Copy(prompt);
+        CloseRequested?.Invoke();
+        await copy;
+    }
+
+    private async void CopyAgain_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_item?.Page.PromptFor(_item.Id) is { } prompt) await Copy(prompt);
+    }
+
+    private async Task Copy(string text)
+    {
+        if (text.Length == 0) return;
+        Copied = text;
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch (Exception)
+        {
+            // Another app holds the clipboard: the answer is sent anyway, and "Chép lại lời nhắn" tries again.
+        }
+    }
 }

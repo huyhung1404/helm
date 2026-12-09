@@ -27,6 +27,9 @@ public enum ReviewDemoStage
     /// <summary>Claude's three questions open in their sheet.</summary>
     Questions,
 
+    /// <summary>An answered item with its questions open: the answer and "Chép lại lời nhắn".</summary>
+    Answered,
+
     /// <summary>The report alone in a window of its own.</summary>
     Window,
 
@@ -51,7 +54,7 @@ public static class ReviewDemo
             case ReviewDemoStage.Page:
                 model.Open("plan");
                 break;
-            case ReviewDemoStage.Saved:
+            case ReviewDemoStage.Saved or ReviewDemoStage.Answered:
                 model.Open("wallet");
                 break;
         }
@@ -84,7 +87,7 @@ public static class ReviewDemo
             case ReviewDemoStage.Close:
                 Later(i => i.RequestClose());
                 break;
-            case ReviewDemoStage.Questions:
+            case ReviewDemoStage.Questions or ReviewDemoStage.Answered:
                 Later(i => i.OpenQuestions());
                 break;
             case ReviewDemoStage.Settings:

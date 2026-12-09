@@ -7,9 +7,14 @@
 
     <!-- Claude's questions in full (they can be long, and there can be several), answered together -->
     <StackPanel Spacing="14">
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto">
             <TextBlock Text="{Binding AskButton}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Thu gọn" AutomationProperties.Name="Thu gọn câu hỏi">
+            <!-- Answered: the message for the Claude session again (sending copied it once) -->
+            <Button Grid.Column="1" Classes="chip" Click="CopyAgain_Click" VerticalAlignment="Top" Margin="0,0,8,0" IsVisible="{Binding IsAnswered}"
+                    ToolTip.Tip="Chép lại lời nhắn để dán vào session Claude" AutomationProperties.Name="Chép lại lời nhắn">
+                <ic:SymbolIcon Symbol="Copy" FontSize="16" />
+            </Button>
+            <Button Grid.Column="2" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Thu gọn" AutomationProperties.Name="Thu gọn câu hỏi">
                 <ic:SymbolIcon Symbol="ChevronDown" FontSize="16" />
             </Button>
         </Grid>
@@ -64,7 +69,7 @@
         <StackPanel Spacing="8" IsVisible="{Binding CanAnswer}">
             <TextBlock Classes="muted" FontSize="12" Text="{Binding SendHint}" HorizontalAlignment="Center"
                        IsVisible="{Binding SendHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SendCommand}" Click="Send_Click"
+            <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SendCommand}"
                     AutomationProperties.Name="Gửi cho Claude">
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                     <ic:SymbolIcon Symbol="Send" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />

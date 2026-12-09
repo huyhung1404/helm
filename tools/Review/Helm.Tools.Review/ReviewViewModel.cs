@@ -198,6 +198,9 @@ public sealed partial class ReviewViewModel : ObservableObject
         Answered?.Invoke(id);
     }
 
+    /// <summary>The message to paste into the waiting Claude session for the item's answer (null: not answered).</summary>
+    public string? PromptFor(string id) => _book.Get(id) is { } item ? ReviewPrompt.For(item) : null;
+
     private void Refresh()
     {
         var all = _book.Items;
@@ -451,7 +454,7 @@ public sealed partial class ItemModel : ObservableObject
     /// <summary>The small button's words.</summary>
     public string AskButton => IsAnswered ? "Đã trả lời" : Questions.Count > 1 ? $"Claude hỏi · {Questions.Count}" : "Claude hỏi";
 
-    public string AnsweredAt => Item.Answer is { } a ? $"Anh đã trả lời lúc {_page.When(a.At)}. Claude nhận và làm tiếp; khi gửi lại, bản này cập nhật tại chỗ." : "";
+    public string AnsweredAt => Item.Answer is { } a ? $"Anh đã trả lời lúc {_page.When(a.At)}. Lời nhắn đã chép vào clipboard: dán vào session Claude để Claude làm tiếp (nút chép ở trên chép lại). Khi Claude gửi lại, bản này cập nhật tại chỗ." : "";
 
     public IReadOnlyList<string> History => Item.History
         .Select((a, i) => $"Lần {i + 1} · {_page.When(a.At)}: {a}")
@@ -476,7 +479,16 @@ public sealed partial class ItemModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanSend))]
-    private void Send() => _page.Answer(Id, Questions.Select(q => q.Reply()).ToList());
+    private void Send()
+    {
+        var replies = Questions.Select(q => q.Reply()).ToList();
+        // The message first, while the questions sheet is still on screen: answering refreshes the page.
+        if (ReviewPrompt.For(Item with { Answer = new ReviewAnswer(DateTimeOffset.Now, replies) }) is { } prompt) Sending?.Invoke(prompt);
+        _page.Answer(Id, replies);
+    }
+
+    /// <summary>The answer is about to be sent: the message for the Claude session (the questions sheet copies it).</summary>
+    public event Action<string>? Sending;
 
     private bool CanSend() => CanAnswer && Questions.All(q => q.IsReady);
 }

@@ -42,7 +42,9 @@ While on: every result with pictures, an HTML page, a long report, a plan to app
    fetches them and draws them. Other files (a log, an existing .html) can be saved in the same folder.
 2. Write an empty `.ready` file in that folder, last.
 3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
-4. End the turn. The answer comes back as a message in this session (or read `<slug>.answer.md` beside the folder).
+4. End the turn. The answer comes back as a message in this session: Helm copies it when the user sends and the user
+   pastes it here (`Review "<title>" (<project>/<slug>) — Anh đã trả lời:` then one `- <question>: <reply>` line each).
+   Or read `<slug>.answer.md` beside the folder.
 
 Developer mode (a dev build of Review): the same, in `%USERPROFILE%/.helm/review/inbox-dev/`.
 

@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 
 namespace Helm.Tools.Review.Tests;
 
@@ -48,6 +50,33 @@ public sealed class ReviewViewTests
         Assert.True(answered.IsAnswered);
         Assert.Equal("Đã trả lời", answered.AskButton);
         Assert.Equal(["Chỉ commit — chưa build", "Trả về 0", "em viết cheat gọi shipper"], answered.Questions.Select(q => q.Answered));
+        // The message Hùng pastes into the Claude session: one line per question.
+        var prompt = model.PromptFor(answered.Id)!.Split('\n');
+        Assert.StartsWith($"Review \"{answered.Item.Title}\"", prompt[0]);
+        Assert.Equal(4, prompt.Length);
+        Assert.EndsWith(": Chỉ commit — chưa build", prompt[1]);
+        Assert.EndsWith(": em viết cheat gọi shipper", prompt[3]);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Sending_from_the_questions_copies_the_message_for_the_session()
+    {
+        var (window, view, model) = Show(ReviewDemoStage.Report);
+        var item = model.Current!;
+        foreach (var question in item.Questions)
+        {
+            if (question.HasChoices) question.PickCommand.Execute(question.Choices[0]);
+            else question.Note = "ok";
+        }
+        view.ItemView!.OpenQuestions();
+        window.UpdateLayout();
+        var sheet = view.ItemView.GetVisualDescendants().OfType<AskSheetView>().Single();
+        var send = sheet.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Gửi cho Claude");
+        send.Command!.Execute(send.CommandParameter);
+        Assert.True(model.Current!.IsAnswered);
+        Assert.NotNull(sheet.Copied);
+        Assert.Equal(model.PromptFor(item.Id), sheet.Copied);
         window.Close();
     }
 
