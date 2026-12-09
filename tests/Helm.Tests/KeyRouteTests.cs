@@ -35,4 +35,27 @@ public sealed class KeyRouteTests
     [InlineData(KeyStep.Backspace, true)]
     [InlineData(KeyStep.CommitThenReplay, true)]
     public void The_app_gets_the_key_only_when_it_is_passed(KeyStep step, bool eaten) => Assert.Equal(eaten, KeyRoute.Eats(step));
+
+    // 9/12: in Chromium apps (VS Code) a word is typed as keys, so Enter needs no composition to end first; only the
+    // characters that change are replaced.
+    [Theory]
+    [InlineData("", "v", 0, 0, "v")]
+    [InlineData("vie", "viê", 0, 1, "ê")]
+    [InlineData("lam", "làm", 1, 1, "à")]
+    [InlineData("viêt", "việt", 1, 1, "ệ")]
+    [InlineData("duong", "đuong", 4, 1, "đ")]
+    [InlineData("tôi", "tôi", 0, 0, "")]
+    [InlineData("viêt", "viê", 0, 1, "")]
+    [InlineData("aa", "â", 0, 2, "â")]
+    public void A_word_typed_as_keys_replaces_only_what_changed(string before, string after, int keep, int backspaces, string text)
+    {
+        var edit = KeyEdit.Between(before, after);
+        Assert.Equal(keep, edit.Keep);
+        Assert.Equal(backspaces, edit.Backspaces);
+        Assert.Equal(text, edit.Text);
+    }
+
+    [Fact]
+    public void Without_arrows_the_end_is_typed_again() =>
+        Assert.Equal(new KeyEdit(0, 2, "àm"), KeyEdit.Between("lam", "làm", stepOver: false));
 }

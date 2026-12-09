@@ -88,6 +88,53 @@ internal static partial class Native
     };
 
     public const int VK_PACKET = 0xE7;
+    public const int VK_LEFT = 0x25;
+    public const int VK_RIGHT = 0x27;
+    private const uint KEYEVENTF_UNICODE = 0x4;
+
+    /// <summary>
+    /// Replaces part of a word in the app with keys, in one go (they reach the app in order, after the keys before
+    /// them): ← <paramref name="keep"/> times, <paramref name="backspaces"/> Backspaces, <paramref name="text"/> as
+    /// Unicode keys, → <paramref name="keep"/> times. Arrows and Backspaces go with scan code 0, which a keyboard never
+    /// sends, so the input method knows them as its own (TextService.IsOwnKey).
+    /// </summary>
+    public static unsafe void SendEdit(int keep, int backspaces, string text)
+    {
+        var count = (keep * 2 + backspaces + text.Length) * 2;
+        if (count == 0) return;
+        var inputs = new KeyInput[count];
+        var i = 0;
+        void Tap(int virtualKey, uint flags)
+        {
+            inputs[i++] = Key(virtualKey, 0, flags);
+            inputs[i++] = Key(virtualKey, 0, flags | KEYEVENTF_KEYUP);
+        }
+        for (var k = 0; k < keep; k++) Tap(VK_LEFT, KEYEVENTF_EXTENDEDKEY);
+        for (var b = 0; b < backspaces; b++) Tap(VK_BACK, 0);
+        foreach (var c in text)
+        {
+            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE);
+            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+        }
+        for (var k = 0; k < keep; k++) Tap(VK_RIGHT, KEYEVENTF_EXTENDEDKEY);
+        fixed (KeyInput* first = inputs) SendInput((uint)count, first, sizeof(KeyInput));
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetFocus();
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    private static unsafe partial int GetClassName(nint window, char* name, int max);
+
+    /// <summary>The focused window (of this app thread) is Chromium's: VS Code, Slack and other Electron apps, Chrome, Edge.</summary>
+    public static unsafe bool FocusIsChromium()
+    {
+        var focus = GetFocus();
+        if (focus == 0) return false;
+        var name = stackalloc char[64];
+        var length = GetClassName(focus, name, 64);
+        return new ReadOnlySpan<char>(name, length).StartsWith("Chrome_", StringComparison.Ordinal);
+    }
 
     public const int WH_MOUSE = 7;
 

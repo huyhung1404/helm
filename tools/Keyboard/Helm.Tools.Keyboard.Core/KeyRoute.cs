@@ -59,3 +59,29 @@ public static class KeyRoute
     /// <summary>Whether the app does not get the key (its key-up is kept from the app too).</summary>
     public static bool Eats(KeyStep step) => step is not (KeyStep.Pass or KeyStep.Commit);
 }
+
+/// <summary>
+/// How a word typed as keys (in Chromium apps, see the input method's TextService) changes in the app, touching as
+/// little as it can: step left over the end that stays (<see cref="Keep"/>), delete the characters that changed, type
+/// the new ones, step right again. "lam" + f → "làm" is ←, Backspace, "à", →: the "m" never disappears.
+/// </summary>
+public readonly record struct KeyEdit(int Keep, int Backspaces, string Text)
+{
+    /// <param name="before">The word as the app has it.</param>
+    /// <param name="after">The word as it should be.</param>
+    /// <param name="stepOver">Arrows may be used (not while Shift is held: Shift+← would select).</param>
+    public static KeyEdit Between(string before, string after, bool stepOver = true)
+    {
+        var same = 0;
+        while (same < before.Length && same < after.Length && before[same] == after[same]) same++;
+        var keep = 0;
+        if (stepOver)
+        {
+            while (keep < before.Length - same && keep < after.Length - same
+                   && before[before.Length - 1 - keep] == after[after.Length - 1 - keep]) keep++;
+        }
+        return new KeyEdit(keep, before.Length - same - keep, after[same..(after.Length - keep)]);
+    }
+
+    public bool IsEmpty => Backspaces == 0 && Text.Length == 0;
+}

@@ -55,6 +55,13 @@ internal sealed unsafe partial class TextService
     /// clicked right after a word got the text without it (9/12).
     /// </summary>
     private bool _transitory;
+    /// <summary>
+    /// The focused text is Chromium's and IMM32 (VS Code and other Electron apps): the word is typed into it as keys
+    /// (<see cref="TypeAsKeys"/>) instead of a composition, because Chromium finishes a composition late, and an Enter
+    /// sent right after it was taken as the input method's (a chat needed Enter twice; waiting 100 ms worked, but was
+    /// felt). Avalonia gets compositions: typed as keys, its words flickered at each tone mark.
+    /// </summary>
+    private bool _asKeys;
     /// <summary>The focused text box's kind (an address bar or not) is known.</summary>
     private bool _kindKnown;
     private ITfComposition? _composition;
@@ -160,7 +167,8 @@ internal sealed unsafe partial class TextService
             {
                 case KeyStep.Type:
                     if (!_kindKnown) Edit(context, ec => LearnKind(context, ec), sync: true);
-                    if (_composeOnly)
+                    if (_asKeys) TypeAsKeys(() => _word.Type(letter));
+                    else if (_composeOnly)
                     {
                         var resumed = _word.IsEmpty ? Resume(context) : null;
                         _word.Type(letter);
@@ -173,7 +181,8 @@ internal sealed unsafe partial class TextService
                     eaten = 1;
                     break;
                 case KeyStep.Backspace:
-                    if (_composition is not null)
+                    if (_asKeys) TypeAsKeys(() => _word.Backspace());
+                    else if (_composition is not null)
                     {
                         _word.Backspace();
                         Show(context);
@@ -260,6 +269,7 @@ internal sealed unsafe partial class TextService
             CommitLater();
             _composeOnly = false;
             _transitory = false;
+            _asKeys = false;
             _kindKnown = false;
         }
         catch (Exception ex)
@@ -486,9 +496,15 @@ internal sealed unsafe partial class TextService
         // it never reaches the app, only a finished composition does. Typing into it silently loses every letter.
         if (context.GetStatus(out var status) >= 0 && (status.StaticFlags & TsfIds.TS_SS_TRANSITORY) != 0)
         {
+            _transitory = true;
+            if (Native.FocusIsChromium())
+            {
+                if (Log.IsVerbose) Log.Info("transitory context in Chromium: typing as keys");
+                _asKeys = true;
+                return;
+            }
             if (Log.IsVerbose) Log.Info("transitory context (IMM32 app): composing, every other key and a click hand the word over first");
             _composeOnly = true;
-            _transitory = true;
             return;
         }
         if (RangeAtCaret(context, ec) is not { } range || context.GetAppProperty(TsfIds.PropInputScope, out var property) < 0
@@ -589,6 +605,12 @@ internal sealed unsafe partial class TextService
     /// </summary>
     private bool CommitBeforeClick()
     {
+        // Typed as keys, the word is the app's already; after the click the caret may be anywhere, so it starts over.
+        if (_asKeys)
+        {
+            Forget();
+            return false;
+        }
         // Only IMM32 apps lose the word to a click; the others take the composition into their text as it is.
         if (!_transitory || _composition is null || _compositionContext is not { } context) return false;
         var text = _word.Text;
@@ -605,8 +627,26 @@ internal sealed unsafe partial class TextService
         return false;
     }
 
-    /// <summary>A Unicode key (VK_PACKET, sent by another tool): the app's, untouched, and the word stays.</summary>
-    private static bool IsOwnKey(int virtualKey, nint lParam) => virtualKey == Native.VK_PACKET;
+    /// <summary>
+    /// A key Helm Keyboard sent itself (<see cref="Native.SendEdit"/>: Unicode keys, and arrows and Backspaces with scan
+    /// code 0, which a keyboard never sends), or another tool's Unicode key: the app's, untouched, and the word stays.
+    /// </summary>
+    private static bool IsOwnKey(int virtualKey, nint lParam) =>
+        virtualKey == Native.VK_PACKET
+        || (virtualKey is Native.VK_BACK or Native.VK_LEFT or Native.VK_RIGHT && ((lParam >> 16) & 0xFF) == 0);
+
+    /// <summary>
+    /// Changes the word (a letter typed, or Backspace) and types the difference into the app as keys
+    /// (<see cref="KeyEdit"/>).
+    /// </summary>
+    private void TypeAsKeys(Action change)
+    {
+        var before = _word.Text;
+        change();
+        var edit = KeyEdit.Between(before, _word.Text, stepOver: !Native.IsDown(Native.VK_SHIFT));
+        if (Log.IsVerbose) Log.Info($"as keys: keep {edit.Keep}, {edit.Backspaces} back, '{edit.Text}'");
+        Native.SendEdit(edit.Keep, edit.Backspaces, edit.Text);
+    }
 
     private void Forget()
     {
