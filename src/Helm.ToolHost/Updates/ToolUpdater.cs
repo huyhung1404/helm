@@ -154,7 +154,8 @@ public sealed class ToolUpdater : IDisposable
             else if (note is not null && (note.Contains("did not install", StringComparison.Ordinal) || note.Contains("needs a newer Helm", StringComparison.Ordinal)))
                 status = new(e.Id, e.Name, version, ToolUpdateState.Problem, null, note, auto);
             else
-                status = new(e.Id, e.Name, version, LastChecked is null ? ToolUpdateState.NotChecked : ToolUpdateState.UpToDate, null, null, auto);
+                status = new(e.Id, e.Name, version, LastChecked is null ? ToolUpdateState.NotChecked : ToolUpdateState.UpToDate, null,
+                    note is not null && note.StartsWith(UpdatedPrefix, StringComparison.Ordinal) ? note : null, auto);
             list.Add(status);
         }
         return list;
@@ -378,7 +379,11 @@ public sealed class ToolUpdater : IDisposable
         var candidate = _runtime.Catalog.Store.Candidates().FirstOrDefault(c => c.Manifest.Id == id && c.Manifest.Version == version);
         if (candidate is null) return;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => _runtime.Pages(slot).Offer(candidate));
+        // Said once it runs (Status shows it then): a swap in place has no restart to wait for, so nothing else would.
+        SetNote(id, $"{UpdatedPrefix}{version} at {_time.GetLocalNow():HH:mm}, without a restart.");
     }
+
+    private const string UpdatedPrefix = "Updated to ";
 
     private void SetNote(string id, string note)
     {

@@ -15,9 +15,26 @@ namespace Helm.ToolHost;
 public sealed record ToolCatalogEntry(string Id, string Name, string? Version, IReadOnlyList<string> Versions, string? PreviousVersion, string? Problem,
     bool Loaded, bool Development = false, string? Running = null);
 
+/// <summary>What General → Tools' "Tool packages" card lists and does: the catalog in Helm, made-up tools in the Gallery.</summary>
+public interface IToolPackagesSource
+{
+    IReadOnlyList<ToolCatalogEntry> Entries();
+
+    /// <summary>The tool's icon as the menu shows it; null when it is not in the menu this run.</summary>
+    Avalonia.Media.IImage? Icon(string id);
+
+    /// <summary>Helm uses this installed version from its next start.</summary>
+    void UseVersion(string id, string version);
+}
+
 /// <summary>The packaged tools of this run: what loaded, what did not and why, and the versions to fall back to.</summary>
 public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<string, ToolSlot> slots, IReadOnlyDictionary<string, string> loadProblems)
+    : IToolPackagesSource
 {
+    Avalonia.Media.IImage? IToolPackagesSource.Icon(string id) => Slots.TryGetValue(id, out var slot) ? ToolLook.Icon(slot.Current.Info) : null;
+
+    void IToolPackagesSource.UseVersion(string id, string version) => Store.UseVersion(id, version);
+
     public ToolPackageStore Store { get; } = store;
 
     /// <summary>The tools in the menu this run, by id.</summary>

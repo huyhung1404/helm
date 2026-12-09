@@ -3,6 +3,14 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- General → Tools: the tool packages look like the rest of the page, each with its icon, its version and its state
+  (Running, Needs a look, Developer mode); developer mode has a card of its own.
+- General → Updates says when a tool updated while Helm was open ("Updated to 0.1.1 at 13:54, without a restart"),
+  instead of saying nothing.
+
 ## [0.107.0] - 2026-12-09
 
 ### Changed

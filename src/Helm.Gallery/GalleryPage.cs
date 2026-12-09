@@ -23,6 +23,8 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Home", "All clear", "Home", _ => HomeDemo.Home(HomeStage.AllClear), Framed: false),
         new("General", "PC", "General", _ => HomeDemo.General(desktop: true), Framed: false),
         new("General", "Phone", "General", _ => HomeDemo.General(desktop: false), Framed: false),
+        new("General", "Tool packages (PC)", "General", _ => HomeDemo.General(desktop: true, section: "tools", atEnd: true), Framed: false),
+        new("General", "Tool packages (phone)", "General", _ => HomeDemo.General(desktop: false, section: "tools", atEnd: true), Framed: false),
         new("General", "Updates (PC)", "General", _ => HomeDemo.General(desktop: true, section: "updates"), Framed: false),
         new("General", "Updates (phone)", "General", _ => HomeDemo.General(desktop: false, section: "updates"), Framed: false),
         new("Flow", "Story", "Flow", _ => new Helm.Tools.Flow.FlowView(Helm.Tools.Flow.FlowDemo.Model(Helm.Tools.Flow.FlowDemoStage.Story)), Framed: false),

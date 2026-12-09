@@ -1,49 +1,60 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using FluentIcons.Avalonia;
+using FluentIcons.Common;
 using Helm.ToolHost.Dev;
+using Path = System.IO.Path;
 
 namespace Helm.ToolHost;
 
 /// <summary>
-/// General → Tools, below the switches: the tool packages on this device. Each shows its version, what went wrong
-/// (a version set aside, a package that did not load), and "Use version x" for the one before it. A change of version
-/// takes effect at Helm's next start. On a PC, developer mode is turned on and off here too. Their updates are in
-/// General → Updates (ToolUpdatesCard), beside Helm's own. Built from Helm's theme
-/// classes (glass, head, muted, chip), so it looks like the rest of General on every platform.
+/// General → Tools, below the switches: the tool packages on this device, drawn like the tools in General → Updates
+/// (the tool's icon in a tile, its name and version, its state as a tag; the actions under them). A row says what went
+/// wrong (a version set aside, a package that did not load) and offers "Use x" for the version before. A change of
+/// version takes effect at Helm's next start. On a PC a second card turns developer mode on and off. Built from Helm's
+/// theme classes (glass, head, secondary, ghost) and General's own (toolrow, state), so it matches the page around it.
 /// </summary>
 public sealed class ToolPackagesView : UserControl
 {
-    private readonly ToolCatalog _catalog;
+    private readonly IToolPackagesSource _source;
     private readonly ToolDeveloper? _developer;
-    private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly StackPanel _develop = new() { Spacing = 8 };
+    private readonly StackPanel _rows = new();
+    private readonly StackPanel _develop = new() { Spacing = 12 };
 
-    private ToolPackagesView(ToolCatalog catalog, ToolDeveloper? developer)
+    private ToolPackagesView(IToolPackagesSource source, ToolDeveloper? developer)
     {
-        _catalog = catalog;
+        _source = source;
         _developer = developer;
-        var header = new StackPanel { Spacing = 2 };
-        header.Children.Add(new TextBlock { Classes = { "head" }, Text = "Tool packages" });
-        header.Children.Add(new TextBlock
+        var packages = new StackPanel
         {
-            Classes = { "secondary" },
-            TextWrapping = TextWrapping.Wrap,
-            Text = "These tools update on their own, without a Helm update (see General → Updates). A version that fails to open twice in a row is set aside for the one before it.",
-        });
-        var body = new StackPanel { Spacing = 12, Children = { header, _rows } };
-        if (developer is not null) body.Children.Add(_develop);
-        Content = new Border { Classes = { "glass" }, Child = body };
+            Spacing = 14,
+            Children =
+            {
+                Header(Symbol.AppsAddIn, "Tool packages", "Installed apart from Helm. Their updates are in General → Updates."),
+                _rows,
+                new TextBlock
+                {
+                    Classes = { "secondary" },
+                    TextWrapping = TextWrapping.Wrap,
+                    Text = "A version that fails to open twice in a row is set aside for the one before it.",
+                },
+            },
+        };
+        var cards = new StackPanel { Spacing = 14, Children = { new Border { Classes = { "glass" }, Child = packages } } };
+        if (developer is not null) cards.Children.Add(new Border { Classes = { "glass" }, Child = _develop });
+        Content = cards;
         Fill();
     }
 
     /// <summary>The view, or null when this device has no tool package and no developer mode.</summary>
-    public static ToolPackagesView? Create(ToolCatalog catalog, ToolDeveloper? developer = null) =>
-        catalog.Entries().Count == 0 && developer is null ? null : new ToolPackagesView(catalog, developer);
+    public static ToolPackagesView? Create(IToolPackagesSource source, ToolDeveloper? developer = null) =>
+        source.Entries().Count == 0 && developer is null ? null : new ToolPackagesView(source, developer);
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -63,92 +74,194 @@ public sealed class ToolPackagesView : UserControl
     private void Fill()
     {
         _rows.Children.Clear();
-        foreach (var entry in _catalog.Entries().OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
+        var entries = _source.Entries();
+        foreach (var entry in entries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
             _rows.Children.Add(Row(entry));
         if (_developer is null) return;
         // Tools turned on this run that are not in the menu yet.
-        foreach (var session in _developer.Sessions.Where(s => !_catalog.Slots.ContainsKey(s.Id)))
+        foreach (var session in _developer.Sessions.Where(s => !entries.Any(e => e.Id == s.Id && e.Loaded)))
             _rows.Children.Add(NewToolRow(session));
         FillDevelop();
     }
 
+    // ---- a tool's row --------------------------------------------------------------------------------------------
+
     private Control Row(ToolCatalogEntry entry)
     {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         var session = _developer?.Session(entry.Id);
-        var state = session is not null ? "Developer mode · " + ToolDevBand.Describe(session)
+        var version = session is not null ? Describe(entry.Version)
             : entry.Version is null ? "No usable version"
-            : entry.Loaded ? $"Version {entry.Version}"
-            : $"Version {entry.Version} · not loaded";
-        text.Children.Add(new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = state });
-        if (entry.Problem is { } problem && session is null)
-            text.Children.Add(new SelectableTextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, Text = problem });
-        var status = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        text.Children.Add(status);
+            : entry.Running is { } running && running != entry.Version ? $"Version {running} · {entry.Version} from the next start"
+            : $"Version {entry.Version}";
+        var (state, kind) = session is not null ? ("Developer mode", "news")
+            : entry.Version is null || entry.Problem is not null && !entry.Loaded ? ("Needs a look", "problem")
+            : !entry.Loaded ? ("Not loaded", "problem")
+            : ("Running", "ok");
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        var body = new StackPanel { Spacing = 10 };
+        body.Children.Add(Top(entry.Name, _source.Icon(entry.Id), version, state, kind));
+        if (session is not null)
+            body.Children.Add(Under(Secondary(ToolDevBand.Describe(session))));
+        else if (entry.Problem is { } problem)
+            body.Children.Add(Under(Danger(problem)));
+        var status = Status();
+
+        var actions = new List<Button>();
         if (entry.PreviousVersion is { } previous && session is null)
         {
-            var use = new Button { Classes = { "chip" }, Content = $"Use {previous}" };
-            AutomationProperties.SetName(use, $"Use {entry.Name} {previous}");
+            var use = Action($"Use {previous}", $"Use {entry.Name} {previous}");
             use.Click += (_, _) =>
             {
                 try
                 {
-                    _catalog.Store.UseVersion(entry.Id, previous);
-                    status.Text = $"Helm uses {previous} from its next start.";
+                    _source.UseVersion(entry.Id, previous);
+                    Say(status, $"Helm uses {previous} from its next start.");
                     use.IsEnabled = false;
                 }
                 catch (Exception ex)
                 {
-                    status.Text = ex.Message;
+                    Say(status, ex.Message);
                 }
-                status.IsVisible = true;
             };
-            buttons.Children.Add(use);
+            actions.Add(use);
         }
         if (_developer is not null)
         {
             if (session is not null)
-                buttons.Children.Add(TurnOffButton(entry.Name, session, status));
+                actions.Add(TurnOffButton(entry.Name, session, status));
             else if (entry.Loaded)
             {
-                var develop = new Button { Classes = { "chip" }, Content = "Develop…" };
-                AutomationProperties.SetName(develop, $"Develop {entry.Name}");
+                var develop = Action("Develop…", $"Develop {entry.Name}");
                 develop.Click += (_, _) => _ = PickAndTurnOnAsync(entry.Id, entry.Name, status);
-                buttons.Children.Add(develop);
+                actions.Add(develop);
             }
         }
-
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-        row.Children.Add(text);
-        Grid.SetColumn(buttons, 1);
-        row.Children.Add(buttons);
-        return new Border { Padding = new Thickness(0, 4), Child = row };
+        if (actions.Count > 0) body.Children.Add(Under(Buttons(actions)));
+        body.Children.Add(Under(status));
+        return new Border { Classes = { "toolrow" }, Child = body };
     }
 
     private Control NewToolRow(ToolDevSession session)
     {
+        var name = Path.GetFileName(session.Entry.Source);
+        var body = new StackPanel { Spacing = 10 };
+        var failed = session.State == ToolDevState.Failed;
+        body.Children.Add(Top(name, null, "Not in the menu yet", failed ? "Build failed" : "Developer mode", failed ? "problem" : "news"));
+        body.Children.Add(Under(failed && session.Errors.Count > 0 ? Danger(string.Join(Environment.NewLine, session.Errors)) : Secondary(ToolDevBand.Describe(session))));
+        var status = Status();
+        body.Children.Add(Under(Buttons([TurnOffButton(name, session, status)])));
+        body.Children.Add(Under(status));
+        return new Border { Classes = { "toolrow" }, Child = body };
+    }
+
+    private static string Describe(string? version) => version is null ? "Developer build" : $"Package {version} · developer build runs";
+
+    /// <summary>The icon tile, the name and version, and the state tag (a dot and words: never colour alone).</summary>
+    private static Grid Top(string name, IImage? icon, string version, string state, string kind)
+    {
+        var tile = new Panel { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center };
+        var frame = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1) };
+        frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("HelmGlassHover"));
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("HelmGlassStroke"));
+        tile.Children.Add(frame);
+        if (icon is not null)
+            tile.Children.Add(new Image { Source = icon, Width = 26, Height = 26 });
+        else
+        {
+            var initial = new TextBlock
+            {
+                Text = name.Length > 0 ? char.ToUpperInvariant(name[0]).ToString() : "?",
+                FontWeight = FontWeight.Bold,
+                FontSize = 16,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            initial.Bind(TextBlock.ForegroundProperty, initial.GetResourceObservable("HelmEyebrow"));
+            tile.Children.Add(initial);
+        }
+
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = Path.GetFileName(session.Entry.Source), FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = "Developer mode · " + ToolDevBand.Describe(session) });
-        if (session.State == ToolDevState.Failed && session.Errors.Count > 0)
-            text.Children.Add(new SelectableTextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.IndianRed, Text = string.Join(Environment.NewLine, session.Errors) });
-        var status = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        text.Children.Add(status);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-        row.Children.Add(text);
-        var off = TurnOffButton(Path.GetFileName(session.Entry.Source), session, status);
-        Grid.SetColumn(off, 1);
-        row.Children.Add(off);
-        return new Border { Padding = new Thickness(0, 4), Child = row };
+        text.Children.Add(new TextBlock { Text = name, FontSize = 15, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Classes = { "muted" }, FontSize = 12, Text = version, TextTrimming = TextTrimming.CharacterEllipsis });
+
+        var tag = new Border
+        {
+            Classes = { "state", kind },
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = state, TextWrapping = TextWrapping.NoWrap },
+                },
+            },
+        };
+
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+        top.Children.Add(tile);
+        Grid.SetColumn(text, 1);
+        top.Children.Add(text);
+        Grid.SetColumn(tag, 2);
+        top.Children.Add(tag);
+        return top;
+    }
+
+    /// <summary>Under the name, lined up with it (past the 40 px tile and its 12 px gap).</summary>
+    private static Control Under(Control child)
+    {
+        child.Margin = new Thickness(52, 0, 0, 0);
+        return child;
+    }
+
+    /// <summary>The row's buttons share its width in equal columns.</summary>
+    private static Grid Buttons(IReadOnlyList<Button> buttons)
+    {
+        var grid = new Grid { ColumnSpacing = 8 };
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Grid.SetColumn(buttons[i], i);
+            grid.Children.Add(buttons[i]);
+        }
+        return grid;
+    }
+
+    private static Button Action(string label, string name)
+    {
+        var button = new Button
+        {
+            Classes = { "ghost" },
+            Content = label,
+            MinHeight = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    private static TextBlock Secondary(string text) => new() { Classes = { "secondary" }, TextWrapping = TextWrapping.Wrap, Text = text };
+
+    private static SelectableTextBlock Danger(string text)
+    {
+        var block = new SelectableTextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Text = text };
+        block.Bind(TextBlock.ForegroundProperty, block.GetResourceObservable("HelmDanger"));
+        return block;
+    }
+
+    private static TextBlock Status() => new() { Classes = { "secondary" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+
+    private static void Say(TextBlock status, string text)
+    {
+        status.Text = text;
+        status.IsVisible = true;
     }
 
     private Button TurnOffButton(string name, ToolDevSession session, TextBlock status)
     {
-        var off = new Button { Classes = { "chip" }, Content = "Turn off", VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(off, $"Turn off developer mode for {name}");
+        var off = Action("Turn off developer mode", $"Turn off developer mode for {name}");
         off.Click += async (_, _) =>
         {
             off.IsEnabled = false;
@@ -158,30 +271,52 @@ public sealed class ToolPackagesView : UserControl
             }
             catch (Exception ex)
             {
-                status.Text = ex.Message;
-                status.IsVisible = true;
+                Say(status, ex.Message);
                 off.IsEnabled = true;
             }
         };
         return off;
     }
 
+    // ---- developer mode --------------------------------------------------------------------------------------------
+
     private void FillDevelop()
     {
         _develop.Children.Clear();
-        var status = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        var add = new Button { Classes = { "chip" }, Content = "Develop a new tool…", HorizontalAlignment = HorizontalAlignment.Left };
+        var status = Status();
+        var add = new Button
+        {
+            Classes = { "ghost" },
+            Content = "Develop a new tool…",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
         AutomationProperties.SetName(add, "Develop a new tool");
         add.Click += (_, _) => _ = PickAndTurnOnAsync(null, "the tool", status);
-        _develop.Children.Add(new TextBlock
-        {
-            Classes = { "muted" },
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap,
-            Text = "Developer mode runs a tool from its source folder: Helm builds it after every change and loads it again in place. It works on a copy of the tool's data; your real data is not touched and nothing of the copy syncs.",
-        });
+        _develop.Children.Add(Header(Symbol.Code, "Developer mode",
+            "Runs a tool from its source folder: Helm builds it after every change and loads it again in place. It works on a copy of the tool's data; your real data is not touched and nothing of the copy syncs."));
         _develop.Children.Add(add);
         _develop.Children.Add(status);
+    }
+
+    /// <summary>A card's head: an icon in the accent colour, the title, one line about it.</summary>
+    private static Grid Header(Symbol symbol, string title, string line)
+    {
+        var icon = new SymbolIcon { Symbol = symbol, IconVariant = IconVariant.Filled, FontSize = 26, VerticalAlignment = VerticalAlignment.Center };
+        icon.Bind(SymbolIcon.ForegroundProperty, icon.GetResourceObservable("HelmEyebrow"));
+        var text = new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Classes = { "head" }, Text = title },
+                new TextBlock { Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Text = line },
+            },
+        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+        grid.Children.Add(icon);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+        return grid;
     }
 
     /// <summary>Picks the tool's folder, asks once, then builds and turns developer mode on.</summary>
@@ -211,21 +346,21 @@ public sealed class ToolPackagesView : UserControl
         }
     }
 
-    /// <summary>An inline question under the row: "Turn on" or "Cancel".</summary>
+    /// <summary>An inline question above the status line: the action (a pill) and "Cancel", side by side.</summary>
     private static Task<bool> ConfirmAsync(TextBlock status, string question)
     {
         var answer = new TaskCompletionSource<bool>();
         var parent = (Panel)status.Parent!;
-        var yes = new Button { Classes = { "chip" }, Content = "Turn on" };
-        var no = new Button { Classes = { "chip" }, Content = "Cancel" };
+        var yes = new Button { Classes = { "pill" }, Content = "Turn on", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var no = new Button { Classes = { "ghost" }, Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         var box = new StackPanel
         {
-            Spacing = 6,
-            Margin = new Thickness(0, 4, 0, 0),
+            Spacing = 8,
+            Margin = status.Margin,
             Children =
             {
-                new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Text = question },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { yes, no } },
+                new TextBlock { TextWrapping = TextWrapping.Wrap, Text = question },
+                Buttons([no, yes]),
             },
         };
         parent.Children.Insert(parent.Children.IndexOf(status), box);

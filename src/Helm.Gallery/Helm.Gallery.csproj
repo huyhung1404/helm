@@ -41,6 +41,7 @@
     <ProjectReference Include="..\Helm.Modules.Wallet.UI\Helm.Modules.Wallet.UI.csproj" />
     <ProjectReference Include="..\Helm.Shell.UI\Helm.Shell.UI.csproj" />
     <ProjectReference Include="..\Helm.ToolIcons\Helm.ToolIcons.csproj" />
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
   </ItemGroup>
 
 </Project>

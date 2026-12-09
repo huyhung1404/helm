@@ -34,8 +34,9 @@ internal static class HomeDemo
         Tool("window-zones", "Window Zones", "Windows & Desktop"),
     ];
 
+    // Helm Keyboard is a tool package: its icon is the package's own, as the menu draws it.
     private static HomeTool Tool(string id, string name, string group, bool on = true) =>
-        new(id, name, group, Symbol.Apps, Helm.ToolIcons.ToolIcons.Of(id), on);
+        new(id, name, group, Symbol.Apps, id == "keyboard" ? Helm.ToolHost.ToolLook.Icon(FakeToolPackages.Keyboard) : Helm.ToolIcons.ToolIcons.Of(id), on);
 
     public static Control Home(HomeStage stage)
     {
@@ -78,7 +79,8 @@ internal static class HomeDemo
         return new HomeView(vm);
     }
 
-    public static Control General(bool desktop, string? section = null)
+    /// <param name="atEnd">Scrolled to the bottom of the part (the tool packages under the tools' switches).</param>
+    public static Control General(bool desktop, string? section = null, bool atEnd = false)
     {
         var vm = new GeneralViewModel(new Host(), "v0.88.0", desktop)
         {
@@ -104,8 +106,13 @@ internal static class HomeDemo
         if (desktop) vm.Jobs.Add(new BackgroundJob("Window Zones", "Listens for Ctrl+Alt+N", "Since 08:12", NoOp));
         vm.Section("updates").NeedsAttention = true;
         vm.AttachToolUpdates(new FakeToolUpdates(desktop));
+        vm.AttachPackages(Helm.ToolHost.ToolPackagesView.Create(new FakeToolPackages()));
         if (section is not null) vm.Selected = vm.Section(section);
-        return new GeneralView(vm);
+        var view = new GeneralView(vm);
+        if (atEnd)
+            view.Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => view.FindControl<ScrollViewer>("Scroller")?.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Background);
+        return view;
     }
 
     /// <summary>Packaged tools in every state: offered, waiting for a restart, up to date, failed, in developer mode.</summary>
@@ -137,6 +144,31 @@ internal static class HomeDemo
         public void SetAutoUpdate(string id, bool on) { }
 
         public event EventHandler? Changed { add { } remove { } }
+    }
+
+    /// <summary>Tool packages in every state: running with the version before kept, a newer one from the next start, one that did not load.</summary>
+    private sealed class FakeToolPackages : Helm.ToolHost.IToolPackagesSource
+    {
+        internal static readonly Helm.Sdk.ToolInfo Keyboard = new("keyboard", "Helm Keyboard", "", Helm.Sdk.ToolGroup.WindowsAndDesktop,
+            Icon: "M0 3.84 h3.84 v3.84 h-3.84 Z M6.72 3.84 h3.84 v3.84 h-3.84 Z M13.44 3.84 h3.84 v3.84 h-3.84 Z M20.16 3.84 h3.84 v3.84 h-3.84 Z "
+                + "M3.36 10.08 h3.84 v3.84 h-3.84 Z M10.08 10.08 h3.84 v3.84 h-3.84 Z M16.8 10.08 h3.84 v3.84 h-3.84 Z M3.36 16.32 h17.28 v3.84 h-17.28 Z",
+            Color: "#F97316");
+
+        public IReadOnlyList<Helm.ToolHost.ToolCatalogEntry> Entries() =>
+        [
+            new("keyboard", "Helm Keyboard", "0.1.1", ["0.1.0", "0.1.1"], "0.1.0", null, Loaded: true, Running: "0.1.1"),
+            new("flow", "Flow", "0.3.0", ["0.1.0", "0.2.0", "0.3.0"], "0.1.0", null, Loaded: true, Running: "0.2.0"),
+            new("budget", "Budget", "0.1.0", ["0.1.0"], null, "0.2.0 failed to open twice and was set aside: The tool's assembly could not be loaded.", Loaded: false),
+        ];
+
+        public Avalonia.Media.IImage? Icon(string id) => id switch
+        {
+            "keyboard" => Helm.ToolHost.ToolLook.Icon(Keyboard),
+            "flow" => Helm.ToolHost.ToolLook.Icon(new Helm.Sdk.ToolInfo("flow", "Flow", "", Helm.Sdk.ToolGroup.Planning)), // no icon of its own: the box
+            _ => null,
+        };
+
+        public void UseVersion(string id, string version) { }
     }
 
     private sealed class Host : IHomeHost, IGeneralHost

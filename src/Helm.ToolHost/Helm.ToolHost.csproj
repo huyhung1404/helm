@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
   </ItemGroup>
 
   <ItemGroup>
