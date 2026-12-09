@@ -65,9 +65,10 @@ internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : H
 
     public override Control CreatePage() => runtime.Pages(slot).Open(runtime.Developer);
 
-    public override Task EnableAsync(CancellationToken ct) => Task.CompletedTask;
+    // Turned on: the tool's background work runs (IToolBackground; most tools have none and nothing starts).
+    public override Task EnableAsync(CancellationToken ct) => runtime.Pages(slot).SetBackgroundAsync(true);
 
-    public override Task DisableAsync() => Task.CompletedTask;
+    public override Task DisableAsync() => runtime.Pages(slot).SetBackgroundAsync(false);
 }
 
 /// <summary>

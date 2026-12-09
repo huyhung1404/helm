@@ -15,4 +15,12 @@ public static class ToolServices
         services.AddSingleton(new ToolPage(typeof(TView)));
         return services;
     }
+
+    /// <summary>Work the tool does while it is on (<see cref="IToolBackground"/>), made through the tool's services. Since SDK 1.1.</summary>
+    public static IServiceCollection AddToolBackground<TBackground>(this IServiceCollection services) where TBackground : class, IToolBackground
+    {
+        services.AddSingleton<TBackground>();
+        services.AddSingleton<IToolBackground>(sp => sp.GetRequiredService<TBackground>());
+        return services;
+    }
 }

@@ -72,13 +72,34 @@ jobs:
           "windows=$windows" >> $env:GITHUB_OUTPUT
           "android=$android" >> $env:GITHUB_OUTPUT
           "tests=$(if ($tool.tests) { Join-Path $dir $tool.tests })" >> $env:GITHUB_OUTPUT
+          # "platforms": ["windows"] for a Windows-only tool (default: both).
+          $platforms = if ($tool.platforms) { @($tool.platforms) -join ' ' } else { 'windows android' }
+          "platforms=$platforms" >> $env:GITHUB_OUTPUT
+          # "native": { "<name>": "<project>" }: NativeAOT DLLs carried in the Windows package under native/<name>/<arch>/.
+          $native = if ($tool.native) { ($tool.native.PSObject.Properties | ForEach-Object { "$($_.Name)=$(Join-Path $dir $_.Value)" }) -join ';' } else { '' }
+          "native=$native" >> $env:GITHUB_OUTPUT
           Write-Host "$id $version from $dir (entry $name.dll)"
 
       - name: Build for Windows
         shell: pwsh
         run: dotnet build "${{ steps.tool.outputs.windows }}" -c Release -o out/windows -p:UseAppHost=false
 
+      - name: Build the native parts (64- and 32-bit)
+        if: steps.tool.outputs.native != ''
+        shell: pwsh
+        run: |
+          foreach ($part in "${{ steps.tool.outputs.native }}".Split(';')) {
+            $name, $project = $part.Split('=', 2)
+            foreach ($arch in 'x64', 'x86') {
+              dotnet publish $project -c Release -r "win-$arch" -o "out/windows/native/$name/$arch"
+              if ($LASTEXITCODE -ne 0) { throw "Building $name ($arch) failed" }
+            }
+          }
+          Get-ChildItem out/windows/native -Recurse -Filter *.pdb | Remove-Item
+          Get-ChildItem out/windows/native -Recurse -File | ForEach-Object { "$($_.FullName) $($_.Length)" }
+
       - name: Build for Android
+        if: contains(steps.tool.outputs.platforms, 'android')
         shell: pwsh
         run: |
           $android = "${{ steps.tool.outputs.android }}"
@@ -95,7 +116,7 @@ jobs:
         run: |
           dotnet build src/Helm.ToolPack/Helm.ToolPack.csproj -c Release -o out/toolpack
           dotnet out/toolpack/helm-toolpack.dll check --dir out/windows
-          dotnet out/toolpack/helm-toolpack.dll check --dir out/android
+          if (Test-Path out/android) { dotnet out/toolpack/helm-toolpack.dll check --dir out/android }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -130,6 +151,7 @@ jobs:
         run: |
           if (-not $env:HELM_TOOL_SIGNING_KEY) { throw "The release environment has no HELM_TOOL_SIGNING_KEY secret." }
           foreach ($platform in 'windows', 'android') {
+            if (-not (Test-Path "out/$platform")) { continue }
             dotnet out/toolpack/helm-toolpack.dll pack --dir "out/$platform" --entry $env:ENTRY --id $env:ID --platform $platform `
               --version $env:VERSION --channel preview --commit $env:COMMIT --out "packages/$env:ID-$env:VERSION-$platform.zip"
             if ($LASTEXITCODE -ne 0) { throw "pack $platform failed" }

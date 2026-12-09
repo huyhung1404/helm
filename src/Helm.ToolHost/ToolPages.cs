@@ -39,6 +39,7 @@ public sealed class ToolPages(ToolSlot slot, ToolCatalog catalog, IServiceProvid
     // once per tab, as in normal use).
     private Control? _checked;
     private int _openHosts;
+    private bool _backgroundOn;
 
     public ToolSlot Slot => slot;
 
@@ -101,6 +102,38 @@ public sealed class ToolPages(ToolSlot slot, ToolCatalog catalog, IServiceProvid
         lock (_gate) slot.Current.Start(host, shell, platform);
     }
 
+    /// <summary>Why the tool's background work did not start, or null.</summary>
+    public string? BackgroundProblem { get; private set; }
+
+    /// <summary>
+    /// Runs or stops the tool's background work (<see cref="Sdk.IToolBackground"/>): on while the tool is turned on. A new
+    /// version that takes the tool's place (<see cref="SwapIn"/>) takes over the work.
+    /// </summary>
+    public async Task SetBackgroundAsync(bool on)
+    {
+        ToolInstance tool;
+        lock (_gate)
+        {
+            _backgroundOn = on;
+            tool = slot.Current;
+        }
+        if (!on)
+        {
+            await tool.StopBackgroundAsync(logger).ConfigureAwait(false);
+            return;
+        }
+        try
+        {
+            EnsureStarted();
+            BackgroundProblem = await tool.StartBackgroundAsync(logger).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Tool {Id} {Version}: background work did not start", tool.Info.Id, tool.Version);
+            BackgroundProblem = ex.GetBaseException().Message;
+        }
+    }
+
     /// <summary>The tool's page in a host that follows the version in use (and shows the developer band).</summary>
     public Control Open(Dev.ToolDeveloper? developer = null) => new ToolPageHost(this, developer);
 
@@ -147,13 +180,32 @@ public sealed class ToolPages(ToolSlot slot, ToolCatalog catalog, IServiceProvid
         }
         watch.Stop();
         ToolInstance old;
+        bool background;
         lock (_gate)
         {
             _checked = page;
             old = slot.Replace(next);
+            background = _backgroundOn;
         }
-        old.Dispose();
+        if (background) _ = HandOverAsync(old, next);
+        else old.Dispose();
         return watch.Elapsed;
+    }
+
+    /// <summary>The old version's background work stops (letting go of its hooks), then the new version's starts.</summary>
+    private async Task HandOverAsync(ToolInstance old, ToolInstance next)
+    {
+        await old.StopBackgroundAsync(logger).ConfigureAwait(false);
+        shell.Post(old.Dispose);
+        try
+        {
+            BackgroundProblem = await next.StartBackgroundAsync(logger).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Tool {Id} {Version}: background work did not start", next.Info.Id, next.Version);
+            BackgroundProblem = ex.GetBaseException().Message;
+        }
     }
 
     private Control Problem(ToolInstance tool, string problem, string? previous)

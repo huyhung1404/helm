@@ -19,6 +19,7 @@ public sealed class ToolInstance : IDisposable
     private ServiceProvider? _services;
     private ToolContext? _context;
     private ToolData? _data;
+    private IReadOnlyList<IToolBackground>? _background;
 
     private ToolInstance(IHelmTool tool, ToolLoadContext loadContext, string version, bool development)
     {
@@ -104,6 +105,7 @@ public sealed class ToolInstance : IDisposable
         services.AddSingleton(_context.Settings);
         services.AddSingleton(_context.Mcp);
         services.AddSingleton(shell);
+        services.AddSingleton<IToolFiles>(new ToolFiles(LoadContext.Directory));
         _tool.ConfigureServices(services, _context);
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
@@ -120,8 +122,57 @@ public sealed class ToolInstance : IDisposable
     /// <summary>The MCP tools the tool added while starting.</summary>
     public IReadOnlyList<ToolMcpTool> McpTools => _context?.Mcp is ToolMcp mcp ? mcp.Tools : [];
 
+    /// <summary>Whether the tool's background work runs (<see cref="StartBackgroundAsync"/>).</summary>
+    public bool IsBackgroundRunning => _background is not null;
+
+    /// <summary>
+    /// Starts the tool's background work (<see cref="IToolBackground"/>), once. A part that fails is logged and the
+    /// others go on; the first failure is returned (null when all started).
+    /// </summary>
+    public async Task<string?> StartBackgroundAsync(ILogger logger, CancellationToken ct = default)
+    {
+        var services = _services ?? throw new InvalidOperationException("The tool is not started.");
+        if (_background is not null) return null;
+        var parts = _background = services.GetServices<IToolBackground>().ToList();
+        string? problem = null;
+        foreach (var part in parts)
+        {
+            try
+            {
+                await part.StartAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Tool {Id} {Version}: {Part} did not start", Info.Id, Version, part.GetType().Name);
+                problem ??= ex.GetBaseException().Message;
+            }
+        }
+        return problem;
+    }
+
+    /// <summary>Stops the tool's background work, if it runs.</summary>
+    public async Task StopBackgroundAsync(ILogger? logger = null)
+    {
+        var parts = Interlocked.Exchange(ref _background, null);
+        if (parts is null) return;
+        foreach (var part in parts.Reverse())
+        {
+            try
+            {
+                await part.StopAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogError(ex, "Tool {Id} {Version}: {Part} did not stop cleanly", Info.Id, Version, part.GetType().Name);
+            }
+        }
+    }
+
     public void Dispose()
     {
+        // Background work holds hooks and threads: it stops before the tool's services and load context go.
+        if (_background is not null && !StopBackgroundAsync().Wait(TimeSpan.FromSeconds(5)))
+            _background = null;
         _services?.Dispose();
         _services = null;
         _data?.Dispose();

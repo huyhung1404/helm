@@ -87,6 +87,13 @@ public static class Program
             .Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
             .Where(f => !ToolSdkCheck.IsHostAssembly(Path.GetFileName(f)))
             .Order(StringComparer.Ordinal).ToList();
+        // Native parts (tool.json "native", built by CI into native/<name>/<arch>/): carried and verified like the rest,
+        // never loaded as assemblies (IToolFiles gives the tool their paths).
+        var native = Path.Combine(dir, "native");
+        if (Directory.Exists(native))
+            files.AddRange(Directory.GetFiles(native, "*", SearchOption.AllDirectories)
+                .Where(f => !f.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal));
+        string LibPath(string file) => "lib/" + Path.GetRelativePath(dir, file).Replace(Path.DirectorySeparatorChar, '/');
         if (!files.Any(f => Path.GetFileName(f).Equals(entryName, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"{entryName} looks like one of Helm's own assemblies; rename the tool's project.");
 
@@ -100,7 +107,7 @@ public static class Program
             Channel = o.GetValueOrDefault("channel", "stable"),
             Commit = o.GetValueOrDefault("commit"),
             BuiltAt = DateTimeOffset.UtcNow,
-            Files = files.ToDictionary(f => "lib/" + Path.GetFileName(f), f => ToolSignature.Sha256(File.ReadAllBytes(f)), StringComparer.Ordinal),
+            Files = files.ToDictionary(LibPath, f => ToolSignature.Sha256(File.ReadAllBytes(f)), StringComparer.Ordinal),
         };
         var manifestBytes = manifest.ToUtf8();
         ToolManifest.Parse(manifestBytes);   // the same checks Helm makes
@@ -112,7 +119,7 @@ public static class Program
         {
             zip.CreateEntry("manifest.json").Open().Using(s => s.Write(manifestBytes));
             zip.CreateEntry("signature").Open().Using(s => s.Write(System.Text.Encoding.ASCII.GetBytes(ToolSignature.Sign(manifestBytes, key))));
-            foreach (var file in files) zip.CreateEntryFromFile(file, "lib/" + Path.GetFileName(file));
+            foreach (var file in files) zip.CreateEntryFromFile(file, LibPath(file));
         }
         Console.WriteLine($"{id} {manifest.Version} ({platform}, {files.Count} files) → {output}");
         Console.WriteLine($"signed by {ToolSignature.PublicKeyOf(key)}");

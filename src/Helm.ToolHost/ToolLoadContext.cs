@@ -10,6 +10,9 @@ namespace Helm.ToolHost;
 /// </summary>
 public sealed class ToolLoadContext(string name, string directory, bool collectible = false) : AssemblyLoadContext(name, collectible)
 {
+    /// <summary>The folder the tool's files are in (a package's lib/, or a dev build's output).</summary>
+    public string Directory => directory;
+
     public Assembly LoadTool(string path) => LoadFromStream(new MemoryStream(File.ReadAllBytes(path)), PdbOf(path));
 
     protected override Assembly? Load(AssemblyName assemblyName)
