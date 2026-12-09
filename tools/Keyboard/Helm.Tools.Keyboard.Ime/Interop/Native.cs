@@ -81,11 +81,67 @@ internal static partial class Native
         SendInput(2, inputs, sizeof(KeyInput));
     }
 
-    private static KeyInput Key(int virtualKey, ushort scan, uint flags) => new()
+    private static KeyInput Key(int virtualKey, ushort scan, uint flags, nint extraInfo = 0) => new()
     {
         Type = INPUT_KEYBOARD,
-        Input = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = (ushort)virtualKey, ScanCode = scan, Flags = flags } },
+        Input = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = (ushort)virtualKey, ScanCode = scan, Flags = flags, ExtraInfo = extraInfo } },
     };
+
+    public const int VK_PACKET = 0xE7;
+    private const uint KEYEVENTF_UNICODE = 0x4;
+
+    /// <summary>Marks the keys Helm Keyboard sends itself ("HKBD"), so it lets them pass when they come back to it.</summary>
+    public const nint OwnKeys = 0x484B4244;
+
+    public const int VK_LEFT = 0x25;
+    public const int VK_RIGHT = 0x27;
+
+    /// <summary>
+    /// Replaces part of a word in the app with keys, in one go (they reach the app in order, after the keys before
+    /// them): ← <paramref name="keep"/> times, <paramref name="backspaces"/> Backspaces, <paramref name="text"/> as
+    /// Unicode keys, → <paramref name="keep"/> times. Arrows and Backspaces go with scan code 0, which a keyboard never
+    /// sends, so the input method knows them as its own (TextService.IsOwnKey).
+    /// </summary>
+    public static unsafe void SendEdit(int keep, int backspaces, string text)
+    {
+        var count = (keep * 2 + backspaces + text.Length) * 2;
+        if (count == 0) return;
+        var inputs = new KeyInput[count];
+        var i = 0;
+        void Tap(int virtualKey, uint flags)
+        {
+            inputs[i++] = Key(virtualKey, 0, flags, OwnKeys);
+            inputs[i++] = Key(virtualKey, 0, flags | KEYEVENTF_KEYUP, OwnKeys);
+        }
+        for (var k = 0; k < keep; k++) Tap(VK_LEFT, KEYEVENTF_EXTENDEDKEY);
+        for (var b = 0; b < backspaces; b++) Tap(VK_BACK, 0);
+        foreach (var c in text)
+        {
+            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE, OwnKeys);
+            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, OwnKeys);
+        }
+        for (var k = 0; k < keep; k++) Tap(VK_RIGHT, KEYEVENTF_EXTENDEDKEY);
+        fixed (KeyInput* first = inputs) SendInput((uint)count, first, sizeof(KeyInput));
+    }
+
+    /// <summary>The extra information of the message being handled (<see cref="OwnKeys"/> for Helm Keyboard's own keys).</summary>
+    [LibraryImport("user32.dll")]
+    public static partial nint GetMessageExtraInfo();
+
+    public const int WH_MOUSE = 7;
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    public static unsafe partial nint SetWindowsHookEx(int hook, delegate* unmanaged<int, nint, nint, nint> proc, nint module, uint threadId);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWindowsHookEx(nint hook);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint GetCurrentThreadId();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

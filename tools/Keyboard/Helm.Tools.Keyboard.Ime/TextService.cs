@@ -48,18 +48,11 @@ internal sealed unsafe partial class TextService
     /// ("d" + "ich" → "dđh"); a composition replaces it right.
     /// </summary>
     private bool _composeOnly;
-    /// <summary>The focused text is an IMM32 control (transitory context); see <see cref="LearnKind"/>.</summary>
+    /// <summary>
+    /// The focused text is an IMM32 control (transitory context; see <see cref="LearnKind"/>): the word is typed into it
+    /// as keys (Backspaces and Unicode characters, <see cref="TypeAsKeys"/>), so the app always has all of its text.
+    /// </summary>
     private bool _transitory;
-
-    /// <summary>The character a key types with the current Shift/Caps state; null for Enter, arrows, F-keys…</summary>
-    private static unsafe char? Printable(int virtualKey)
-    {
-        var state = stackalloc byte[256];
-        if (!Native.GetKeyboardState(state)) return null;
-        var buffer = stackalloc char[4];
-        var count = Native.ToUnicode((uint)virtualKey, Native.MapVirtualKeyW((uint)virtualKey, 0), state, buffer, 4, 0x4);
-        return count == 1 && buffer[0] >= ' ' ? buffer[0] : null;
-    }
     /// <summary>The focused text box's kind (an address bar or not) is known.</summary>
     private bool _kindKnown;
     private ITfComposition? _composition;
@@ -87,6 +80,7 @@ internal sealed unsafe partial class TextService
                 _vietnamese = ReadSwitch();
             }
             compartments?.GetCompartment(KeyboardIds.HelmSwitching, out _helmSwitching);
+            MouseWatch.Start();
             _modeButton = new ModeButton(Flip);
             _modeButton.Show(_vietnamese);
             ((ITfLangBarItemMgr)threadMgr).AddItem(_modeButton);
@@ -106,6 +100,7 @@ internal sealed unsafe partial class TextService
         try
         {
             CommitLater();
+            MouseWatch.Stop();
             if (_switch is not null && _switchSinkCookie != TsfIds.TF_INVALID_COOKIE) ((ITfSource)_switch).UnadviseSink(_switchSinkCookie);
             if (_threadMgr is { } threadMgr)
             {
@@ -133,11 +128,12 @@ internal sealed unsafe partial class TextService
     public int OnTestKeyDown(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
+        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
         try
         {
             WatchKeyDown((int)wParam, "test key down");
             if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
-            var step = Route((int)wParam, out _, out _);
+            var step = Route((int)wParam, out _);
             // Hand the word over now, so the app gets it before the key (a space, a comma, Enter, an arrow…).
             if (step == KeyStep.Commit) Commit(context);
             eaten = KeyRoute.Eats(step) ? 1 : 0;
@@ -152,16 +148,22 @@ internal sealed unsafe partial class TextService
     public int OnKeyDown(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
+        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
         try
         {
             WatchKeyDown((int)wParam, "key down");
             if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
             var virtualKey = (int)wParam;
-            switch (Route(virtualKey, out var letter, out var character))
+            switch (Route(virtualKey, out var letter))
             {
                 case KeyStep.Type:
                     if (!_kindKnown) Edit(context, ec => LearnKind(context, ec), sync: true);
-                    if (_composeOnly)
+                    if (_transitory)
+                    {
+                        if (MouseWatch.TakeClick()) Forget();
+                        TypeAsKeys(() => _word.Type(letter));
+                    }
+                    else if (_composeOnly)
                     {
                         var resumed = _word.IsEmpty ? Resume(context) : null;
                         _word.Type(letter);
@@ -174,7 +176,17 @@ internal sealed unsafe partial class TextService
                     eaten = 1;
                     break;
                 case KeyStep.Backspace:
-                    if (_composition is not null)
+                    if (_transitory)
+                    {
+                        // After a click the word is not where the caret is: this Backspace is the app's.
+                        if (MouseWatch.TakeClick())
+                        {
+                            Forget();
+                            break;
+                        }
+                        TypeAsKeys(() => _word.Backspace());
+                    }
+                    else if (_composition is not null)
                     {
                         _word.Backspace();
                         Show(context);
@@ -183,15 +195,6 @@ internal sealed unsafe partial class TextService
                     {
                         Edit(context, ec => BackspaceInto(context, ec));
                     }
-                    eaten = 1;
-                    break;
-                case KeyStep.CommitWithCharacter:
-                    // An IMM32 app drops the characters that follow a finished composition in the same keystroke
-                    // (Avalonia ignores WM_CHAR after it inserted the result), so the space or comma that ends the
-                    // word goes into the composition and both are handed over at once.
-                    var text = _word.Text + character;
-                    Forget();
-                    Edit(context, ec => SetText(context, ec, text, end: true));
                     eaten = 1;
                     break;
                 case KeyStep.CommitThenReplay:
@@ -216,6 +219,8 @@ internal sealed unsafe partial class TextService
 
     public int OnTestKeyUp(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
+        eaten = 0;
+        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
         eaten = _eatenKeys.Contains((int)wParam) ? 1 : 0;
         WatchKeyUp((int)wParam, lParam, "test key up");
         return TsfIds.S_OK;
@@ -223,6 +228,8 @@ internal sealed unsafe partial class TextService
 
     public int OnKeyUp(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
+        eaten = 0;
+        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
         eaten = _eatenKeys.Remove((int)wParam) ? 1 : 0;
         WatchKeyUp((int)wParam, lParam, "key up");
         return TsfIds.S_OK;
@@ -304,10 +311,10 @@ internal sealed unsafe partial class TextService
         return TsfIds.S_OK;
     }
 
-    /// <summary>The key sorted and decided (<see cref="KeyRoute"/>); its letter, or the character it types.</summary>
-    private KeyStep Route(int virtualKey, out char letter, out char character)
+    /// <summary>The key sorted and decided (<see cref="KeyRoute"/>); its letter.</summary>
+    private KeyStep Route(int virtualKey, out char letter)
     {
-        letter = character = ' ';
+        letter = ' ';
         TypedKey key;
         if (virtualKey is Native.VK_SHIFT or Native.VK_CONTROL or Native.VK_MENU or Native.VK_CAPITAL or Native.VK_LWIN or Native.VK_RWIN
             or >= Native.VK_LSHIFT and <= Native.VK_RMENU)
@@ -323,15 +330,9 @@ internal sealed unsafe partial class TextService
         }
         else if (virtualKey == Native.VK_BACK)
             key = TypedKey.Backspace;
-        // Only a word in an IMM32 app needs the character (it goes in with the word); other keys skip the lookup.
-        else if (_transitory && !_word.IsEmpty && Printable(virtualKey) is { } typed)
-        {
-            character = typed;
-            key = TypedKey.Character;
-        }
         else
             key = TypedKey.Command;
-        return KeyRoute.Decide(key, _vietnamese, _word.IsEmpty, _transitory, composing: _composition is not null);
+        return KeyRoute.Decide(key, _vietnamese, _word.IsEmpty, composing: _composition is not null);
     }
 
     // Apps differ in which of the four key calls they make (Notepad skips the tests for Ctrl and Shift), and a key can
@@ -498,8 +499,7 @@ internal sealed unsafe partial class TextService
         // it never reaches the app, only a finished composition does. Typing into it silently loses every letter.
         if (context.GetStatus(out var status) >= 0 && (status.StaticFlags & TsfIds.TS_SS_TRANSITORY) != 0)
         {
-            if (Log.IsVerbose) Log.Info("transitory context (IMM32 app): composing");
-            _composeOnly = true;
+            if (Log.IsVerbose) Log.Info("transitory context (IMM32 app): typing as keys");
             _transitory = true;
             return;
         }
@@ -594,6 +594,28 @@ internal sealed unsafe partial class TextService
         PutCaret(context, ec, range);
         return true;
     }
+
+    /// <summary>
+    /// Changes the word (a letter typed, or Backspace) and types the difference into the app as keys: Backspaces over
+    /// what changed, then the new characters (<see cref="KeyEdit"/>).
+    /// </summary>
+    private void TypeAsKeys(Action change)
+    {
+        var before = _word.Text;
+        change();
+        var edit = KeyEdit.Between(before, _word.Text, stepOver: !Native.IsDown(Native.VK_SHIFT));
+        if (Log.IsVerbose) Log.Info($"as keys: keep {edit.Keep}, {edit.Backspaces} back, '{edit.Text}'");
+        Native.SendEdit(edit.Keep, edit.Backspaces, edit.Text);
+    }
+
+    /// <summary>
+    /// A key Helm Keyboard sent itself (<see cref="Native.SendEdit"/>: Unicode keys, and arrows and Backspaces with scan code 0,
+    /// which a keyboard never sends), or another Unicode key: the app's, untouched. (The message's extra information
+    /// does not survive TSF's key handling, so it cannot tell them.)
+    /// </summary>
+    private static bool IsOwnKey(int virtualKey, nint lParam) =>
+        virtualKey == Native.VK_PACKET
+        || (virtualKey is Native.VK_BACK or Native.VK_LEFT or Native.VK_RIGHT && ((lParam >> 16) & 0xFF) == 0);
 
     private void Forget()
     {
