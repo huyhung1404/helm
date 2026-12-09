@@ -78,4 +78,10 @@ public sealed class ToolCollectionOptions<T> where T : class
 
     /// <summary>Another device waits for these records: a write syncs at once instead of after the usual pause.</summary>
     public bool Urgent { get; init; }
+
+    /// <summary>
+    /// The ids of the files (<see cref="ToolBlob.Id"/>) a record holds: a record is sent only after its files are
+    /// uploaded, and a file no live record names any more is deleted. Since SDK 1.3.
+    /// </summary>
+    public Func<T, IEnumerable<string>>? BlobReferences { get; init; }
 }

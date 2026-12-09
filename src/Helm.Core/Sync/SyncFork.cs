@@ -13,14 +13,18 @@ public sealed class SyncFork : IDisposable
     private const string CopiedMeta = "fork_copied_at";
     private readonly SyncDatabase _db;
 
-    private SyncFork(SyncDatabase db, ILoggerFactory? loggers)
+    private SyncFork(SyncDatabase db, string directory, ILoggerFactory? loggers)
     {
         _db = db;
         Engine = new SyncEngine(db, new NullSyncTransport(), new InMemoryMasterKeyStore(), [], loggers?.CreateLogger<SyncEngine>());
+        Blobs = new BlobStore(db, new NullBlobTransport(), Path.Combine(directory, "blobs"), logger: loggers?.CreateLogger<BlobStore>());
     }
 
     /// <summary>The fork's engine, for <see cref="SyncedCollection{T}"/>. Never configured: every sync is a no-op.</summary>
     public SyncEngine Engine { get; }
+
+    /// <summary>The fork's files: new ones stay here (no transport), never uploaded.</summary>
+    public BlobStore Blobs { get; }
 
     /// <summary>When <see cref="CopyFrom"/> last ran; null for a fork never filled.</summary>
     public DateTimeOffset? CopiedAt =>
@@ -34,7 +38,7 @@ public sealed class SyncFork : IDisposable
         var key = new ProtectedLocalKeyStore(Path.Combine(directory, "replica.key"), protector).GetOrCreate();
         try
         {
-            return new SyncFork(new SyncDatabase(Path.Combine(directory, "replica.db"), key), loggers);
+            return new SyncFork(new SyncDatabase(Path.Combine(directory, "replica.db"), key), directory, loggers);
         }
         finally
         {
