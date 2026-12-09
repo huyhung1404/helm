@@ -89,7 +89,7 @@ internal sealed class KeyboardInstaller(IToolFiles files, IInputMethods inputMet
         return new KeyboardCleanUp(removed, kept, keptBy.ToList());
     }
 
-    /// <summary>Every module of every process this one can read (a 32-bit app's 32-bit modules are not all seen: the rename in <see cref="TryDeleteWhole"/> catches those).</summary>
+    /// <summary>Every module of every process this one can read, to name the apps that keep a folder (a 32-bit app's modules are not all seen: <see cref="InUse"/> catches those).</summary>
     private static List<(string App, string File)> LoadedModules()
     {
         var list = new List<(string, string)>();
@@ -113,33 +113,55 @@ internal sealed class KeyboardInstaller(IToolFiles files, IInputMethods inputMet
     }
 
     /// <summary>
-    /// Renames the folder aside, then deletes it. Windows refuses the rename while any app holds a file in it, so a folder
-    /// in use is never half deleted. False when it is in use.
+    /// Deletes the folder when no app uses it, else leaves it exactly as it is (an app that loaded a DLL from it may read
+    /// any other file in it, such as a test install's core.txt). False when it is in use or could not all go.
     /// </summary>
     private bool TryDeleteWhole(string directory)
     {
-        var aside = directory.TrimEnd(Path.DirectorySeparatorChar) + ".removing";
-        try
-        {
-            if (Directory.Exists(aside)) Directory.Delete(aside, recursive: true);
-            Directory.Move(directory, aside);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        if (InUse(directory))
         {
             logger.LogDebug("Helm Keyboard {Directory} is still in use", directory);
             return false;
         }
         try
         {
-            Directory.Delete(aside, recursive: true);
+            Directory.Delete(directory, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Nothing uses it (the rename worked): what is left goes at the next clean-up.
-            logger.LogDebug(ex, "Helm Keyboard {Directory}: some files are left", aside);
+            logger.LogDebug(ex, "Helm Keyboard {Directory}: not all of it could go", directory);
         }
+        if (Directory.Exists(directory)) return false;
         logger.LogInformation("Deleted old Helm Keyboard {Directory}", directory);
         return true;
+    }
+
+    /// <summary>
+    /// Whether any file in the folder is open in some app: each is opened for writing with no sharing, which Windows
+    /// refuses for a DLL an app (64- or 32-bit) has loaded. Renaming is no test: Windows lets a loaded DLL's folder be
+    /// renamed (found on 2026-12-09, when old folders in use were "removed" by renaming).
+    /// </summary>
+    internal static bool InUse(string directory)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    using var _ = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true; // cannot tell: keep it
+        }
     }
 
     /// <summary>
