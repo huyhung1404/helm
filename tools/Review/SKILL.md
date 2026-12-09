@@ -1,17 +1,19 @@
 ---
 name: helm-review
-description: Send a result to Helm's Review tab instead of the chat (bật review, gửi lên Review). Only in a chat where the user turned it on.
+description: Shows Claude's results in Helm's Review tab instead of the chat. Use when a result has pictures, an HTML page, a long report, a plan to approve or a question for the user to decide. Triggers: "gửi lên Review", "xem trên Helm", "duyệt plan", "send to Review". Not for short plain answers.
 ---
 
 # Helm Review
 
-Draft, kept beside Review's reader (docs/review-tool.md): when Helm learns to read something new, this file changes in
-the same commit and is pushed to Skill Hub with that release.
+Source: `tools/Review/SKILL.md` in the Helm repo (changes with Review's reader, pushed here with each Review release).
 
 ## When
 
-Off by default. On after the user says "bật review" (or "gửi lên Review") in this chat, until "tắt review".
-While on: every result with pictures, an HTML page, a long report, a plan to approve or a question goes to Review.
+On by itself, in every chat, when Helm's Review is installed on this PC (the folder `%USERPROFILE%/.helm/review/`
+exists; missing → report in the chat as usual).
+Goes to Review: a result with pictures, an HTML page, a long report, a plan to approve, a question the user must decide.
+Stays in the chat: short answers, plain progress notes, anything with no picture and nothing to decide.
+The user says "đừng gửi Review" / "tắt review" → the chat for the rest of this session, until "gửi lên Review".
 
 ## How
 
@@ -43,8 +45,8 @@ While on: every result with pictures, an HTML page, a long report, a plan to app
 2. Write an empty `.ready` file in that folder, last.
 3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
 4. End the turn. The answer comes back as a message in this session: Helm copies it when the user sends and the user
-   pastes it here (`Review "<title>" (<project>/<slug>) — Anh đã trả lời:` then one `- <question>: <reply>` line each).
-   Or read `<slug>.answer.md` beside the folder.
+   pastes it here (`Review "<title>" (<project>/<folder>) — Anh đã trả lời:` then one `- <question>: <reply>` line each).
+   Or read `<folder>.answer.md` beside the folder.
 
 Developer mode (a dev build of Review): the same, in `%USERPROFILE%/.helm/review/inbox-dev/`.
 

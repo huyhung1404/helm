@@ -61,15 +61,15 @@
                     <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="1" />
-                            <TextBlock Text="Bật trong chat cần xem" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Nói với Claude: &quot;bật review&quot;. Các chat khác vẫn báo như cũ." />
+                            <TextBlock Text="Claude tự gửi lên đây" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Kết quả có ảnh, trang HTML, plan hay câu hỏi thì Claude gửi lên Review. Câu trả lời ngắn vẫn ở chat." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="2" />
                             <TextBlock Text="Xem và trả lời" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Báo cáo, ảnh, trang HTML mở ngay tại đây; câu trả lời về thẳng session đang chờ." />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Báo cáo, ảnh, trang HTML mở ngay tại đây; gửi câu trả lời là lời nhắn được chép sẵn, dán vào session đang chờ." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">

@@ -16,8 +16,9 @@ the **Review** tab, Hùng reads and answers there, and what he did not keep is d
 
 - The tab is **Review** (tool id `review`, MCP `review_*`).
 - When Claude shows an item, **the Review tab opens at once** (Helm in front, the item selected); no click needed.
-- **Opt-in per chat**: Claude uses Review only in a chat where Hùng turned it on ("bật review", or the skill
-  invoked). Other chats report as today.
+- **On by itself** (Hùng, 2026-12-09, replaces "opt-in per chat"): the skill `helm-review` is in Skill Hub's core
+  catalog, so every chat loads it when a result needs Review (pictures, HTML, a long report, a plan, a question).
+  Short answers stay in the chat; "tắt review" keeps one chat in the chat.
 - **Only saved items sync** (end-to-end encrypted, files as blobs); Tạm items stay on the PC that made them. Hùng can
   open the storage folder in Explorer. **PC first**; the phone later.
 - A Tạm item untouched for **7 days** is deleted by the device that holds it (Tạm items exist on one device only).
@@ -218,9 +219,10 @@ no access to Helm or to other files. Network: off by default (a page needing a C
 
 The rules for *when* and *how* belong in a skill, not in the tool descriptions (as for Flow):
 
-- **Off by default.** Only in a chat where Hùng turned it on ("bật review", "gửi lên Review", or the skill invoked
-  by name). Then, for the rest of that chat, every result with pictures, an HTML page, a long report, a plan to
-  approve, or a question Hùng must decide goes to Review. "tắt review" turns it off again.
+- **On by itself**, catalog `core` on Skill Hub (its description names the cases, so Claude loads it unasked), when
+  Review is installed (`~/.helm/review/` exists). Every result with pictures, an HTML page, a long report, a plan to
+  approve, or a question Hùng must decide goes to Review; short plain answers stay in the chat. "tắt review" keeps
+  that chat in the chat until "gửi lên Review".
 - Steps: write `inbox/<project>/<date>-<slug>/report.md` (front matter `title`, `ask`, `choices` when there is a
   question; then the report as for the chat, picture paths included) → write `.ready` → the chat gets exactly
   **"Đã đẩy lên Review."** and nothing else (no summary, no paths) → end the turn (the answer comes back typed into the
