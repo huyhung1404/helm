@@ -17,7 +17,9 @@ internal delegate bool WindowMessageHandler(uint message, nint wParam, nint lPar
 internal sealed class MessageLoopThread : IDisposable
 {
     private const uint WM_INVOKE = PInvoke.WM_APP + 0x100;
-    private const string ClassName = "Helm.MessageLoopWindow";
+    // Helm itself registers "Helm.MessageLoopWindow" in the same process, and a tool reloaded in place cannot reuse
+    // a class whose window procedure belonged to its unloaded copy: every load registers a class of its own.
+    internal static readonly string ClassName = "Helm.Tools.Keyboard.Loop." + Guid.NewGuid().ToString("N");
 
     private static readonly WNDPROC s_wndProc = StaticWndProc; // rooted: the native class keeps a pointer to it
     private static readonly ConcurrentDictionary<nint, MessageLoopThread> s_byHwnd = new();
