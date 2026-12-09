@@ -3,18 +3,20 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.108.0] - 2026-12-09
 
 ### Added
+- A tool package can be removed: its ⋯ menu in General → Tools has "Remove…" (asks first). It undoes what it set up
+  outside Helm (Helm Keyboard leaves the keyboard list), leaves the menu when Helm restarts and does not come back with
+  updates. Its data stays, and "Install again" brings it back.
 - Tool SDK 1.2: a tool can undo what it set up outside Helm when it is removed (`IToolRemoval`).
 
 ### Changed
-- General → Tools: the tool packages look like the rest of the page, each with its icon, its version and its state
-  (Running, Needs a look, Developer mode); developer mode has a card of its own.
-- A tool package can be removed in General → Tools: it undoes what it set up outside Helm (Helm Keyboard leaves the
-  keyboard list), leaves the menu when Helm restarts and does not come back with updates; its data stays, and
-  "Install again" brings it back. Going back to an older version is folded under "Versions", which lists every version
-  kept on the device.
+- General → Tools: tool packages sit in the same list as every other tool, with their version on the second line and a
+  ⋯ menu (go back to a kept version, developer mode, remove). A package that did not load shows why, in red. Developer
+  mode is one row under the list.
+- General → Updates: the tools card is one short line per tool (version and state, Update when one is offered, its
+  auto-update switch), with the check and Restart Helm on the last line.
 - General → Updates says when a tool updated while Helm was open ("Updated to 0.1.1 at 13:54, without a restart"),
   instead of saying nothing.
 
