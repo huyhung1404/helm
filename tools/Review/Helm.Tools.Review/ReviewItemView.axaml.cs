@@ -38,7 +38,7 @@ public partial class ReviewItemView : UserControl
         DataContext = item;
         BackButton.IsVisible = showBack;
         _inWindow = inWindow;
-        PopOutButton.IsVisible = !inWindow;
+        PopOutButton.IsVisible = !inWindow && item.Page.WindowsSupported;
         ToTabButton.IsVisible = inWindow;
         AskIcon.Symbol = item.IsAnswered ? Symbol.CheckmarkCircle : Symbol.ChatHelp;
         item.CloseAsked += AskClose;
@@ -67,7 +67,7 @@ public partial class ReviewItemView : UserControl
         Actions.Margin = narrow ? new Thickness(0, 10, 0, 0) : default;
         AskButton.Margin = narrow ? new Thickness(0, 0, 12, 10) : new Thickness(0, 0, 24, 16);
         // A phone has no windows to open.
-        PopOutButton.IsVisible = !_inWindow && !narrow;
+        PopOutButton.IsVisible = !_inWindow && !narrow && _item?.Page.WindowsSupported != false;
         if (_item is not null) ShowTab(_item.Tabs.First(t => t.Key == _item.Tab));
         if (AskPanel.IsVisible) AskPanel.MaxHeight = PanelHeight(e.NewSize.Height);
     }
@@ -164,15 +164,38 @@ public partial class ReviewItemView : UserControl
         return scroller;
     }
 
-    private Control Report(ItemModel item) => Scroll(new Border
+    private Control Report(ItemModel item)
     {
-        Classes = { "glass" },
-        Padding = _narrow ? new Thickness(16, 14) : new Thickness(26, 22),
-        MaxWidth = 880,
-        HorizontalAlignment = HorizontalAlignment.Left,
-        Child = MarkdownView.Build(item.Blocks, item.Page.TextSize, name => item.Files.Picture(item.Id, name),
-            name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null),
-    });
+        var report = new Border
+        {
+            Classes = { "glass" },
+            Padding = _narrow ? new Thickness(16, 14) : new Thickness(26, 22),
+            MaxWidth = 880,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = MarkdownView.Build(item.Blocks, item.Page.TextSize, name => item.Files.Picture(item.Id, name),
+                name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null),
+        };
+        if (item.Item.Notes.Count == 0) return Scroll(report);
+        // What Helm could not bring in, above the report (never mixed into Claude's text).
+        var notes = new Border
+        {
+            Classes = { "glass" },
+            Padding = new Thickness(16, 12),
+            MaxWidth = 880,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 10),
+            Child = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                Children =
+                {
+                    Themed(new SymbolIcon { Symbol = Symbol.Warning, FontSize = 18, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top }, ForegroundProperty, "HelmDanger"),
+                    Column(1, new TextBlock { Text = string.Join(Environment.NewLine, item.Item.Notes), TextWrapping = TextWrapping.Wrap, Classes = { "secondary" } }),
+                },
+            },
+        };
+        return Scroll(new StackPanel { Children = { notes, report } });
+    }
 
     private Control PictureWall(ItemModel item)
     {
@@ -215,6 +238,9 @@ public partial class ReviewItemView : UserControl
     /// </summary>
     private Control HtmlPage(ReviewFile file)
     {
+        // The page itself, in Helm's web view (SDK 1.3): it sees only the item's folder, no network.
+        if (_item.Page.WebPage?.Invoke(_item.Files.FolderOf(_item.Id), file.Name) is { } web)
+            return new Border { Margin = new Thickness(0, 0, 0, _item.HasAsk ? 64 : 0), Child = web };
         var open = new Button { Classes = { "ghost" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
             Content = IconText(Symbol.Open, "Mở trong trình duyệt") };
         open.Click += (_, _) =>

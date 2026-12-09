@@ -275,7 +275,7 @@ A package may not ship native code, has no folder of its own and cannot sync fil
 | Phase | Content |
 |---|---|
 | **P0** | SDK 1.3 (the five additions), core release. **Built 2026-12-09** (docs/tool-packages.md, "SDK 1.3"); not released |
-| **P1** | Review 0.1 (PC): inbox watcher + import (front matter, link checks, move), store, 7-day sweep, answer file, `review_wait`/`review_list`, the tab (report, pictures, viewer, HTML, text files, answer bar, Lưu/Đóng, Mở thư mục), Gallery, tests, the `helm-review` skill (draft on Skill Hub) |
+| **P1** | **Built 2026-12-09** (see below). Review 0.1 (PC): inbox watcher + import (front matter, link checks, move), store, 7-day sweep, answer file, `review_wait`/`review_list`, the tab (report, pictures, viewer, HTML, text files, answer bar, Lưu/Đóng, Mở thư mục), Gallery, tests, the `helm-review` skill (draft on Skill Hub) |
 | **P1.5** | Saved items sync between PCs (`review.saved` + blobs), files downloaded on open |
 | **P2** | A comment on a picture or a spot in it (goes back to Claude with the answer); two pictures side by side (before/after); plan approval step by step (✓/✗/note per step); more kinds: GIF/video, diff, CSV as a table |
 | **P3** | Phone: saved items readable on the phone; later, answering an open item from the phone (Claude continues on the PC) |
@@ -289,3 +289,31 @@ second round) / Saved / Close a temporary one / Empty. 8 tests (core + headless 
 
 - The HTML tab shows a card ("Mở trong trình duyệt") until SDK 1.3 brings the web view.
 - The list on a phone is one column; the item opens over it with a back button.
+
+## P1 as built (2026-12-09, `feat/review-tool`)
+
+- **Entry** `ReviewTool` (id `review`, Planning, needs SDK 1.3), `tool.json`. `ReviewService` is the tool's background
+  part: loads the items (`ReviewDisk`: `<storage>/items/<id>/item.json` + files), sweeps, watches the inbox
+  (FileSystemWatcher + a scan every 30 s), imports off the UI thread, then shows the item where Hùng chose
+  (`IToolNavigation.Show(id)` or `IToolWindows.Open("item-<id>")`). Settings (open in, text size, ask before closing)
+  in the tool's settings store.
+- **Import** (`ReviewInbox`): refuses a folder with any link (writes `.refused`, drops `.ready`) or over 50 files /
+  200 MB; brings in pictures named by path (moved from Temp/tmp/McpShots/system temp, copied otherwise; a bare name is
+  looked up beside the pictures already found); moves the folder into the item's own folder. What it could not do
+  shows as a warning card above the report (`ReviewItem.Notes`), never inside Claude's text. The same inbox folder
+  again is a new round of the same item.
+- **Elevated Helm**: `ElevatedFileAccess` checks a named picture with the session's linked (non-elevated) token
+  (`AccessCheck` on the file's security descriptor) before reading or deleting it.
+- **Answer**: `<inbox>/<project>/<item>.answer.md` (LF), deleted when a new round comes or the item goes. MCP
+  `review_wait(project, item, timeout_s ≤ 600)` and `review_list(project?)`, both read-only.
+- **HTML tab**: the page in `IToolWebView` when the device has one, else the card with "Mở trong trình duyệt".
+- **Developer mode** uses `~/.helm/review/inbox-dev` so a dev build never takes a real report.
+- **Checked**: 24 tests (core, import with a real junction, rounds, answer file, restart, the service with
+  `review_wait`); a test Helm (`--no-elevate --data-dir <scratch> --test-offscreen`, only Review on) installed the
+  package, imported a folder dropped in the inbox (pictures moved out of a Temp\McpShots folder), opened the Review tab
+  by itself, showed `plan.html` in WebView2 with a network picture blocked, and an answer given through UI Automation
+  wrote the `.answer.md` file.
+- **Not yet**: typing the answer into the waiting Claude session (Workspace's path, to check); P1.5 sync of saved
+  items; Android (not built on this PC); the elevated path was not run elevated (the test Helm ran with
+  `--no-elevate`). UI Automation does not see controls drawn after a native web view while the HTML tab is shown.
+

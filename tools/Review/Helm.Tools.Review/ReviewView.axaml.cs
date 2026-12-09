@@ -32,7 +32,21 @@ public partial class ReviewView : UserControl
         model.Projects.CollectionChanged += (_, _) => BuildProjects();
         BuildProjects();
         ShowItem();
-        DetachedFromVisualTree += (_, _) => _sheet?.Close();
+        DetachedFromVisualTree += (_, _) =>
+        {
+            _sheet?.Close();
+            // The model lives as long as the tool; a page is made each time the tab opens.
+            model.PropertyChanged -= Model_PropertyChanged;
+            model.FolderRequested -= OpenFolder;
+        };
+        AttachedToVisualTree += (_, _) =>
+        {
+            model.PropertyChanged -= Model_PropertyChanged;
+            model.PropertyChanged += Model_PropertyChanged;
+            model.FolderRequested -= OpenFolder;
+            model.FolderRequested += OpenFolder;
+            ShowItem();
+        };
     }
 
     private ReviewViewModel? Model => DataContext as ReviewViewModel;

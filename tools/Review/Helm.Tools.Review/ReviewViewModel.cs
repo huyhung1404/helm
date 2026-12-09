@@ -67,6 +67,15 @@ public sealed partial class ReviewViewModel : ObservableObject
     /// <summary>Where a new item opens: the Review tab, or a window of its own with only the report.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(OpensInWindow))] private ReviewOpenIn _openIn = ReviewOpenIn.Tab;
 
+    /// <summary>This device can open windows of a tool's own (a PC): the "Cửa sổ riêng" option and ⧉ show.</summary>
+    public bool WindowsSupported { get; init; } = true;
+
+    /// <summary>Makes the web view for an HTML file (folder, file); null: the tab offers the browser instead.</summary>
+    public Func<string, string, Avalonia.Controls.Control?>? WebPage { get; init; }
+
+    /// <summary>Hùng sent his answer to an item (the id): it goes back to the agent.</summary>
+    public event Action<string>? Answered;
+
     /// <summary>The report's and the questions' text size (Cài đặt → Cỡ chữ).</summary>
     [ObservableProperty] private double _textSize = 14.5;
 
@@ -114,7 +123,7 @@ public sealed partial class ReviewViewModel : ObservableObject
     /// <summary>A new item came in (the inbox): it opens where Hùng chose, in front.</summary>
     public void Arrived(string id)
     {
-        if (OpenIn == ReviewOpenIn.Window && _book.Get(id) is { } item) WindowRequested?.Invoke(new ItemModel(item, this));
+        if (OpenIn == ReviewOpenIn.Window && WindowsSupported && _book.Get(id) is { } item) WindowRequested?.Invoke(new ItemModel(item, this));
         else
         {
             Open(id);
@@ -183,7 +192,11 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     internal void OpenItemFolder(string id) => FolderRequested?.Invoke(Files.FolderOf(id));
 
-    internal void Answer(string id, IReadOnlyList<ReviewReply> replies) => _book.Answer(id, replies);
+    internal void Answer(string id, IReadOnlyList<ReviewReply> replies)
+    {
+        _book.Answer(id, replies);
+        Answered?.Invoke(id);
+    }
 
     private void Refresh()
     {
