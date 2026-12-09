@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Vietnamese typing rules of Helm Keyboard, with no dependencies: the Windows input method (Helm.Keyboard.Tip,
+  <!-- The Vietnamese typing rules of Helm Keyboard, with no dependencies: the Windows input method (Helm.Tools.Keyboard.Ime,
        compiled to native code and loaded into every app) and the tests use the very same code. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Helm.Tests" />
+    <InternalsVisibleTo Include="Helm.Tools.Keyboard.Tests" />
   </ItemGroup>
 
 </Project>

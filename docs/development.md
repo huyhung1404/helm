@@ -54,15 +54,9 @@ src/
   Helm.App/                  Avalonia desktop app: DI host, the shell window (Helm.Shell.UI ShellView), tray, notifications
   Helm.Core.Android/         Android: IAndroidModule, ModulePageBase, ActivityHost, HelmAndroidServices (not in Helm.sln)
   Helm.App.Android/          Avalonia Android app: shell, Home/General, Keystore, APK updater (not in Helm.sln)
-  Helm.Keyboard.Engine/      net8.0: Telex (namespace Helm.Typing), the ids Helm and the input method share
-  Helm.Keyboard.Tip/         HelmKeyboard.dll: the Vietnamese input method (TSF, NativeAOT, 64- and 32-bit);
-                             built by scripts/build-keyboard.ps1, needs the C++ build tools
   Helm.Modules.QuickCapture.Core/ net8.0: settings, IQuickCapture, the view models of the page and the capture box
   Helm.Modules.QuickCapture.UI/ Avalonia: the Quick Capture page and the capture box
   Helm.Modules.QuickCapture/ Windows only: the shortcut, the floating window around the box, its page host (what only Windows does for the shared view)
-  Helm.Modules.Keyboard.Core/ net8.0: settings, modes, the keyboard per app (on Helm Sync), IKeyboard, shared view model
-  Helm.Modules.Keyboard.UI/  Avalonia: the Helm Keyboard page
-  Helm.Modules.Keyboard/     Windows only: installs the input method, EN / VI / 中 shortcut, its page host (what only Windows does for the shared view)
   Helm.Modules.Tracker.Core/ net8.0: Tracker data (on Helm Sync), reports, CSV, shared view model
   Helm.Modules.Tracker/      Windows: Tracker page
   Helm.Modules.Tracker.Android/ Android: Tracker page and home-screen widget (not in Helm.sln)

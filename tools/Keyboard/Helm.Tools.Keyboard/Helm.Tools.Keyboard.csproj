@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Helm Keyboard, a tool package (Windows only): its entry point and its background work (installing the input method,
+       switching English / Vietnamese / Chinese per app and per web site); its page is Helm.Tools.Keyboard.UI. Uses only Helm.Sdk and Helm.Ui
+       of Helm's assemblies; the Win32 it needs (hooks, the foreground window, keyboards, UI Automation) is its own
+       (Windows/, CsWin32). The input method itself is native: Helm.Tools.Keyboard.Shell and .Ime, carried in the
+       package under native/ (tool.json "native"). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Helm.Tools.Keyboard</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.335">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.Keyboard.Core\Helm.Tools.Keyboard.Core.csproj" />
+    <ProjectReference Include="..\Helm.Tools.Keyboard.UI\Helm.Tools.Keyboard.UI.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Tools.Keyboard.Tests" />
+  </ItemGroup>
+
+</Project>

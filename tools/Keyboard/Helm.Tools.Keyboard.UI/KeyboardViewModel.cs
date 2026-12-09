@@ -1,0 +1,204 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Helm.Typing;
+
+namespace Helm.Tools.Keyboard;
+
+/// <summary>A label a list shows (the page binds to this, whatever the value's type).</summary>
+public interface IChoice
+{
+    string Label { get; }
+}
+
+public sealed record Choice<T>(T Value, string Label) : IChoice;
+
+/// <summary>An app with a keyboard of its own, in the list on the page.</summary>
+public sealed partial class KeyboardAppRow : ObservableObject
+{
+    private readonly KeyboardApps _apps;
+
+    [ObservableProperty] private KeyboardMode _mode;
+
+    public KeyboardAppRow(KeyboardApps apps, KeyboardAppMode app)
+    {
+        _apps = apps;
+        App = app.App;
+        _mode = app.Mode;
+    }
+
+    /// <summary>The stored key: a program file name, or "web:site" for a web site.</summary>
+    public string App { get; }
+
+    /// <summary>Whether this row is a web site rather than an app.</summary>
+    public bool IsSite => App.StartsWith("web:", StringComparison.Ordinal);
+
+    /// <summary>What the row shows: the site on its own ("facebook.com"), or the app's file name.</summary>
+    public string Display => IsSite ? App["web:".Length..] : App;
+
+    partial void OnModeChanged(KeyboardMode value) => _apps.Remember(App, value);
+}
+
+/// <summary>Helm Keyboard's page: the input method, switching, typing Vietnamese, excluded apps, the keyboard each app keeps.</summary>
+public sealed partial class KeyboardViewModel : ObservableObject
+{
+    private readonly IKeyboardTool _tool;
+    private readonly Action<Action> _post;
+    private bool _loading;
+
+    [ObservableProperty] private SwitchShortcut _shortcut;
+    [ObservableProperty] private bool _includeChinese;
+    [ObservableProperty] private bool _showIndicator;
+    [ObservableProperty] private bool _playSound;
+    [ObservableProperty] private bool _remoteGetsShortcut;
+    [ObservableProperty] private bool _modernToneStyle;
+    [ObservableProperty] private bool _spellCheck;
+    [ObservableProperty] private string _excludedApps = string.Empty;
+
+    [ObservableProperty] private string _installDescription = string.Empty;
+    [ObservableProperty] private string _installButton = "Install";
+    [ObservableProperty] private bool _canInstall;
+    [ObservableProperty] private bool _isInstalled;
+    [ObservableProperty] private string? _problem;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(UninstallCommand))]
+    private bool _isBusy;
+
+    public KeyboardViewModel(IKeyboardTool tool, Action<Action> post)
+    {
+        _tool = tool;
+        _post = post;
+        Load(tool.Settings);
+        tool.Changed += (_, _) => _post(RefreshInstall);
+        tool.AppsChanged += (_, _) => _post(RefreshApps);
+        RefreshInstall();
+        RefreshApps();
+    }
+
+    public IReadOnlyList<Choice<SwitchShortcut>> Shortcuts { get; } =
+    [
+        new(SwitchShortcut.LeftCtrlShift, "Left Ctrl+Shift (press and let go)"),
+        new(SwitchShortcut.RightCtrl, "Right Ctrl (press and let go)"),
+    ];
+
+    public IReadOnlyList<Choice<KeyboardMode>> Modes { get; } =
+    [
+        new(KeyboardMode.English, "English"),
+        new(KeyboardMode.Vietnamese, "Vietnamese"),
+        new(KeyboardMode.Chinese, "Chinese"),
+    ];
+
+    /// <summary>A Chinese keyboard (Sogou, Microsoft Pinyin) is in Windows' keyboard list.</summary>
+    public bool HasChinese => _tool.HasChinese;
+
+    public bool HasProblem => !string.IsNullOrWhiteSpace(Problem);
+
+    public ObservableCollection<KeyboardAppRow> Apps { get; } = [];
+
+    public bool HasApps => Apps.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanChangeInstall))]
+    private async Task InstallAsync()
+    {
+        IsBusy = true;
+        try { await _tool.InstallAsync(); }
+        finally { IsBusy = false; RefreshInstall(); }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanChangeInstall))]
+    private async Task UninstallAsync()
+    {
+        IsBusy = true;
+        try { await _tool.UninstallAsync(); }
+        finally { IsBusy = false; RefreshInstall(); }
+    }
+
+    private bool CanChangeInstall() => !IsBusy;
+
+    [RelayCommand]
+    private void Forget(KeyboardAppRow? row)
+    {
+        if (row is not null) _tool.Apps.Forget(row.App);
+    }
+
+    partial void OnProblemChanged(string? value) => OnPropertyChanged(nameof(HasProblem));
+    partial void OnShortcutChanged(SwitchShortcut value) => Save(s => s.Shortcut = value);
+    partial void OnIncludeChineseChanged(bool value) => Save(s => s.IncludeChinese = value);
+    partial void OnShowIndicatorChanged(bool value) => Save(s => s.ShowIndicator = value);
+    partial void OnPlaySoundChanged(bool value) => Save(s => s.PlaySound = value);
+    partial void OnRemoteGetsShortcutChanged(bool value) => Save(s => s.RemoteGetsShortcut = value);
+    partial void OnModernToneStyleChanged(bool value) => Save(s => s.ModernToneStyle = value);
+    partial void OnSpellCheckChanged(bool value) => Save(s => s.SpellCheck = value);
+    partial void OnExcludedAppsChanged(string value) => Save(s => s.ExcludedApps = ProcessExclusions.ParseLines(value));
+
+    private void Load(KeyboardSettings s)
+    {
+        _loading = true;
+        Shortcut = s.Shortcut;
+        IncludeChinese = s.IncludeChinese;
+        ShowIndicator = s.ShowIndicator;
+        PlaySound = s.PlaySound;
+        RemoteGetsShortcut = s.RemoteGetsShortcut;
+        ModernToneStyle = s.ModernToneStyle;
+        SpellCheck = s.SpellCheck;
+        ExcludedApps = string.Join(Environment.NewLine, s.ExcludedApps);
+        _loading = false;
+    }
+
+    private void Save(Action<KeyboardSettings> apply)
+    {
+        if (!_loading) _tool.UpdateSettings(apply);
+    }
+
+    private void RefreshInstall()
+    {
+        var status = _tool.InstallStatus();
+        IsInstalled = status.State is KeyboardInstallState.Installed or KeyboardInstallState.Outdated;
+        CanInstall = status.State is KeyboardInstallState.NotInstalled or KeyboardInstallState.Outdated;
+        InstallButton = status.State == KeyboardInstallState.Outdated ? "Update" : "Install";
+        InstallDescription = status.State switch
+        {
+            KeyboardInstallState.NotBundled => "This build of the tool does not carry the input method, so it cannot be installed from here.",
+            KeyboardInstallState.NotInstalled => "Not installed. Installing makes Helm Keyboard the English keyboard (in place of US) and turns off Windows' own Ctrl+Shift and Alt+Shift.",
+            KeyboardInstallState.Outdated => "Installed. A newer version came with this update of the tool.",
+            _ => status.OldVersionsInUse > 0
+                ? "Installed. Every open app already types with this version; old files are deleted once the apps that loaded them close."
+                : "Installed as the English keyboard. Removing it gives English its US keyboard back.",
+        };
+        Problem = _tool.Problem;
+        OnPropertyChanged(nameof(HasChinese));
+    }
+
+    private void RefreshApps()
+    {
+        Apps.Clear();
+        foreach (var app in _tool.Apps.All()) Apps.Add(new KeyboardAppRow(_tool.Apps, app));
+        OnPropertyChanged(nameof(HasApps));
+    }
+}
+
+/// <summary>Helm Keyboard as its page sees it (KeyboardBackground in Helm; a pretend one in the Gallery).</summary>
+public interface IKeyboardTool
+{
+    KeyboardSettings Settings { get; }
+
+    void UpdateSettings(Action<KeyboardSettings> change);
+
+    KeyboardApps Apps { get; }
+
+    bool HasChinese { get; }
+
+    string? Problem { get; }
+
+    KeyboardInstallStatus InstallStatus();
+
+    Task<bool> InstallAsync();
+
+    Task<bool> UninstallAsync();
+
+    /// <summary>Installed, updated, removed, or <see cref="Problem"/> changed (any thread).</summary>
+    event EventHandler? Changed;
+
+    /// <summary>The keyboard of an app or site changed, here or on another PC (any thread).</summary>
+    event EventHandler? AppsChanged;
+}

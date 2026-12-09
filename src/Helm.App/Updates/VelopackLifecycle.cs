@@ -68,7 +68,7 @@ internal static class VelopackLifecycle
         RemoveTrayRegistrations();
         try
         {
-            Modules.Keyboard.KeyboardInstaller.RemoveWithHelm(HookLog.Write);
+            KeyboardRemoval.Run(HookLog.Write);
         }
         catch (Exception ex)
         {

@@ -1,0 +1,117 @@
+using System.Collections.Concurrent;
+using Helm.Sdk.Data;
+using Helm.Typing;
+
+namespace Helm.Tools.Keyboard;
+
+/// <summary>Which Helm Keyboard the Gallery (and the view's tests) show.</summary>
+public enum KeyboardDemoStage
+{
+    /// <summary>Installed, a few apps and sites with their own keyboard.</summary>
+    Installed,
+    /// <summary>Not installed yet, no app remembered.</summary>
+    NotInstalled,
+    /// <summary>Installing failed.</summary>
+    Problem,
+}
+
+/// <summary>The real view and view model over a pretend Helm Keyboard (made-up apps, nothing installed for real).</summary>
+public static class KeyboardDemo
+{
+    public static KeyboardView View(KeyboardDemoStage stage) => new(Model(stage, out _));
+
+    public static KeyboardViewModel Model(KeyboardDemoStage stage, out IKeyboardTool tool)
+    {
+        var apps = new KeyboardApps(new MemoryToolData());
+        var pretend = new PretendKeyboard(apps, stage == KeyboardDemoStage.NotInstalled ? KeyboardInstallState.NotInstalled : KeyboardInstallState.Installed);
+        if (stage != KeyboardDemoStage.NotInstalled)
+        {
+            apps.Remember("Zalo.exe", KeyboardMode.Vietnamese);
+            apps.Remember("WeChat.exe", KeyboardMode.Chinese);
+            apps.Remember(KeyboardApps.SiteKeyOf("facebook.com"), KeyboardMode.Vietnamese);
+            apps.Remember(KeyboardApps.SiteKeyOf("bilibili.com"), KeyboardMode.Chinese);
+        }
+        if (stage == KeyboardDemoStage.Problem) pretend.Problem = "Could not install Helm Keyboard: access to the input method folder was denied.";
+        tool = pretend;
+        return new KeyboardViewModel(pretend, action => action());
+    }
+
+    /// <summary>Install and Remove only change the state shown.</summary>
+    private sealed class PretendKeyboard(KeyboardApps apps, KeyboardInstallState state) : IKeyboardTool
+    {
+        private KeyboardInstallState _state = state;
+
+        public KeyboardSettings Settings { get; } = new();
+
+        public void UpdateSettings(Action<KeyboardSettings> change) => change(Settings);
+
+        public KeyboardApps Apps => apps;
+
+        public bool HasChinese => true;
+
+        public string? Problem { get; set; }
+
+        public event EventHandler? Changed;
+
+        public event EventHandler? AppsChanged
+        {
+            add => apps.Changed += value;
+            remove => apps.Changed -= value;
+        }
+
+        public KeyboardInstallStatus InstallStatus() => new(_state, 0);
+
+        public Task<bool> InstallAsync() => Change(KeyboardInstallState.Installed);
+
+        public Task<bool> UninstallAsync() => Change(KeyboardInstallState.NotInstalled);
+
+        private Task<bool> Change(KeyboardInstallState next)
+        {
+            _state = next;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.FromResult(true);
+        }
+    }
+}
+
+/// <summary>Synced data in memory, for the demo and the tests.</summary>
+internal sealed class MemoryToolData : IToolData
+{
+    private readonly ConcurrentDictionary<string, object> _collections = new();
+
+    public IToolCollection<T> Collection<T>(ToolCollectionOptions<T> options) where T : class =>
+        (IToolCollection<T>)_collections.GetOrAdd(options.Name, name => new MemoryCollection<T>(name));
+
+    private sealed class MemoryCollection<T>(string name) : IToolCollection<T> where T : class
+    {
+        private readonly SortedDictionary<string, ToolItem<T>> _items = new(StringComparer.Ordinal);
+
+        public string Name => name;
+
+        public event EventHandler<ToolDataChangedEventArgs>? Changed;
+
+        public T? Get(string id) => _items.TryGetValue(id, out var item) ? item.Value : null;
+
+        public IReadOnlyList<ToolItem<T>> All() => _items.Values.ToList();
+
+        public void Upsert(string id, T value)
+        {
+            _items[id] = new ToolItem<T>(id, value, DateTimeOffset.UtcNow);
+            Changed?.Invoke(this, new ToolDataChangedEventArgs([id], fromOtherDevice: false));
+        }
+
+        public string Add(T value)
+        {
+            var id = Guid.NewGuid().ToString("N");
+            Upsert(id, value);
+            return id;
+        }
+
+        public bool Delete(string id)
+        {
+            if (!_items.Remove(id)) return false;
+            Changed?.Invoke(this, new ToolDataChangedEventArgs([id], fromOtherDevice: false));
+            return true;
+        }
+    }
+}

@@ -25,6 +25,12 @@ public static class KeyboardIds
     /// </summary>
     public static readonly Guid HelmSwitching = new("3f7d1c52-8a0e-4b6f-9d21-5c4e8b7a9f13");
 
+    /// <summary>
+    /// Changed (any new VT_I4 value) after a new core was installed: every app's shell switches to the core core.txt
+    /// names (Helm.Tools.Keyboard.Shell's ShellIds.CoreChanged, the same id).
+    /// </summary>
+    public static readonly Guid CoreChanged = new("ad55e637-4327-4f2d-b6b4-8368be5b87a5");
+
     /// <summary>Typing options under HKEY_CURRENT_USER (DWORD values, 1 = on), read by the input method.</summary>
     public const string SettingsKey = @"Software\Helm\Keyboard";
 

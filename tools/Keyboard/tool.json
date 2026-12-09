@@ -1,0 +1,11 @@
+{
+  "id": "keyboard",
+  "version": "0.1.0",
+  "platforms": ["windows"],
+  "windows": "Helm.Tools.Keyboard/Helm.Tools.Keyboard.csproj",
+  "native": {
+    "shell": "Helm.Tools.Keyboard.Shell/Helm.Tools.Keyboard.Shell.csproj",
+    "core": "Helm.Tools.Keyboard.Ime/Helm.Tools.Keyboard.Ime.csproj"
+  },
+  "tests": "Helm.Tools.Keyboard.Tests/Helm.Tools.Keyboard.Tests.csproj"
+}

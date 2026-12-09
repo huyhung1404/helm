@@ -21,7 +21,6 @@ public sealed class ToolIcons : Helm.Home.IToolIcons
         "vocab" => Helm.Modules.Vocab.Ui.VocabIcon.Image,
         "wallet" => Helm.Modules.Wallet.Ui.WalletIcon.Image,
         "vault" => Helm.Modules.Vault.Ui.VaultIcon.Image,
-        "keyboard" => Helm.Modules.Keyboard.Ui.KeyboardIcon.Image,
         "window-zones" => Helm.Modules.WindowZones.Ui.WindowZonesIcon.Image,
         _ => null,
     };
