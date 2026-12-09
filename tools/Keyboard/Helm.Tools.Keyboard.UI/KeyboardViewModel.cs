@@ -61,7 +61,7 @@ public sealed partial class KeyboardViewModel : ObservableObject
     [ObservableProperty] private bool _isInstalled;
     [ObservableProperty] private string? _problem;
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(UninstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(UninstallCommand), nameof(CleanUpCommand))]
     private bool _isBusy;
 
     public KeyboardViewModel(IKeyboardTool tool, Action<Action> post)
@@ -115,6 +115,53 @@ public sealed partial class KeyboardViewModel : ObservableObject
 
     private bool CanChangeInstall() => !IsBusy;
 
+    /// <summary>Old versions are left in Program Files: the line and "Clean up" show.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AllCleanedUp))]
+    private bool _hasOldVersions;
+
+    [ObservableProperty] private string _oldVersionsText = string.Empty;
+
+    /// <summary>What the last clean-up did; empty before one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCleanUpResult), nameof(AllCleanedUp))]
+    private string _cleanUpResult = string.Empty;
+
+    public bool HasCleanUpResult => CleanUpResult.Length > 0;
+
+    /// <summary>A clean-up removed the last old version: its result shows in place of the warning.</summary>
+    public bool AllCleanedUp => !HasOldVersions && HasCleanUpResult;
+
+    [RelayCommand(CanExecute = nameof(CanChangeInstall))]
+    private async Task CleanUpAsync()
+    {
+        IsBusy = true;
+        CleanUpResult = "Cleaning up…";
+        try
+        {
+            CleanUpResult = Describe(await _tool.CleanUpOldAsync());
+        }
+        catch (Exception ex)
+        {
+            CleanUpResult = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshInstall();
+        }
+    }
+
+    /// <summary>"Removed 2 old versions. 1 is still used by Code and explorer: close them, or restart Windows, then clean up again."</summary>
+    internal static string Describe(KeyboardCleanUp done)
+    {
+        var removed = done.Removed switch { 0 => null, 1 => "Removed 1 old version.", var n => $"Removed {n} old versions." };
+        if (done.Kept == 0) return removed ?? "Nothing to clean up.";
+        var who = done.KeptBy.Count > 0 ? $"used by {string.Join(", ", done.KeptBy)}" : "in use";
+        var kept = done.Kept == 1 ? $"1 is still {who}" : $"{done.Kept} are still {who}";
+        return $"{(removed is null ? "" : removed + " ")}{kept}: close them, or restart Windows, then clean up again.";
+    }
+
     [RelayCommand]
     private void Forget(KeyboardAppRow? row)
     {
@@ -161,10 +208,10 @@ public sealed partial class KeyboardViewModel : ObservableObject
             KeyboardInstallState.NotBundled => "This build of the tool does not carry the input method, so it cannot be installed from here.",
             KeyboardInstallState.NotInstalled => "Not installed. Installing makes Helm Keyboard the English keyboard (in place of US) and turns off Windows' own Ctrl+Shift and Alt+Shift.",
             KeyboardInstallState.Outdated => "Installed. A newer version came with this update of the tool.",
-            _ => status.OldVersionsInUse > 0
-                ? "Installed. Every open app already types with this version; old files are deleted once the apps that loaded them close."
-                : "Installed as the English keyboard. Removing it gives English its US keyboard back.",
+            _ => "Installed as the English keyboard. Removing it gives English its US keyboard back.",
         };
+        HasOldVersions = status.OldVersionsInUse > 0;
+        OldVersionsText = status.OldVersionsInUse == 1 ? "1 old version of Helm Keyboard is still on this PC" : $"{status.OldVersionsInUse} old versions of Helm Keyboard are still on this PC";
         Problem = _tool.Problem;
         OnPropertyChanged(nameof(HasChinese));
     }
@@ -195,6 +242,9 @@ public interface IKeyboardTool
     Task<bool> InstallAsync();
 
     Task<bool> UninstallAsync();
+
+    /// <summary>Deletes the old versions in Program Files that no open app uses, each folder whole or not at all.</summary>
+    Task<KeyboardCleanUp> CleanUpOldAsync();
 
     /// <summary>Installed, updated, removed, or <see cref="Problem"/> changed (any thread).</summary>
     event EventHandler? Changed;

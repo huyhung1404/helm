@@ -114,6 +114,14 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
 
     public Task<bool> UninstallAsync() => ChangeInstallAsync(_installer.Uninstall, "remove");
 
+    /// <summary>Deletes the old versions no open app uses; the typing goes on (nothing in use is touched).</summary>
+    public async Task<KeyboardCleanUp> CleanUpOldAsync()
+    {
+        var result = await Task.Run(_installer.CleanUpLeftovers).ConfigureAwait(false);
+        Changed?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
+
     private async Task<bool> ChangeInstallAsync(Action change, string what)
     {
         await _gate.WaitAsync().ConfigureAwait(false);

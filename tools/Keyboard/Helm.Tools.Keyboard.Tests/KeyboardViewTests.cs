@@ -40,6 +40,29 @@ public sealed class KeyboardViewTests
     }
 
     [AvaloniaFact]
+    public async Task Clean_up_removes_old_versions_and_names_the_apps_that_keep_the_rest()
+    {
+        var (window, _, vm, tool) = Show(KeyboardDemoStage.Installed);
+        Assert.True(vm.HasOldVersions);
+        Assert.Equal("4 old versions of Helm Keyboard are still on this PC", vm.OldVersionsText);
+
+        await vm.CleanUpCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Removed 2 old versions. 2 are still used by Code, explorer: close them, or restart Windows, then clean up again.", vm.CleanUpResult);
+        Assert.Equal(2, tool.InstallStatus().OldVersionsInUse);
+        Assert.Equal("2 old versions of Helm Keyboard are still on this PC", vm.OldVersionsText);
+        window.Close();
+    }
+
+    [Theory]
+    [InlineData(0, 0, "Nothing to clean up.")]
+    [InlineData(1, 0, "Removed 1 old version.")]
+    [InlineData(0, 1, "1 is still used by Code: close them, or restart Windows, then clean up again.")]
+    public void A_clean_up_says_what_it_did(int removed, int kept, string said) =>
+        Assert.Equal(said, KeyboardViewModel.Describe(new KeyboardCleanUp(removed, kept, kept > 0 ? ["Code"] : [])));
+
+    [AvaloniaFact]
     public void Apps_with_their_own_keyboard_are_listed_and_Forget_removes_one()
     {
         var (window, _, vm, tool) = Show(KeyboardDemoStage.Installed);

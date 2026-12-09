@@ -59,7 +59,19 @@ public static class KeyboardDemo
             remove => apps.Changed -= value;
         }
 
-        public KeyboardInstallStatus InstallStatus() => new(_state, 0);
+        private int _old = 4;
+
+        public KeyboardInstallStatus InstallStatus() => new(_state, _old);
+
+        /// <summary>Like a PC where VS Code and Explorer still have an old version loaded.</summary>
+        public async Task<KeyboardCleanUp> CleanUpOldAsync()
+        {
+            await Task.Delay(900);
+            var removed = _old > 2 ? _old - 2 : 0;
+            _old -= removed;
+            Changed?.Invoke(this, EventArgs.Empty);
+            return new KeyboardCleanUp(removed, _old, _old > 0 ? ["Code", "explorer"] : []);
+        }
 
         public Task<bool> InstallAsync() => Change(KeyboardInstallState.Installed);
 

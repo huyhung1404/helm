@@ -47,7 +47,99 @@ internal sealed class KeyboardInstaller(IToolFiles files, IInputMethods inputMet
             : !SamePath(VersionDirectory(registered), shell) || !string.Equals(current, Path.GetFileName(core), StringComparison.OrdinalIgnoreCase)
                 ? KeyboardInstallState.Outdated
             : KeyboardInstallState.Installed;
-        return new KeyboardInstallStatus(state, OldFolders(shell, core).Count());
+        return new KeyboardInstallStatus(state, Leftovers().Count());
+    }
+
+    /// <summary>
+    /// Old versions left in Program Files: this tool's earlier shells and cores, the built-in tool's folders, and a test
+    /// install's "Helm Keyboard Next". Never the registered shell or the current core.
+    /// </summary>
+    public IEnumerable<string> Leftovers()
+    {
+        var registered = VersionDirectory(RegisteredDll(RegistryView.Registry64));
+        var current = CurrentCore() is { } name ? Path.Combine(InstallRoot, "core", name) : null;
+        foreach (var folder in OldFolders(registered, current)) yield return folder;
+        var test = InstallRoot + " Next";
+        if (Directory.Exists(test) && !SamePath(VersionDirectory(VersionDirectory(RegisteredDll(RegistryView.Registry64))), test)) yield return test;
+    }
+
+    /// <summary>
+    /// Deletes every old version no running app uses, each folder whole or not at all (an app that uses a folder may read
+    /// any file in it, e.g. a test install's core.txt). Reads every process's modules: takes a second or two.
+    /// </summary>
+    public KeyboardCleanUp CleanUpLeftovers()
+    {
+        var folders = Leftovers().ToList();
+        if (folders.Count == 0) return new KeyboardCleanUp(0, 0, []);
+        var loaded = LoadedModules();
+        int removed = 0, kept = 0;
+        var keptBy = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in folders)
+        {
+            var prefix = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var users = loaded.Where(m => m.File.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(m => m.App).ToList();
+            if (users.Count == 0 && TryDeleteWhole(folder)) removed++;
+            else
+            {
+                kept++;
+                keptBy.UnionWith(users);
+            }
+        }
+        logger.LogInformation("Helm Keyboard clean-up: {Removed} old versions removed, {Kept} still in use by {Apps}", removed, kept, string.Join(", ", keptBy));
+        return new KeyboardCleanUp(removed, kept, keptBy.ToList());
+    }
+
+    /// <summary>Every module of every process this one can read (a 32-bit app's 32-bit modules are not all seen: the rename in <see cref="TryDeleteWhole"/> catches those).</summary>
+    private static List<(string App, string File)> LoadedModules()
+    {
+        var list = new List<(string, string)>();
+        foreach (var process in Process.GetProcesses())
+        {
+            try
+            {
+                foreach (ProcessModule module in process.Modules)
+                    if (module.FileName is { } file) list.Add((process.ProcessName, file));
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                // A protected or exited process.
+            }
+            finally
+            {
+                process.Dispose();
+            }
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Renames the folder aside, then deletes it. Windows refuses the rename while any app holds a file in it, so a folder
+    /// in use is never half deleted. False when it is in use.
+    /// </summary>
+    private bool TryDeleteWhole(string directory)
+    {
+        var aside = directory.TrimEnd(Path.DirectorySeparatorChar) + ".removing";
+        try
+        {
+            if (Directory.Exists(aside)) Directory.Delete(aside, recursive: true);
+            Directory.Move(directory, aside);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogDebug("Helm Keyboard {Directory} is still in use", directory);
+            return false;
+        }
+        try
+        {
+            Directory.Delete(aside, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nothing uses it (the rename worked): what is left goes at the next clean-up.
+            logger.LogDebug(ex, "Helm Keyboard {Directory}: some files are left", aside);
+        }
+        logger.LogInformation("Deleted old Helm Keyboard {Directory}", directory);
+        return true;
     }
 
     /// <summary>
@@ -133,18 +225,7 @@ internal sealed class KeyboardInstaller(IToolFiles files, IInputMethods inputMet
         }
     }
 
-    private void Delete(string directory)
-    {
-        try
-        {
-            Directory.Delete(directory, recursive: true);
-            logger.LogInformation("Deleted old Helm Keyboard {Directory}", directory);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogDebug("Helm Keyboard {Directory} is still in use", directory);
-        }
-    }
+    private void Delete(string directory) => TryDeleteWhole(directory);
 
     /// <summary>Copies the package's native/&lt;part&gt;/{x64,x86}/&lt;dll&gt; to <paramref name="target"/>.</summary>
     private void Copy(string part, string dll, string target)
