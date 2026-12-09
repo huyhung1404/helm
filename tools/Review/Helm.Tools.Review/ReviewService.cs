@@ -87,7 +87,28 @@ public sealed class ReviewService : IToolBackground, IDisposable
         Model.ItemClosed += id => _windows.Close(WindowKey(id));
         Model.Answered += OnAnswered;
         navigation.Requested += id => Model.Open(id);
+        Model.IsAwaited = item => item.Source is { } source && _awaited.TryGetValue(source, out var count) && count > 0;
         holder.Service = this;
+    }
+
+    // Inbox folders ("<project>/<item>") an agent waits on now (review_wait), with how many waits.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _awaited = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>An agent waits on <paramref name="source"/> until the result is disposed.</summary>
+    internal IDisposable Await(string source)
+    {
+        _awaited.AddOrUpdate(source, 1, (_, n) => n + 1);
+        return new Waiting(() => _awaited.AddOrUpdate(source, 0, (_, n) => Math.Max(0, n - 1)));
+    }
+
+    private sealed class Waiting(Action done) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 0) done();
+        }
     }
 
     public ReviewBook Book { get; }

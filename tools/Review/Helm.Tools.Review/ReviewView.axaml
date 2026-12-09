@@ -28,13 +28,18 @@
 
     <UserControl.DataTemplates>
         <DataTemplate DataType="vm:ItemCard">
-            <Button Classes="glass" Classes.selected="{Binding IsSelected}" Padding="12,10" Margin="0,0,0,8" Click="Item_Click"
+            <Button Classes="glass" Classes.selected="{Binding IsLit}" Padding="12,10" Margin="0,0,0,8" Click="Item_Click"
                     AutomationProperties.Name="{Binding Title}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0" Background="{DynamicResource HelmGlassHover}"
                             BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1" VerticalAlignment="Top">
-                        <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="17" Foreground="{DynamicResource HelmEyebrow}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Panel>
+                            <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="17" Foreground="{DynamicResource HelmEyebrow}" IsVisible="{Binding IsPlain}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <!-- Picked (Shift / Ctrl): a tick instead of its kind -->
+                            <ic:SymbolIcon Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="19" Foreground="{DynamicResource HelmEyebrow}" IsVisible="{Binding IsChecked}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Panel>
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
@@ -71,7 +76,30 @@
                         <ItemsControl ItemsSource="{Binding Saved}" />
                     </StackPanel>
                 </ScrollViewer>
-                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,14,0">
+                <!-- Several picked: what to do with them all, in place of the storage line -->
+                <StackPanel Grid.Row="2" Spacing="8" Margin="0,10,14,0" IsVisible="{Binding HasChecked}">
+                    <TextBlock Text="{Binding CheckedLine}" FontWeight="SemiBold" />
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
+                        <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SaveCheckedCommand}"
+                                ToolTip.Tip="Lưu các bản đã chọn" AutomationProperties.Name="Lưu các bản đã chọn">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Save" FontSize="15" />
+                                <TextBlock Text="Lưu" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CloseChecked_Click"
+                                ToolTip.Tip="Đóng các bản đã chọn (bản tạm: xoá)" AutomationProperties.Name="Đóng các bản đã chọn">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="15" />
+                                <TextBlock Text="Đóng" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Classes="chip" Command="{Binding ClearCheckedCommand}" ToolTip.Tip="Bỏ chọn (Esc)" AutomationProperties.Name="Bỏ chọn">
+                            <ic:SymbolIcon Symbol="SelectAllOff" FontSize="15" />
+                        </Button>
+                    </Grid>
+                </StackPanel>
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,14,0" IsVisible="{Binding !HasChecked}">
                     <TextBlock Classes="muted" FontSize="12" Text="{Binding StorageLine}" TextWrapping="Wrap" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                         <Button Classes="chip" Command="{Binding OpenStorageCommand}" ToolTip.Tip="Mở thư mục lưu trữ"

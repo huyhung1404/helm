@@ -30,6 +30,9 @@ public enum ReviewDemoStage
     /// <summary>An answered item with its questions open: the answer and "Chép lại lời nhắn".</summary>
     Answered,
 
+    /// <summary>Two items picked with Shift: Lưu / Đóng on both, in place of the storage line.</summary>
+    Picked,
+
     /// <summary>The report alone in a window of its own.</summary>
     Window,
 
@@ -56,6 +59,9 @@ public static class ReviewDemo
                 break;
             case ReviewDemoStage.Saved or ReviewDemoStage.Answered:
                 model.Open("wallet");
+                break;
+            case ReviewDemoStage.Picked:
+                model.Check("log", range: true);
                 break;
         }
         return model;

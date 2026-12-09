@@ -38,6 +38,7 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Review", "Close a temporary one", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Close), Framed: false),
         new("Review", "Questions", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Questions), Framed: false),
         new("Review", "Answered", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Answered), Framed: false),
+        new("Review", "Picked (Shift)", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Picked), Framed: false),
         new("Review", "Own window", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Window), Framed: false),
         new("Review", "Settings", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Settings), Framed: false),
         new("Review", "Empty", "Review", _ => Helm.Tools.Review.ReviewDemo.View(Helm.Tools.Review.ReviewDemoStage.Empty), Framed: false),

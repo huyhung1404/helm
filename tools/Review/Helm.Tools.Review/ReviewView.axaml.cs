@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -28,6 +29,8 @@ public partial class ReviewView : UserControl
         DataContext = model;
         model.PropertyChanged += Model_PropertyChanged;
         model.FolderRequested += OpenFolder;
+        model.NoticeRequested += OnNotice;
+        AddHandler(PointerPressedEvent, (_, e) => _pressMods = e.KeyModifiers, RoutingStrategies.Tunnel, handledEventsToo: true);
         _showDetail = model.Current is not null;
         model.Projects.CollectionChanged += (_, _) => BuildProjects();
         BuildProjects();
@@ -38,6 +41,7 @@ public partial class ReviewView : UserControl
             // The model lives as long as the tool; a page is made each time the tab opens.
             model.PropertyChanged -= Model_PropertyChanged;
             model.FolderRequested -= OpenFolder;
+            model.NoticeRequested -= OnNotice;
         };
         AttachedToVisualTree += (_, _) =>
         {
@@ -45,6 +49,8 @@ public partial class ReviewView : UserControl
             model.PropertyChanged += Model_PropertyChanged;
             model.FolderRequested -= OpenFolder;
             model.FolderRequested += OpenFolder;
+            model.NoticeRequested -= OnNotice;
+            model.NoticeRequested += OnNotice;
             ShowItem();
         };
     }
@@ -108,11 +114,91 @@ public partial class ReviewView : UserControl
         NothingOpen.IsVisible = !open && !_narrow && any;
     }
 
+    // The keys held at the last press (a Click does not carry them).
+    private KeyModifiers _pressMods;
+
     private void Item_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: ItemCard card }) Model?.Open(card.Id);
+        if (sender is not Control { DataContext: ItemCard card } || Model is not { } model) return;
+        // Shift: a range, Ctrl: one more; on a PC only (a phone has no keys to hold).
+        var shift = _pressMods.HasFlag(KeyModifiers.Shift);
+        if (!_narrow && (shift || _pressMods.HasFlag(KeyModifiers.Control)))
+        {
+            model.Check(card.Id, range: shift);
+            return;
+        }
+        model.ClearChecked();
+        model.Open(card.Id);
         _showDetail = true;
         ShowParts();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Escape && Model is { HasChecked: true } model)
+        {
+            model.ClearChecked();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Đóng on the picked items: asks first when some are temporary (closing deletes those).</summary>
+    private void CloseChecked_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        var temp = model.CheckedTemp;
+        if (temp == 0 || !model.AskBeforeClose)
+        {
+            model.CloseChecked();
+            return;
+        }
+        var saved = model.CheckedCount - temp;
+        var cancel = new Button { Classes = { "ghost" }, Content = "Huỷ", MinWidth = 80 };
+        var keep = new Button { Classes = { "ghost" }, Content = "Lưu hết", MinWidth = 96 };
+        var delete = new Button { Classes = { "pill" }, Content = "Xoá", MinWidth = 96 };
+        SheetHandle? handle = null;
+        cancel.Click += (_, _) => handle?.Close();
+        keep.Click += (_, _) =>
+        {
+            handle?.Close();
+            model.SaveChecked();
+        };
+        delete.Click += (_, _) =>
+        {
+            handle?.Close();
+            model.CloseChecked();
+        };
+        var body = new StackPanel
+        {
+            Spacing = 16,
+            Children =
+            {
+                new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        new TextBlock { Text = $"Xoá {temp} bản tạm?", FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                        new TextBlock
+                        {
+                            Text = $"Các bản tạm chưa lưu: đóng sẽ xoá báo cáo và file của chúng khỏi máy này, không lấy lại được."
+                                + (saved > 0 ? $" {saved} bản đã lưu chỉ đóng lại, vẫn giữ." : ""),
+                            Classes = { "secondary" }, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+                        },
+                    },
+                },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, keep, delete } },
+            },
+        };
+        _sheet?.Close();
+        handle = Sheet.Show(this, body, 420);
+        _sheet = handle;
+    }
+
+    private void OnNotice(string text)
+    {
+        if (Content is Panel root) ReviewNotice.Show(root, text);
     }
 
     // ---- projects ----

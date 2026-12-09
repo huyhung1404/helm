@@ -44,8 +44,15 @@ public partial class AskSheetView : UserControl
     // Called before the answer is booked (which refreshes the page): the clipboard is taken while the sheet is on screen.
     private async void OnSending(string prompt)
     {
+        // A Claude session waits for this answer (review_wait): it gets it by itself, nothing to copy or say.
+        if (_item?.IsAwaited == true)
+        {
+            CloseRequested?.Invoke();
+            return;
+        }
         var copy = Copy(prompt);
         CloseRequested?.Invoke();
+        _item?.Page.Notice("Đã chép lời nhắn vào clipboard: dán vào session Claude để Claude làm tiếp.");
         await copy;
     }
 

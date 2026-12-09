@@ -68,6 +68,60 @@ public sealed class ReviewViewTests
     }
 
     [AvaloniaFact]
+    public void Shift_picks_a_range_and_ctrl_one_more_then_all_are_saved_or_closed_at_once()
+    {
+        var (window, _, model) = Show(ReviewDemoStage.Report);
+        model.SelectProject("Helm");
+        Assert.Equal(["plan"], model.Temp.Select(c => c.Id));
+        Assert.Equal(["wallet"], model.Saved.Select(c => c.Id));
+
+        // Shift from the open item (plan) to wallet: both.
+        model.Check("wallet", range: true);
+        Assert.Equal(["plan", "wallet"], model.CheckedIds);
+        Assert.Equal(1, model.CheckedTemp);
+        Assert.True(model.Temp[0].IsChecked && model.Temp[0].IsLit);
+        // Ctrl on one picked: out again.
+        model.Check("wallet", range: false);
+        Assert.Equal(["plan"], model.CheckedIds);
+
+        model.SaveCheckedCommand.Execute(null);
+        Assert.False(model.HasChecked);
+        Assert.Empty(model.Temp);
+        Assert.Equal(["plan", "wallet"], model.Saved.Select(c => c.Id).Order());
+
+        model.SelectProject("QDC_Android");
+        model.Check("fix", range: false);
+        model.Check("log", range: false);
+        model.CloseChecked();
+        Assert.DoesNotContain(model.Projects, p => p.Name == "QDC_Android");
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sending_says_it_copied_only_when_no_session_waits(bool awaited)
+    {
+        var (window, view, model) = Show(ReviewDemoStage.Report);
+        model.IsAwaited = _ => awaited;
+        var notices = new List<string>();
+        model.NoticeRequested += notices.Add;
+        var item = model.Current!;
+        foreach (var question in item.Questions)
+        {
+            if (question.HasChoices) question.PickCommand.Execute(question.Choices[0]);
+            else question.Note = "ok";
+        }
+        view.ItemView!.OpenQuestions();
+        window.UpdateLayout();
+        var sheet = view.ItemView.GetVisualDescendants().OfType<AskSheetView>().Single();
+        item.SendCommand.Execute(null);
+        Assert.Equal(awaited ? 0 : 1, notices.Count);
+        Assert.Equal(awaited, sheet.Copied is null);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Sending_from_the_questions_copies_the_message_for_the_session()
     {
         var (window, view, model) = Show(ReviewDemoStage.Report);

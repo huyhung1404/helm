@@ -5,6 +5,13 @@
              x:Class="Helm.Tools.Review.ReviewSettingsView"
              x:DataType="vm:ReviewViewModel">
 
+    <UserControl.Styles>
+        <!-- Segments stretched to share the row: their words in the middle (the theme template ignores HorizontalContentAlignment) -->
+        <Style Selector="RadioButton.seg /template/ ContentPresenter">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
     <StackPanel Spacing="14">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">

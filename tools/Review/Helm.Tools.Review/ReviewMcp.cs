@@ -39,6 +39,8 @@ public static class ReviewMcp
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
 
+        // While this call waits, Review knows an agent will get the answer by itself (no "copied" notice).
+        using var waiting = service.Await(source);
         var changed = new SemaphoreSlim(0);
         void OnChanged() => changed.Release();
         await service.OnUi(() =>

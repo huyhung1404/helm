@@ -25,11 +25,16 @@ public sealed class ReviewWindowView : UserControl
         Content = _root;
         Show(item);
         page.Changed += Reload;
+        page.NoticeRequested += OnNotice;
         page.ItemClosed += id =>
         {
             if (id == _id) CloseRequested?.Invoke();
         };
-        DetachedFromVisualTree += (_, _) => page.Changed -= Reload;
+        DetachedFromVisualTree += (_, _) =>
+        {
+            page.Changed -= Reload;
+            page.NoticeRequested -= OnNotice;
+        };
     }
 
     /// <summary>The window should close (the item was closed or deleted).</summary>
@@ -48,6 +53,8 @@ public sealed class ReviewWindowView : UserControl
         item.Tab = item.Tabs.Any(t => t.Key == _tab) ? _tab : "report";
         _root.Children.Add(new ReviewItemView(item, inWindow: true) { Margin = new Thickness(28, 22, 28, 18) });
     }
+
+    private void OnNotice(string text) => ReviewNotice.Show(_root, text);
 
     private void Reload()
     {

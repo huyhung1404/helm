@@ -201,6 +201,84 @@ public sealed partial class ReviewViewModel : ObservableObject
     /// <summary>The message to paste into the waiting Claude session for the item's answer (null: not answered).</summary>
     public string? PromptFor(string id) => _book.Get(id) is { } item ? ReviewPrompt.For(item) : null;
 
+    /// <summary>
+    /// Whether an agent is waiting for an item's answer right now (review_wait on its inbox folder): the answer then
+    /// reaches it by itself, so nothing is copied and nothing is said. Set by the service.
+    /// </summary>
+    public Func<ReviewItem, bool>? IsAwaited { get; set; }
+
+    /// <summary>A short message for Hùng at the bottom of the page ("copied"); the views show it for a moment.</summary>
+    public event Action<string>? NoticeRequested;
+
+    internal void Notice(string text) => NoticeRequested?.Invoke(text);
+
+    // ---- several items at once (Shift: a range, Ctrl: one more) ----
+
+    private readonly HashSet<string> _checked = [];
+    private string? _anchor;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasChecked), nameof(CheckedLine))] private int _checkedCount;
+
+    public bool HasChecked => CheckedCount > 0;
+    public string CheckedLine => $"Đã chọn {CheckedCount} bản · Esc để bỏ chọn";
+
+    /// <summary>The chosen items' ids, in the list's order.</summary>
+    public IReadOnlyList<string> CheckedIds => Temp.Concat(Saved).Select(c => c.Id).Where(_checked.Contains).ToList();
+
+    /// <summary>
+    /// Shift+click (<paramref name="range"/>): every item from the last one picked (or the open one) to this one;
+    /// Ctrl+click: this one in or out.
+    /// </summary>
+    public void Check(string id, bool range)
+    {
+        var order = Temp.Concat(Saved).Select(c => c.Id).ToList();
+        var anchor = _anchor ?? Current?.Id;
+        var to = order.IndexOf(id);
+        var from = anchor is null ? -1 : order.IndexOf(anchor);
+        if (range && from >= 0 && to >= 0)
+            foreach (var each in order.Skip(Math.Min(from, to)).Take(Math.Abs(from - to) + 1)) _checked.Add(each);
+        else if (!_checked.Remove(id)) _checked.Add(id);
+        _anchor = id;
+        ApplyChecked();
+    }
+
+    [RelayCommand]
+    public void ClearChecked()
+    {
+        _checked.Clear();
+        _anchor = null;
+        ApplyChecked();
+    }
+
+    private void ApplyChecked()
+    {
+        _checked.IntersectWith(_book.Items.Select(i => i.Id));
+        foreach (var card in Temp.Concat(Saved)) card.IsChecked = _checked.Contains(card.Id);
+        CheckedCount = _checked.Count;
+    }
+
+    /// <summary>How many of the chosen items are temporary (closing those deletes them).</summary>
+    public int CheckedTemp => _checked.Count(id => _book.Get(id) is { Saved: false });
+
+    /// <summary>Lưu on the chosen ones: each temporary one is kept.</summary>
+    [RelayCommand]
+    public void SaveChecked()
+    {
+        foreach (var id in CheckedIds) _book.Save(id);
+        ClearChecked();
+    }
+
+    /// <summary>Đóng on the chosen ones: the temporary ones are deleted, the saved ones just close.</summary>
+    public void CloseChecked()
+    {
+        foreach (var id in CheckedIds)
+        {
+            if (_book.Get(id) is { Saved: true }) Dismiss(id);
+            else Delete(id);
+        }
+        ClearChecked();
+    }
+
     private void Refresh()
     {
         var all = _book.Items;
@@ -227,6 +305,9 @@ public sealed partial class ReviewViewModel : ObservableObject
         StorageLine = $"Tạm {Size(all.Where(i => !i.Saved).Sum(i => i.Size))} · Đã lưu {Size(all.Where(i => i.Saved).Sum(i => i.Size))}";
         if (Current is { } open)
             Current = _book.Get(open.Id) is { } fresh ? new ItemModel(fresh, this, open.Tab) : null;
+        // Picked items that went away (deleted, swept) are no longer picked.
+        _checked.IntersectWith(all.Select(i => i.Id));
+        CheckedCount = _checked.Count;
         Changed?.Invoke();
     }
 
@@ -236,7 +317,8 @@ public sealed partial class ReviewViewModel : ObservableObject
     private void Sync(ObservableCollection<ItemCard> target, IEnumerable<ReviewItem> items)
     {
         target.Clear();
-        foreach (var item in items) target.Add(new ItemCard(item, Meta(item, withProject: false)) { IsSelected = item.Id == Current?.Id });
+        foreach (var item in items)
+            target.Add(new ItemCard(item, Meta(item, withProject: false)) { IsSelected = item.Id == Current?.Id, IsChecked = _checked.Contains(item.Id) });
     }
 
     internal string Meta(ReviewItem item, bool withProject = true)
@@ -303,7 +385,16 @@ public sealed partial class ItemCard(ReviewItem item, string meta) : ObservableO
         _ => FluentIcons.Common.Symbol.TextDescription,
     };
 
-    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsLit))] private bool _isSelected;
+
+    /// <summary>Picked with Shift or Ctrl, for Lưu / Đóng on several at once.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsLit), nameof(IsPlain))] private bool _isChecked;
+
+    /// <summary>The card shows the strong stroke: the open one, or a picked one.</summary>
+    public bool IsLit => IsSelected || IsChecked;
+
+    /// <summary>Its kind icon (a picked card shows a tick instead).</summary>
+    public bool IsPlain => !IsChecked;
 }
 
 public enum ReviewTabKind
@@ -475,7 +566,10 @@ public sealed partial class ItemModel : ObservableObject
     /// <summary>The small button's words.</summary>
     public string AskButton => IsAnswered ? "Đã trả lời" : Questions.Count > 1 ? $"Claude hỏi · {Questions.Count}" : "Claude hỏi";
 
-    public string AnsweredAt => Item.Answer is { } a ? $"Anh đã trả lời lúc {_page.When(a.At)}. Lời nhắn đã chép vào clipboard: dán vào session Claude để Claude làm tiếp (nút chép ở trên chép lại). Khi Claude gửi lại, bản này cập nhật tại chỗ." : "";
+    public string AnsweredAt => Item.Answer is { } a ? $"Anh đã trả lời lúc {_page.When(a.At)}. Session đang chờ thì Claude nhận ngay; nếu không, dán lời nhắn (nút chép ở trên) vào session. Khi Claude gửi lại, bản này cập nhật tại chỗ." : "";
+
+    /// <summary>An agent waits for this item's answer now (it reaches it by itself).</summary>
+    public bool IsAwaited => _page.IsAwaited?.Invoke(Item) == true;
 
     public IReadOnlyList<string> History => Item.History
         .Select((a, i) => $"Lần {i + 1} · {_page.When(a.At)}: {a}")
