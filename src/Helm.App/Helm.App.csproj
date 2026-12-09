@@ -21,6 +21,8 @@
     <PackageReference Include="Serilog.Extensions.Hosting" Version="8.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
     <PackageReference Include="Velopack" Version="1.2.158" />
+    <!-- Web pages lent to tool packages (SDK 1.3 IToolWebView); the same runtime the SSH terminal uses. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
   </ItemGroup>
 
   <ItemGroup>

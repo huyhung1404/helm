@@ -22,6 +22,7 @@ internal static class PackagedTools
     {
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         services.AddSingleton<WindowsToolShell>();
+        services.AddSingleton<ToolWindowHost>();
         services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
         // Home and General show a packaged tool with its own icon (the built-in ones have theirs in Helm.ToolIcons).
         services.AddSingleton<Helm.Home.IToolIcons>(sp => new PackageAwareToolIcons(sp));
@@ -72,12 +73,21 @@ internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : H
 }
 
 /// <summary>
-/// IToolShell on Windows: the corner card, the UI thread, the shell's tabs. The shell's services are looked up when
-/// used, not when this is made: a tool can be made while Helm starts (its MCP provider, on a background thread),
-/// before the tray and the shell exist.
+/// IToolShell on Windows: the corner card, the UI thread, the shell's tabs; and what SDK 1.3 lends (windows of a
+/// tool's own, web pages through WebView2). The shell's services are looked up when used, not when this is made: a tool
+/// can be made while Helm starts (its MCP provider, on a background thread), before the tray and the shell exist.
 /// </summary>
-internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
+internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell, IToolPlatform
 {
+    private readonly Lazy<bool> _webView = new(ToolWebPageHost.IsAvailable);
+
+    public IToolWindowHost? Windows => services.GetRequiredService<ToolWindowHost>();
+
+    public Func<Helm.Sdk.Shell.ToolWebPage, Control>? WebView => _webView.Value
+        ? page => ToolWebPageHost.Create(page, Path.Combine(services.GetRequiredService<HelmPaths>().Root, "cache", "tools", "webview2"),
+            services.GetRequiredService<ILoggerFactory>().CreateLogger("Helm.Tools.WebPage"))
+        : null;
+
     public void Notify(string title, string message) => services.GetRequiredService<IUserNotifications>().Show(title, message);
 
     public void Post(Action action)

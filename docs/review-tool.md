@@ -274,7 +274,7 @@ A package may not ship native code, has no folder of its own and cannot sync fil
 
 | Phase | Content |
 |---|---|
-| **P0** | SDK 1.3 (the five additions), core release |
+| **P0** | SDK 1.3 (the five additions), core release. **Built 2026-12-09** (docs/tool-packages.md, "SDK 1.3"); not released |
 | **P1** | Review 0.1 (PC): inbox watcher + import (front matter, link checks, move), store, 7-day sweep, answer file, `review_wait`/`review_list`, the tab (report, pictures, viewer, HTML, text files, answer bar, Lưu/Đóng, Mở thư mục), Gallery, tests, the `helm-review` skill (draft on Skill Hub) |
 | **P1.5** | Saved items sync between PCs (`review.saved` + blobs), files downloaded on open |
 | **P2** | A comment on a picture or a spot in it (goes back to Claude with the answer); two pictures side by side (before/after); plan approval step by step (✓/✗/note per step); more kinds: GIF/video, diff, CSV as a table |

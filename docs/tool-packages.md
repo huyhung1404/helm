@@ -454,3 +454,20 @@ under tools/ or samples/), with its packages (`helm-toolpack index-remove`, `Too
 such a tool keep it until it is removed there (⋯ → Remove…). The Hello sample (samples/Helm.Tools.Hello) was removed
 this way with Helm Keyboard 0.1.4; the notes above that mention it are history.
 
+## SDK 1.3 (2026-12-09, `feat/review-tool`): what Review needs
+
+Five additions, each a new type in the tool's services (add-only: no existing member changed):
+
+| Type | What a tool gets |
+|---|---|
+| `IToolStorage` | A folder of its own on this device (`settings/<id>/files`; developer mode: `dev/<id>/files`), never synced. |
+| `IToolBlobs`, `ToolBlob`, `ToolCollectionOptions.BlobReferences` | Large synced files on Helm's blob store (as Vault's documents): a record is sent after its files, a file no record names is collected. Developer mode: new files stay in the fork's own store (`SyncFork.Blobs`, never uploaded); files of copied records are read from the real store. |
+| `IToolNavigation` | `Show(argument)`: the tool's tab in front (Helm brought up), then `Requested(argument)` for its view model. |
+| `IToolWindows` | Windows of the tool's own on a PC (`ToolWindowHost`: Helm's icon and theme, size and place remembered per tool and kind in `settings/tool-windows.json`); one per key; all close when the tool is turned off, removed or reloaded. A phone: `IsSupported` false. |
+| `IToolWebView` | A page from a folder: WebView2 (`Helm.App/Hosting/ToolWebPageHost.cs`) or Android's WebView, served at `https://tool-page.helm/` by `ToolWebFiles` (only files inside the folder, never through a junction or link; Helm runs elevated). No network unless `AllowNetwork`; links leave for the browser; no dev tools, downloads, pop-ups, permissions or host objects. `IsSupported` false without the WebView2 runtime. |
+
+The platform lends windows and web views through `IToolPlatform` (implemented by `WindowsToolShell` and
+`AndroidToolShell`). Tests: `tests/Helm.Tests/Tools/ToolSdk13Tests.cs`. Not checked by hand yet: a real window and a
+real WebView2 page from a tool in developer mode (comes with Review P1); Android was not built on this PC (no
+workload): CI builds it. Note: CI has no API-compat check of `Helm.Sdk` yet (§1 says it should).
+

@@ -34,6 +34,9 @@ public sealed class ToolInstance : IDisposable
 
     public string Version { get; }
 
+    private IToolShell? _shell;
+    private ToolWindows? _windows;
+
     public bool IsDevelopment { get; }
 
     public ToolLoadContext LoadContext { get; }
@@ -81,18 +84,30 @@ public sealed class ToolInstance : IDisposable
         var paths = host.GetRequiredService<HelmPaths>();
         var loggers = host.GetRequiredService<ILoggerFactory>();
         string settingsDir;
+        string storageDir;
         SyncEngine engine;
+        ToolBlobs? blobs;
+        var realBlobs = host.GetService<BlobStore>();
         if (IsDevelopment)
         {
             var forks = host.GetRequiredService<ToolForks>();
-            engine = forks.Get(Info).Engine;
+            var fork = forks.Get(Info);
+            engine = fork.Engine;
             settingsDir = forks.SettingsDirectory(Info.Id);
+            storageDir = Path.Combine(forks.Directory(Info.Id), "files");
+            // New files stay in the fork; files of copied records are read from the real store.
+            blobs = new ToolBlobs(fork.Blobs, realBlobs);
         }
         else
         {
             engine = host.GetRequiredService<SyncEngine>();
             settingsDir = paths.ModuleDataDirectory(Info.Id);
+            storageDir = Path.Combine(settingsDir, "files");
+            blobs = realBlobs is null ? null : new ToolBlobs(realBlobs);
         }
+        var platformParts = shell as IToolPlatform;
+        _shell = shell;
+        _windows = new ToolWindows(Info.Id, platformParts?.Windows);
         var data = _data = new ToolData(Info, engine, loggers);
         _context = new ToolContext(Info, data, new ToolSettings(settingsDir), new ToolMcp(Info), shell, platform, IsDevelopment, IsDevelopment ? "dev" : Version);
 
@@ -106,6 +121,12 @@ public sealed class ToolInstance : IDisposable
         services.AddSingleton(_context.Mcp);
         services.AddSingleton(shell);
         services.AddSingleton<IToolFiles>(new ToolFiles(LoadContext.Directory));
+        // SDK 1.3
+        services.AddSingleton<Sdk.Data.IToolStorage>(new ToolStorage(storageDir));
+        if (blobs is not null) services.AddSingleton<Sdk.Data.IToolBlobs>(blobs);
+        services.AddSingleton<Sdk.Shell.IToolNavigation>(new ToolNavigation(Info.Id, shell));
+        services.AddSingleton<Sdk.Shell.IToolWindows>(_windows);
+        services.AddSingleton<Sdk.Shell.IToolWebView>(new ToolWebView(platformParts?.WebView));
         _tool.ConfigureServices(services, _context);
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
@@ -197,6 +218,9 @@ public sealed class ToolInstance : IDisposable
         // Background work holds hooks and threads: it stops before the tool's services and load context go.
         if (_background is not null && !StopBackgroundAsync().Wait(TimeSpan.FromSeconds(5)))
             _background = null;
+        // The tool's windows show its controls: they go before its load context does.
+        if (_windows is { } windows && _shell is { } shell) shell.Post(windows.CloseAll);
+        _windows = null;
         _services?.Dispose();
         _services = null;
         _data?.Dispose();

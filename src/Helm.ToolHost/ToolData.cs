@@ -41,6 +41,7 @@ internal sealed class ToolData(ToolInfo info, SyncEngine engine, ILoggerFactory 
         Migrate = options.Migrate,
         GuardDeletions = options.GuardDeletions,
         Urgent = options.Urgent,
+        BlobReferences = options.BlobReferences,
     };
 
     private sealed class ToolCollection<T>(SyncedCollection<T> inner) : IToolCollection<T>, IDisposable where T : class

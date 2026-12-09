@@ -66,11 +66,17 @@ internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : A
 }
 
 /// <summary>
-/// IToolShell on Android: a system notification (channel "Tools"), the UI thread, the drawer's pages. Services are looked
+/// IToolShell on Android: a system notification (channel "Tools"), the UI thread, the drawer's pages, web pages (SDK
+/// 1.3; no windows on a phone). Services are looked
 /// up when used, not when this is made (a tool may start while Helm starts).
 /// </summary>
-internal sealed class AndroidToolShell(IServiceProvider services, ILogger<AndroidToolShell> logger) : IToolShell
+internal sealed class AndroidToolShell(IServiceProvider services, ILogger<AndroidToolShell> logger) : IToolShell, IToolPlatform
 {
+    /// <summary>A phone has no windows of a tool's own (SDK 1.3: IsSupported false).</summary>
+    public IToolWindowHost? Windows => null;
+
+    public Func<ToolWebPage, Control>? WebView => page => new ToolWebPageHost(page);
+
     private const string ChannelId = "tools";
     private int _next;
 
