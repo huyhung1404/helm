@@ -21,7 +21,6 @@ public class NavGroupTests
         ["vault"] = ModuleGroup.SecurityAndServers,
         ["ssh"] = ModuleGroup.SecurityAndServers,
         ["window-zones"] = ModuleGroup.WindowsAndDesktop,
-        ["keyboard"] = ModuleGroup.WindowsAndDesktop,
         ["vocab"] = ModuleGroup.Learning,
     };
 
