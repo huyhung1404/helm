@@ -460,18 +460,18 @@ public sealed class WaterfallCanvas : Control
         else if (!row.Branch.IsMain) parts.Add(row.Branch.Name);
         parts.Add(FlowText.When(n.At));
         if (n.By != FlowAuthor.Me) parts.Add(FlowText.Author(n.By));
-        if (n.IsOpen) parts.Add(n.Kind == FlowKind.Question ? "waiting for an answer" : "not picked up yet");
+        if (n.IsOpen) parts.Add(n.Kind == FlowKind.Question ? "đang chờ trả lời" : "chưa làm tiếp");
         if (NewSince is { } since && n.At > since && n.By != FlowAuthor.Me) parts.Insert(0, "NEW");
         var line = string.Join(" · ", parts);
         IBrush brush = paint.Muted;
         if (row.IsDropEnd)
         {
-            line = $"Dropped: {row.Branch.Reason}";
+            line = $"Đã bỏ: {row.Branch.Reason}";
             brush = paint.Danger;
         }
         else if (row.IsBranchStart && row.Branch.Reopens is not null)
         {
-            line = $"Reopened · {row.Branch.ReopenReason}";
+            line = $"Mở lại · {row.Branch.ReopenReason}";
             brush = paint.Accent;
         }
         return new TextLayout(line, Regular, 12, brush, maxWidth: _textWidth, maxLines: 1, textTrimming: TextTrimming.CharacterEllipsis);

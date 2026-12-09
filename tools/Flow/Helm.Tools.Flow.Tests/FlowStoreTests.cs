@@ -108,7 +108,7 @@ public sealed class FlowStoreTests
         Assert.Equal("One CI, one Gallery", book.Node(decision)!.Body);
         Assert.Equal([repo], book.Node(decision)!.Considered);
         Assert.Equal(BranchState.Dropped, book.Branch(repo)!.State);
-        Assert.Equal("Not chosen: tools/ in Helm", book.Branch(repo)!.Reason);
+        Assert.Equal("Không chọn: tools/ in Helm", book.Branch(repo)!.Reason);
         Assert.True(book.Branch(folder)!.IsLive);
         Assert.Throws<FlowException>(() => _store.Decide(flow, "x", branchId: folder, considered: [folder]));
     }

@@ -37,13 +37,13 @@ public sealed class FlowViewTests(ITestOutputHelper output)
     {
         var (window, view, model) = Show(FlowDemoStage.Story);
 
-        Assert.Equal("Notes search that finds meaning", model.Title);
+        Assert.Equal("Tìm ghi chú theo ý nghĩa", model.Title);
         Assert.True(Find<ScrollViewer>(view, "NowPart").IsEffectivelyVisible);
         Assert.True(Find<Border>(view, "WaterfallPart").IsEffectivelyVisible);
-        Assert.True(Says(view, "2 NEW SINCE YOU LAST LOOKED"));
-        Assert.True(Says(view, "LIVE BRANCHES"));
+        Assert.True(Says(view, "2 MỤC MỚI TỪ LẦN XEM TRƯỚC"));
+        Assert.True(Says(view, "NHÁNH ĐANG CHẠY"));
         // Main first, then the most recently written branch: the reopened one.
-        Assert.Equal(["Main", "Sync the index", "Small local model"], model.NowBranches.Select(b => b.Name));
+        Assert.Equal(["Nhánh chính", "Đồng bộ chỉ mục", "Model nhỏ chạy trên máy"], model.NowBranches.Select(b => b.Name));
         var canvas = Find<WaterfallCanvas>(view, "Waterfall");
         Assert.Equal(model.Flow!.Nodes.Count, canvas.Layout.Rows.Count);
         window.Close();
@@ -69,7 +69,7 @@ public sealed class FlowViewTests(ITestOutputHelper output)
     public void Adding_by_hand_goes_to_the_end_of_the_chosen_branch()
     {
         var (window, _, model) = Show(FlowDemoStage.Story);
-        var side = model.LiveBranches.First(b => b.Name == "Small local model");
+        var side = model.LiveBranches.First(b => b.Name == "Model nhỏ chạy trên máy");
 
         model.PickKindCommand.Execute(model.Kinds.First(k => k.Kind == FlowKind.Idea));
         model.NewBranch = side;
@@ -108,10 +108,13 @@ public sealed class FlowViewTests(ITestOutputHelper output)
 
         model.Query = "ocr";
         Assert.Equal(3, model.Hits.Count);
-        Assert.Equal("1 of 3", model.SearchLine);
+        Assert.Equal("1/3", model.SearchLine);
         model.NextHitCommand.Execute(null);
-        Assert.Equal("2 of 3", model.SearchLine);
+        Assert.Equal("2/3", model.SearchLine);
         Assert.Equal(model.Hits[1].Id, model.FocusNode);
+        model.Query = "chi muc"; // Vietnamese typed without its marks still finds "chỉ mục"
+        Assert.NotEmpty(model.Hits);
+        Assert.All(model.Hits, n => Assert.Contains("chỉ mục", $"{n.Title} {n.Body}"));
         window.Close();
     }
 

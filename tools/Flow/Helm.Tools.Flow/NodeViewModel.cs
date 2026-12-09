@@ -60,25 +60,25 @@ public sealed partial class NodeViewModel : ObservableObject
 
     public bool HasBody => !string.IsNullOrWhiteSpace(Node.Body);
 
-    public string BranchName => Branch.IsMain ? "Main" : Branch.Name;
+    public string BranchName => Branch.IsMain ? FlowText.MainBranch : Branch.Name;
 
     public string Meta
     {
         get
         {
-            var parts = new List<string> { BranchName, FlowText.When(Node.At), $"by {FlowText.Author(Node.By)}" };
-            if (Node.IsEdited) parts.Add("edited");
+            var parts = new List<string> { BranchName, FlowText.When(Node.At), $"bởi {FlowText.Author(Node.By)}" };
+            if (Node.IsEdited) parts.Add("đã sửa");
             return string.Join(" · ", parts);
         }
     }
 
     public bool IsOpen => Node.IsOpen;
 
-    public string OpenLine => Node.Kind == FlowKind.Question ? "Waiting for an answer." : "Not picked up yet.";
+    public string OpenLine => Node.Kind == FlowKind.Question ? "Đang chờ trả lời." : "Chưa làm tiếp.";
 
     public bool HasAnswer => Node.IsResolved;
 
-    public string AnswerLine => Node.Answer is { Length: > 0 } a ? a : "Resolved.";
+    public string AnswerLine => Node.Answer is { Length: > 0 } a ? a : "Đã giải quyết.";
 
     public ObservableCollection<string> Considered { get; } = [];
 
@@ -86,19 +86,19 @@ public sealed partial class NodeViewModel : ObservableObject
 
     public bool IsDropped => Branch.State == BranchState.Dropped;
 
-    public string DroppedLine => $"'{Branch.Name}' was dropped: {Branch.Reason}";
+    public string DroppedLine => $"Đã bỏ '{Branch.Name}': {Branch.Reason}";
 
     public bool IsReopened => Branch.Reopens is not null;
 
-    public string ReopenedLine => $"Reopened: {Branch.ReopenReason}";
+    public string ReopenedLine => $"Mở lại: {Branch.ReopenReason}";
 
     public bool IsMerged => Branch.State == BranchState.Merged;
 
-    public string MergedLine => $"'{Branch.Name}' was merged into {(Flow.Branch(Branch.Into ?? "") is { } into ? (into.IsMain ? "Main" : into.Name) : "another branch")}.";
+    public string MergedLine => $"'{Branch.Name}' đã gộp vào {(Flow.Branch(Branch.Into ?? "") is { } into ? (into.IsMain ? FlowText.MainBranch : into.Name) : "một nhánh khác")}.";
 
     public bool HasSession => Node.Session is not null;
 
-    public string SessionLine => $"Written in session {Node.Session}";
+    public string SessionLine => $"Ghi trong phiên {Node.Session}";
 
     // ---- what can be done --------------------------------------------------------------------------------------
 
@@ -167,24 +167,24 @@ public sealed partial class NodeViewModel : ObservableObject
 
     public string FormPlaceholder => Form switch
     {
-        NodeForm.Branch => "The direction it tries (its name)",
-        NodeForm.Drop => "Why it is dropped",
-        NodeForm.Reopen => "What changed since it was dropped",
-        NodeForm.Resolve => Node.Kind == FlowKind.Question ? "The answer" : "What became of it",
-        NodeForm.Next => "The next step on this branch",
-        NodeForm.Merge => "What the merge brings together",
+        NodeForm.Branch => "Hướng nó thử (tên nhánh)",
+        NodeForm.Drop => "Vì sao bỏ",
+        NodeForm.Reopen => "Điều gì đã đổi từ lúc bỏ",
+        NodeForm.Resolve => Node.Kind == FlowKind.Question ? "Câu trả lời" : "Rồi nó ra sao",
+        NodeForm.Next => "Bước tiếp theo của nhánh này",
+        NodeForm.Merge => "Việc gộp này gom lại điều gì",
         _ => "",
     };
 
     public string FormAction => Form switch
     {
-        NodeForm.Edit => "Save",
-        NodeForm.Branch => "Start the branch",
-        NodeForm.Drop => "Drop it",
-        NodeForm.Merge => "Merge",
-        NodeForm.Reopen => "Reopen",
-        NodeForm.Resolve => "Resolve",
-        NodeForm.Next => "Save",
+        NodeForm.Edit => "Lưu",
+        NodeForm.Branch => "Tạo nhánh",
+        NodeForm.Drop => "Bỏ nhánh",
+        NodeForm.Merge => "Gộp",
+        NodeForm.Reopen => "Mở lại",
+        NodeForm.Resolve => "Giải quyết",
+        NodeForm.Next => "Lưu",
         _ => "",
     };
 
@@ -201,7 +201,7 @@ public sealed partial class NodeViewModel : ObservableObject
             EditBody = Node.Body ?? "";
         }
         if (Form == NodeForm.Next) FormText = Branch.Next ?? "";
-        if (Form == NodeForm.Merge) FormText = $"Merged '{Branch.Name}'";
+        if (Form == NodeForm.Merge) FormText = $"Đã gộp '{Branch.Name}'";
     }
 
     [RelayCommand]
@@ -228,7 +228,7 @@ public sealed partial class NodeViewModel : ObservableObject
                     _store.Drop(Branch.Id, FormText);
                     break;
                 case NodeForm.Merge:
-                    if (MergeTarget is null) throw new FlowException("Pick the branch it joins.");
+                    if (MergeTarget is null) throw new FlowException("Chọn nhánh để gộp vào.");
                     _store.Merge(Branch.Id, MergeTarget.Branch.Id, FormText, string.IsNullOrWhiteSpace(FormText2) ? null : FormText2);
                     break;
                 case NodeForm.Reopen:

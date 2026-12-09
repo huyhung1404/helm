@@ -107,14 +107,14 @@ public static class FlowKind
 
     public static string Label(string kind) => kind switch
     {
-        Start => "Start",
-        Work => "Done",
-        Idea => "Idea",
-        Talk => "Talk",
-        Decision => "Decision",
-        Question => "Question",
-        LeftOff => "Left off",
-        End => "End",
+        Start => "Bắt đầu",
+        Work => "Đã làm",
+        Idea => "Ý tưởng",
+        Talk => "Bàn bạc",
+        Decision => "Quyết định",
+        Question => "Câu hỏi",
+        LeftOff => "Đang dở",
+        End => "Kết thúc",
         _ => kind,
     };
 }

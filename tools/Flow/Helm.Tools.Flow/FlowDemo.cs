@@ -38,62 +38,62 @@ public static class FlowDemo
 
     private static void Story(FlowStore s, MemoryFlowSeen seen, Action<double> step, Func<DateTimeOffset> now)
     {
-        var other = s.CreateFlow("Budget app rewrite", "The old budget app is slow on the phone", ["Side project"]);
+        var other = s.CreateFlow("Viết lại app chi tiêu", "App chi tiêu cũ chạy chậm trên điện thoại", ["Dự án riêng"]);
         step(2);
-        s.AddNode(other, FlowKind.Work, "Measured: 1.8 s to open the month view");
+        s.AddNode(other, FlowKind.Work, "Đo được: mở màn hình tháng mất 1,8 giây");
         step(30);
 
-        var f = s.CreateFlow("Notes search that finds meaning", "Search only finds exact words; I want 'that thing about trains'", ["Notes"]);
+        var f = s.CreateFlow("Tìm ghi chú theo ý nghĩa", "Tìm kiếm chỉ khớp đúng từng chữ; mình muốn gõ 'cái vụ tàu hoả' là ra", ["Notes"]);
         var main = s.Book.Flow(f)!.MainBranch;
         step(1);
-        var talk = s.AddNode(f, FlowKind.Talk, "What counts as 'meaning' for a personal notes app", body: "Synonyms are not enough; whole ideas should match.");
+        var talk = s.AddNode(f, FlowKind.Talk, "Thế nào là 'ý nghĩa' với một app ghi chú cá nhân", body: "Từ đồng nghĩa là chưa đủ; cả ý phải khớp được.");
         step(3);
-        var idea = s.AddNode(f, FlowKind.Idea, "Embed every note on the device");
+        var idea = s.AddNode(f, FlowKind.Idea, "Tạo embedding cho mọi ghi chú ngay trên máy");
         step(2);
-        var (cloud, _) = s.Branch(f, idea, "Embed in the cloud", "Send notes to an embedding API", body: "Fast, but notes leave the device.");
+        var (cloud, _) = s.Branch(f, idea, "Embedding trên cloud", "Gửi ghi chú lên một API embedding", body: "Nhanh, nhưng ghi chú rời khỏi máy.");
         step(1);
-        var (local, _) = s.Branch(f, idea, "Small local model", "A 30 MB model that runs on the phone");
+        var (local, _) = s.Branch(f, idea, "Model nhỏ chạy trên máy", "Một model 30 MB chạy được trên điện thoại");
         step(5);
-        s.AddNode(f, FlowKind.Work, "Benchmarked the local model: 40 ms a note on the PC", branchId: local);
+        s.AddNode(f, FlowKind.Work, "Đo model trên máy: 40 ms mỗi ghi chú trên PC", branchId: local);
         step(4);
-        s.AddNode(f, FlowKind.Work, "Phone: 180 ms a note, fine in the background", branchId: local);
+        s.AddNode(f, FlowKind.Work, "Điện thoại: 180 ms mỗi ghi chú, chạy nền thì ổn", branchId: local);
         step(2);
-        var q = s.AddNode(f, FlowKind.Question, "Is 30 MB too much for the phone app?", branchId: local);
+        var q = s.AddNode(f, FlowKind.Question, "30 MB có quá nặng cho app điện thoại không?", branchId: local);
         step(6);
-        s.Resolve(q, "Fine: download it on first use, not in the app.");
+        s.Resolve(q, "Ổn: tải về lần đầu dùng, không gói trong app.");
         step(3);
-        s.Decide(f, "Embed on the device with the small model", "Notes never leave the device; speed is good enough.", branchId: main, considered: [cloud]);
+        s.Decide(f, "Tạo embedding trên máy bằng model nhỏ", "Ghi chú không bao giờ rời máy; tốc độ đủ dùng.", branchId: main, considered: [cloud]);
         step(8);
-        var (rank, _) = s.Branch(f, s.Book.Flow(f)!.Tail(main)!.Id, "Rank by recency too", "Mix how close and how recent");
+        var (rank, _) = s.Branch(f, s.Book.Flow(f)!.Tail(main)!.Id, "Xếp hạng theo độ mới nữa", "Trộn độ gần nghĩa với độ mới");
         step(2);
-        s.AddNode(f, FlowKind.Work, "Index built for 2,400 notes in 3 minutes");
+        s.AddNode(f, FlowKind.Work, "Đã dựng chỉ mục cho 2.400 ghi chú trong 3 phút");
         step(5);
-        s.AddNode(f, FlowKind.Work, "Tried recency weight 0.2", branchId: rank);
+        s.AddNode(f, FlowKind.Work, "Thử trọng số độ mới 0,2", branchId: rank);
         step(1);
-        s.Merge(rank, main, "Search ranks by meaning, then recency", body: "Weight 0.2 kept old but exact notes on top.");
+        s.Merge(rank, main, "Tìm kiếm xếp theo ý nghĩa, rồi tới độ mới", body: "Trọng số 0,2 vẫn giữ ghi chú cũ mà đúng ý ở trên cùng.");
         step(20);
-        var (sync, _) = s.Branch(f, s.Book.Flow(f)!.Tail(main)!.Id, "Sync the index", "Share the index between devices");
+        var (sync, _) = s.Branch(f, s.Book.Flow(f)!.Tail(main)!.Id, "Đồng bộ chỉ mục", "Dùng chung chỉ mục giữa các máy");
         step(2);
-        s.Drop(sync, "Each device builds its own in minutes; syncing it costs more than it saves");
+        s.Drop(sync, "Mỗi máy tự dựng trong vài phút; đồng bộ tốn hơn phần tiết kiệm được");
         step(10);
-        s.AddNode(f, FlowKind.Talk, "Results feel right; misses are notes with only a picture");
+        s.AddNode(f, FlowKind.Talk, "Kết quả thấy đúng; chỉ trượt những ghi chú toàn ảnh");
         step(30);
-        s.Reopen(sync, "A new phone takes 20 minutes to index; sharing would skip that");
+        s.Reopen(sync, "Điện thoại mới mất 20 phút để dựng chỉ mục; dùng chung thì bỏ được bước đó");
         step(4);
-        s.EditBranch(main, next: "Read the text in pictures before embedding");
-        s.AddNode(f, FlowKind.LeftOff, "Thinking about OCR: on device, or only for new pictures?");
+        s.EditBranch(main, next: "Đọc chữ trong ảnh trước khi tạo embedding");
+        s.AddNode(f, FlowKind.LeftOff, "Đang nghĩ về OCR: chạy trên máy, hay chỉ cho ảnh mới?");
         step(3);
         seen.Seen(f, now());
         step(5);
-        s.AddNode(f, FlowKind.Work, "Read the OCR options: two run on the phone", by: FlowAuthor.Claude, session: "a1b2c3");
+        s.AddNode(f, FlowKind.Work, "Đã xem các lựa chọn OCR: có hai cái chạy được trên điện thoại", by: FlowAuthor.Claude, session: "a1b2c3");
         step(1);
-        s.AddNode(f, FlowKind.Question, "OCR every old picture now, or only new ones?", body: "Old pictures: about 900, an hour of background work on the phone.",
+        s.AddNode(f, FlowKind.Question, "OCR hết ảnh cũ bây giờ, hay chỉ ảnh mới?", body: "Ảnh cũ khoảng 900 tấm, mất chừng một giờ chạy nền trên điện thoại.",
             by: FlowAuthor.Claude, session: "a1b2c3");
     }
 
     private static void Big(FlowStore s, Action<double> step, int nodes)
     {
-        var f = s.CreateFlow("A long road", "Months of work on one problem", ["Demo"]);
+        var f = s.CreateFlow("Một chặng đường dài", "Mấy tháng trời cho một vấn đề", ["Demo"]);
         var main = s.Book.Flow(f)!.MainBranch;
         var random = new Random(7);
         var live = new List<string>();
@@ -107,24 +107,24 @@ public static class FlowDemo
             if (roll < 6 && live.Count < 4)
             {
                 var from = book.Tail(main)!.Id;
-                var (b, _) = s.Branch(f, from, $"Try {count}", $"An idea to try ({count})");
+                var (b, _) = s.Branch(f, from, $"Thử {count}", $"Một ý cần thử ({count})");
                 live.Add(b);
             }
             else if (roll < 10 && live.Count > 0)
             {
                 var b = live[random.Next(live.Count)];
                 live.Remove(b);
-                if (random.Next(2) == 0) s.Merge(b, main, $"Merged try ({count})");
-                else s.Drop(b, $"Did not hold up ({count})");
+                if (random.Next(2) == 0) s.Merge(b, main, $"Đã gộp lần thử ({count})");
+                else s.Drop(b, $"Không trụ được ({count})");
             }
             else if (roll < 14)
             {
-                s.Decide(f, $"Decided step {count}", "Because it was simpler");
+                s.Decide(f, $"Chốt bước {count}", "Vì nó đơn giản hơn");
             }
             else
             {
                 var branch = live.Count > 0 && random.Next(3) == 0 ? live[random.Next(live.Count)] : main;
-                s.AddNode(f, kinds[random.Next(kinds.Length)], $"Step {count}: {Words(random)}", branchId: branch);
+                s.AddNode(f, kinds[random.Next(kinds.Length)], $"Bước {count}: {Words(random)}", branchId: branch);
             }
             count = s.Book.Flow(f)!.Nodes.Count;
         }
@@ -132,7 +132,7 @@ public static class FlowDemo
 
     private static string Words(Random random)
     {
-        string[] words = ["measured", "the", "sync", "layout", "phone", "cache", "index", "faster", "notes", "picked", "a", "lane", "model", "kept", "smaller"];
+        string[] words = ["đo", "lại", "đồng bộ", "bố cục", "điện thoại", "bộ nhớ đệm", "chỉ mục", "nhanh hơn", "ghi chú", "chọn", "một", "làn", "model", "giữ", "gọn hơn"];
         return string.Join(' ', Enumerable.Range(0, 4 + random.Next(6)).Select(_ => words[random.Next(words.Length)]));
     }
 }

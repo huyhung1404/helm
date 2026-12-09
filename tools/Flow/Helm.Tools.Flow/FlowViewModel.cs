@@ -21,8 +21,8 @@ public sealed partial class FlowCard(FlowItem flow) : ObservableObject
         {
             var live = Flow.Branches.Count(b => b.IsLive);
             var open = Flow.Nodes.Count(n => n.IsOpen);
-            var parts = new List<string> { Flow.IsDone ? $"done {FlowText.When(Flow.Updated)}" : live == 1 ? "1 branch" : $"{live} branches" };
-            if (open > 0) parts.Add(open == 1 ? "1 open" : $"{open} open");
+            var parts = new List<string> { Flow.IsDone ? $"xong {FlowText.When(Flow.Updated)}" : $"{live} nhánh" };
+            if (open > 0) parts.Add($"{open} đang mở");
             return string.Join(" · ", parts);
         }
     }
@@ -36,9 +36,9 @@ public sealed partial class FlowCard(FlowItem flow) : ObservableObject
 /// <summary>A live branch on Now.</summary>
 public sealed record NowBranch(FlowNowBranch Item)
 {
-    public string Name => Item.Branch.IsMain ? "Main" : Item.Branch.Name;
+    public string Name => Item.Branch.IsMain ? FlowText.MainBranch : Item.Branch.Name;
 
-    public string State => Item.Branch.State == BranchState.Paused ? "Paused" : Item.Nodes == 1 ? "1 node" : $"{Item.Nodes} nodes";
+    public string State => Item.Branch.State == BranchState.Paused ? "Tạm dừng" : $"{Item.Nodes} mốc";
 
     public string Last => Item.Tail is { } t ? $"{FlowKind.Label(t.Kind)}: {t.Title}" : "";
 
@@ -75,7 +75,7 @@ public sealed partial class KindOption(string kind) : ObservableObject
 /// <summary>A branch to pick (where a node goes, what a branch merges into).</summary>
 public sealed record BranchOption(FlowBranch Branch)
 {
-    public string Name => Branch.IsMain ? "Main" : Branch.Name;
+    public string Name => Branch.IsMain ? FlowText.MainBranch : Branch.Name;
 
     public override string ToString() => Name;
 }
@@ -133,7 +133,7 @@ public sealed partial class FlowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TabTitle))]
     private bool _showDone;
 
-    public string TabTitle => ShowDone ? "Done" : "Active";
+    public string TabTitle => ShowDone ? "Đã xong" : "Đang làm";
 
     public string Title => Flow?.Title ?? "";
 
@@ -141,12 +141,12 @@ public sealed partial class FlowViewModel : ObservableObject
     {
         get
         {
-            if (Flow is not { } f) return ShowDone ? "No finished flows yet." : "";
+            if (Flow is not { } f) return ShowDone ? "Chưa có luồng nào xong." : "";
             var parts = new List<string>();
             if (f.Tags.Count > 0) parts.Add(string.Join(", ", f.Tags));
-            parts.Add($"{f.Nodes.Count} nodes");
-            parts.Add($"started {FlowText.When(f.Created)}");
-            if (f.IsDone) parts.Add("done");
+            parts.Add($"{f.Nodes.Count} mốc");
+            parts.Add($"bắt đầu {FlowText.When(f.Created)}");
+            if (f.IsDone) parts.Add("đã xong");
             return string.Join(" · ", parts);
         }
     }
@@ -158,8 +158,8 @@ public sealed partial class FlowViewModel : ObservableObject
             var active = _store.Book.Flows.Count(f => !f.IsDone);
             var open = _store.Book.Flows.Where(f => !f.IsDone).Sum(f => f.Nodes.Count(n => n.IsOpen));
             if (active == 0) return "";
-            var line = active == 1 ? "1 flow" : $"{active} flows";
-            return open == 0 ? line : $"{line} · {open} waiting for an answer";
+            var line = $"{active} luồng";
+            return open == 0 ? line : $"{line} · {open} chờ trả lời";
         }
     }
 
@@ -196,7 +196,7 @@ public sealed partial class FlowViewModel : ObservableObject
 
     private int _hit = -1;
 
-    public string SearchLine => Query.Trim().Length == 0 ? "" : Hits.Count == 0 ? "No match" : $"{_hit + 1} of {Hits.Count}";
+    public string SearchLine => Query.Trim().Length == 0 ? "" : Hits.Count == 0 ? "Không thấy" : $"{_hit + 1}/{Hits.Count}";
 
     /// <summary>The nodes on the way to the chosen one (the rest is faded); null: nothing chosen.</summary>
     [ObservableProperty]
@@ -221,7 +221,7 @@ public sealed partial class FlowViewModel : ObservableObject
 
     public bool HasDecisions => NowDecisions.Count > 0;
 
-    public string NewLine => NowNew.Count == 1 ? "1 new since you last looked" : $"{NowNew.Count} new since you last looked";
+    public string NewLine => $"{NowNew.Count} mục mới từ lần xem trước";
 
     // ---- adding by hand ----------------------------------------------------------------------------------------
 
@@ -246,16 +246,16 @@ public sealed partial class FlowViewModel : ObservableObject
     [ObservableProperty]
     private string _newFlowTags = "";
 
-    public string NewKindLabel => Kinds.FirstOrDefault(k => k.IsSelected)?.Label ?? "Done";
+    public string NewKindLabel => Kinds.FirstOrDefault(k => k.IsSelected)?.Label ?? "Đã làm";
 
     public string AddPlaceholder => (Kinds.FirstOrDefault(k => k.IsSelected)?.Kind ?? FlowKind.Work) switch
     {
-        FlowKind.Idea => "An idea — press Enter",
-        FlowKind.Talk => "What was talked through — press Enter",
-        FlowKind.Decision => "What was decided — press Enter",
-        FlowKind.Question => "A question still open — press Enter",
-        FlowKind.LeftOff => "Where your head was: thinking X, about to try Y — press Enter",
-        _ => "What got done — press Enter",
+        FlowKind.Idea => "Một ý tưởng — nhấn Enter",
+        FlowKind.Talk => "Đã bàn những gì — nhấn Enter",
+        FlowKind.Decision => "Đã chốt điều gì — nhấn Enter",
+        FlowKind.Question => "Một câu hỏi còn bỏ ngỏ — nhấn Enter",
+        FlowKind.LeftOff => "Đầu óc đang ở đâu: đang nghĩ X, sắp thử Y — nhấn Enter",
+        _ => "Đã làm được gì — nhấn Enter",
     };
 
     [RelayCommand]
@@ -437,7 +437,7 @@ public sealed partial class FlowViewModel : ObservableObject
         NowDecisions.Clear();
         if (flow is not null)
         {
-            string Name(FlowNode n) => flow.Branch(n.Branch) is { } b ? (b.IsMain ? "Main" : b.Name) : "";
+            string Name(FlowNode n) => flow.Branch(n.Branch) is { } b ? (b.IsMain ? FlowText.MainBranch : b.Name) : "";
             var now = FlowNow.Of(flow, _seenBefore);
             foreach (var b in now.Branches) NowBranches.Add(new NowBranch(b));
             foreach (var n in now.Open) NowOpen.Add(new NowNode(n, Name(n)));
@@ -495,19 +495,22 @@ public sealed partial class FlowViewModel : ObservableObject
 /// <summary>Short words for times and authors.</summary>
 public static class FlowText
 {
+    /// <summary>What the main branch is called on screen (its stored name stays "Main").</summary>
+    public const string MainBranch = "Nhánh chính";
+
     public static string When(DateTimeOffset at, DateTimeOffset? now = null)
     {
         var today = (now ?? DateTimeOffset.Now).Date;
         var day = at.ToLocalTime().Date;
         var time = at.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        if (day == today) return $"today {time}";
-        if (day == today.AddDays(-1)) return $"yesterday {time}";
-        return at.ToLocalTime().ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        if (day == today) return $"hôm nay {time}";
+        if (day == today.AddDays(-1)) return $"hôm qua {time}";
+        return at.ToLocalTime().ToString(day.Year == today.Year ? "d/M" : "d/M/yyyy", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static string Author(string by) => by switch
     {
-        FlowAuthor.Me => "you",
+        FlowAuthor.Me => "bạn",
         FlowAuthor.Claude => "Claude",
         _ => by,
     };

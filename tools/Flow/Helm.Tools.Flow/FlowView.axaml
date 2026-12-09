@@ -42,8 +42,8 @@
                                IsVisible="{Binding CountsLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Margin="0,0,12,0" />
                     <Border x:Name="StateTabs" Grid.Column="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left" IsVisible="{Binding HasFlows}">
                         <StackPanel Orientation="Horizontal" Spacing="2">
-                            <RadioButton Classes="seg" GroupName="FlowState" Content="Active" IsChecked="{Binding !ShowDone}" />
-                            <RadioButton Classes="seg" GroupName="FlowState" Content="Done" IsChecked="{Binding ShowDone}" />
+                            <RadioButton Classes="seg" GroupName="FlowState" Content="Đang làm" IsChecked="{Binding !ShowDone}" />
+                            <RadioButton Classes="seg" GroupName="FlowState" Content="Đã xong" IsChecked="{Binding ShowDone}" />
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -52,40 +52,40 @@
                 <Border Classes="glass hero enter" IsVisible="{Binding HasNoFlows}" Margin="0,28,0,0" Padding="28,26">
                     <StackPanel Spacing="18">
                         <StackPanel Spacing="6">
-                            <TextBlock Classes="eyebrow" Text="START HERE" />
-                            <TextBlock Text="Come back to any piece of work and know where it stands" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="eyebrow" Text="BẮT ĐẦU TỪ ĐÂY" />
+                            <TextBlock Text="Quay lại việc nào cũng biết ngay nó đang ở đâu" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                         </StackPanel>
                         <UniformGrid x:Name="FirstRunSteps" Columns="3">
                             <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="eyebrow" Text="1" />
-                                    <TextBlock Text="Start a flow" FontWeight="SemiBold" />
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="One per problem you are working through." />
+                                    <TextBlock Text="Mở một luồng" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Mỗi vấn đề đang giải quyết là một luồng." />
                                 </StackPanel>
                             </Border>
                             <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="eyebrow" Text="2" />
-                                    <TextBlock Text="Let it flow" FontWeight="SemiBold" />
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="What got done, ideas, decisions, branches you try. Claude writes too." />
+                                    <TextBlock Text="Cứ ghi theo dòng" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Việc đã làm, ý tưởng, quyết định, những nhánh đã thử. Claude cũng ghi vào." />
                                 </StackPanel>
                             </Border>
                             <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="eyebrow" Text="3" />
-                                    <TextBlock Text="Come back" FontWeight="SemiBold" />
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Now shows where you stopped; the waterfall shows how you got there." />
+                                    <TextBlock Text="Quay lại" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Hiện tại cho biết đang dừng ở đâu; Hành trình cho biết đã đi tới đó thế nào." />
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
                         <StackPanel Spacing="8">
-                            <TextBox Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="The problem, in a few words" AutomationProperties.Name="New flow's title" />
-                            <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="What started it (optional)" AutomationProperties.Name="What started it" />
-                            <TextBox Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Projects, comma separated: Helm, iKame (optional)" AutomationProperties.Name="Project tags" />
+                            <TextBox Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="Vấn đề, trong vài chữ" AutomationProperties.Name="Tên luồng mới" />
+                            <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="Điều gì khởi đầu nó (không bắt buộc)" AutomationProperties.Name="Điều gì khởi đầu nó" />
+                            <TextBox Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Dự án, cách nhau bằng dấu phẩy: Helm, iKame (không bắt buộc)" AutomationProperties.Name="Dự án" />
                         </StackPanel>
-                        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CreateFlowCommand}" AutomationProperties.Name="Start my first flow">
+                        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CreateFlowCommand}" AutomationProperties.Name="Mở luồng đầu tiên">
                             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                <TextBlock Text="Start my first flow" Foreground="{DynamicResource HelmPillForeground}" />
+                                <TextBlock Text="Mở luồng đầu tiên" Foreground="{DynamicResource HelmPillForeground}" />
                                 <ic:SymbolIcon Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
                             </StackPanel>
                         </Button>
@@ -119,8 +119,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Classes="ghost" MinHeight="56" Click="NewFlow_Click" IsVisible="{Binding !ShowDone}" AutomationProperties.Name="New flow">
-                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="14" /><TextBlock Text="New flow" /></StackPanel>
+                            <Button Classes="ghost" MinHeight="56" Click="NewFlow_Click" IsVisible="{Binding !ShowDone}" AutomationProperties.Name="Luồng mới">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Add" FontSize="14" /><TextBlock Text="Luồng mới" /></StackPanel>
                             </Button>
                         </StackPanel>
                     </ScrollViewer>
@@ -128,14 +128,14 @@
                     <!-- A new flow: its title, what started it, its projects -->
                     <Border x:Name="NewFlowBox" Classes="glass" Margin="0,8,0,0" IsVisible="False" core:Motion.EnterOnShow="True" core:Motion.FromTop="True">
                         <StackPanel Spacing="8">
-                            <TextBox x:Name="NewFlowTitle" Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="The problem, in a few words — press Enter"
-                                     AutomationProperties.Name="New flow's title">
+                            <TextBox x:Name="NewFlowTitle" Classes="glass" Text="{Binding NewFlowTitle}" PlaceholderText="Vấn đề, trong vài chữ — nhấn Enter"
+                                     AutomationProperties.Name="Tên luồng mới">
                                 <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CreateFlowCommand}" /></TextBox.KeyBindings>
                             </TextBox>
                             <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="8">
-                                <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="What started it (optional)" AutomationProperties.Name="What started it" />
-                                <TextBox Grid.Column="1" Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Projects (optional)" AutomationProperties.Name="Project tags" />
-                                <Button Grid.Column="2" Classes="pill" Content="Start" Command="{Binding CreateFlowCommand}" Click="Created_Click" />
+                                <TextBox Classes="glass" Text="{Binding NewFlowStart}" PlaceholderText="Điều gì khởi đầu nó (không bắt buộc)" AutomationProperties.Name="Điều gì khởi đầu nó" />
+                                <TextBox Grid.Column="1" Classes="glass" Text="{Binding NewFlowTags}" PlaceholderText="Dự án (không bắt buộc)" AutomationProperties.Name="Dự án" />
+                                <Button Grid.Column="2" Classes="pill" Content="Bắt đầu" Command="{Binding CreateFlowCommand}" Click="Created_Click" />
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -147,12 +147,12 @@
                             <TextBlock Classes="muted" FontSize="14" Margin="0,4,0,0" Text="{Binding Summary}" TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-                            <Button Classes="ghost" Command="{Binding CompleteFlowCommand}" IsVisible="{Binding CanWrite}" ToolTip.Tip="Finish this flow: it moves to Done and can be reopened"
-                                    AutomationProperties.Name="Finish this flow">
-                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="14" /><TextBlock Classes="label" Text="Finish" /></StackPanel>
+                            <Button Classes="ghost" Command="{Binding CompleteFlowCommand}" IsVisible="{Binding CanWrite}" ToolTip.Tip="Kết thúc luồng này: nó chuyển sang Đã xong và có thể mở lại"
+                                    AutomationProperties.Name="Kết thúc luồng này">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="14" /><TextBlock Classes="label" Text="Kết thúc" /></StackPanel>
                             </Button>
-                            <Button Classes="pill" Command="{Binding ReopenFlowCommand}" IsVisible="{Binding IsDone}" AutomationProperties.Name="Reopen this flow">
-                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" FontSize="14" Foreground="{DynamicResource HelmPillForeground}" /><TextBlock Text="Reopen" Foreground="{DynamicResource HelmPillForeground}" /></StackPanel>
+                            <Button Classes="pill" Command="{Binding ReopenFlowCommand}" IsVisible="{Binding IsDone}" AutomationProperties.Name="Mở lại luồng này">
+                                <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ArrowUndo" FontSize="14" Foreground="{DynamicResource HelmPillForeground}" /><TextBlock Text="Mở lại" Foreground="{DynamicResource HelmPillForeground}" /></StackPanel>
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -164,8 +164,8 @@
             <!-- A phone: Now and the waterfall take turns -->
             <Border x:Name="PhoneTabs" Grid.Row="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left" Margin="0,0,0,10" IsVisible="False">
                 <StackPanel Orientation="Horizontal" Spacing="2">
-                    <RadioButton x:Name="NowTab" Classes="seg" GroupName="FlowPart" Content="Now" IsChecked="True" IsCheckedChanged="Part_Changed" />
-                    <RadioButton x:Name="WaterfallTab" Classes="seg" GroupName="FlowPart" Content="Waterfall" IsCheckedChanged="Part_Changed" />
+                    <RadioButton x:Name="NowTab" Classes="seg" GroupName="FlowPart" Content="Hiện tại" IsChecked="True" IsCheckedChanged="Part_Changed" />
+                    <RadioButton x:Name="WaterfallTab" Classes="seg" GroupName="FlowPart" Content="Hành trình" IsCheckedChanged="Part_Changed" />
                 </StackPanel>
             </Border>
 
@@ -192,15 +192,15 @@
                                 </ItemsControl>
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBox x:Name="AddBox" Classes="bare" Text="{Binding NewText}" PlaceholderText="{Binding AddPlaceholder}" TextWrapping="Wrap"
-                                             VerticalAlignment="Center" AutomationProperties.Name="Add to the flow">
+                                             VerticalAlignment="Center" AutomationProperties.Name="Thêm vào luồng">
                                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /></TextBox.KeyBindings>
                                     </TextBox>
-                                    <Button Grid.Column="1" Classes="pill" Width="40" Height="40" MinHeight="40" Padding="0" Command="{Binding AddCommand}" AutomationProperties.Name="Add">
+                                    <Button Grid.Column="1" Classes="pill" Width="40" Height="40" MinHeight="40" Padding="0" Command="{Binding AddCommand}" AutomationProperties.Name="Thêm">
                                         <ic:SymbolIcon Symbol="Add" FontSize="18" Foreground="{DynamicResource HelmPillForeground}" />
                                     </Button>
                                 </Grid>
                                 <ComboBox Classes="glass" HorizontalAlignment="Stretch" ItemsSource="{Binding LiveBranches}" SelectedItem="{Binding NewBranch}"
-                                          IsVisible="{Binding HasManyBranches}" AutomationProperties.Name="On which branch" />
+                                          IsVisible="{Binding HasManyBranches}" AutomationProperties.Name="Vào nhánh nào" />
                             </StackPanel>
                         </Border>
 
@@ -212,7 +212,7 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Classes="eyebrow section" Text="LIVE BRANCHES" />
+                        <TextBlock Classes="eyebrow section" Text="NHÁNH ĐANG CHẠY" />
                         <ItemsControl ItemsSource="{Binding NowBranches}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="vm:NowBranch">
@@ -235,10 +235,10 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <TextBlock Classes="eyebrow section" Text="WAITING FOR AN ANSWER" IsVisible="{Binding HasOpen}" />
+                        <TextBlock Classes="eyebrow section" Text="ĐANG CHỜ TRẢ LỜI" IsVisible="{Binding HasOpen}" />
                         <ItemsControl ItemsSource="{Binding NowOpen}" IsVisible="{Binding HasOpen}" />
 
-                        <TextBlock Classes="eyebrow section" Text="LATEST DECISIONS" IsVisible="{Binding HasDecisions}" />
+                        <TextBlock Classes="eyebrow section" Text="QUYẾT ĐỊNH GẦN ĐÂY" IsVisible="{Binding HasDecisions}" />
                         <ItemsControl ItemsSource="{Binding NowDecisions}" IsVisible="{Binding HasDecisions}" />
                     </StackPanel>
                 </ScrollViewer>
@@ -250,40 +250,40 @@
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                 <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
                                     <StackPanel Orientation="Horizontal" Spacing="2">
-                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Full" IsChecked="{Binding !IsSkeleton}" ToolTip.Tip="Every node" />
-                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Skeleton" IsChecked="{Binding IsSkeleton}"
-                                                     ToolTip.Tip="Only the backbone: forks, merges, decisions, dropped branches" />
+                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Đầy đủ" IsChecked="{Binding !IsSkeleton}" ToolTip.Tip="Mọi mốc" />
+                                        <RadioButton Classes="seg" GroupName="FlowLevel" Content="Bộ khung" IsChecked="{Binding IsSkeleton}"
+                                                     ToolTip.Tip="Chỉ phần xương sống: rẽ nhánh, gộp, quyết định, nhánh đã bỏ" />
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Classes="glass" Padding="10,0,6,0" CornerRadius="10" BoxShadow="">
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="4">
                                         <ic:SymbolIcon Symbol="Search" FontSize="14" Foreground="{DynamicResource HelmSecondaryText}" VerticalAlignment="Center" />
-                                        <TextBox Grid.Column="1" Classes="bare" core:TypingText.Text="{Binding Query}" PlaceholderText="Find in this flow" VerticalAlignment="Center"
-                                                 AutomationProperties.Name="Find in this flow">
+                                        <TextBox Grid.Column="1" Classes="bare" core:TypingText.Text="{Binding Query}" PlaceholderText="Tìm trong luồng này" VerticalAlignment="Center"
+                                                 AutomationProperties.Name="Tìm trong luồng này">
                                             <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding NextHitCommand}" /></TextBox.KeyBindings>
                                         </TextBox>
                                         <TextBlock Grid.Column="2" Text="{Binding SearchLine}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
-                                        <Button Grid.Column="3" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding PreviousHitCommand}" AutomationProperties.Name="Previous match"
+                                        <Button Grid.Column="3" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding PreviousHitCommand}" AutomationProperties.Name="Kết quả trước"
                                                 IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronUp" FontSize="12" /></Button>
-                                        <Button Grid.Column="4" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding NextHitCommand}" AutomationProperties.Name="Next match"
+                                        <Button Grid.Column="4" Classes="flat" Width="32" Height="32" Padding="0" Command="{Binding NextHitCommand}" AutomationProperties.Name="Kết quả sau"
                                                 IsVisible="{Binding SearchLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><ic:SymbolIcon Symbol="ChevronDown" FontSize="12" /></Button>
                                     </Grid>
                                 </Border>
                             </Grid>
                             <WrapPanel>
-                                <ToggleButton x:Name="DecisionsFilter" Classes="chip" Content="Decisions" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Only decisions" />
-                                <ToggleButton x:Name="DroppedFilter" Classes="chip" Content="Dropped" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Only the branches set aside, with why" />
-                                <ToggleButton x:Name="OpenFilter" Classes="chip" Content="Open" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
-                                              ToolTip.Tip="Only open questions and left-off thoughts" />
+                                <ToggleButton x:Name="DecisionsFilter" Classes="chip" Content="Quyết định" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Chỉ các quyết định" />
+                                <ToggleButton x:Name="DroppedFilter" Classes="chip" Content="Đã bỏ" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Chỉ các nhánh đã gác lại, kèm lý do" />
+                                <ToggleButton x:Name="OpenFilter" Classes="chip" Content="Còn mở" MinHeight="30" Padding="10,4" Margin="0,0,6,0" Click="Filter_Click"
+                                              ToolTip.Tip="Chỉ câu hỏi còn mở và chỗ đang dở" />
                                 <Button Classes="chip" MinHeight="30" Padding="10,4" Command="{Binding ClearPathCommand}" IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                        Content="Show all again" AutomationProperties.Name="Show all again" />
+                                        Content="Hiện lại tất cả" AutomationProperties.Name="Hiện lại tất cả" />
                             </WrapPanel>
                         </StackPanel>
                         <ScrollViewer x:Name="WaterfallScroller" Grid.Row="1" Padding="0,0,14,0" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True">
                             <vm:WaterfallCanvas x:Name="Waterfall" Layout="{Binding Layout}" Path="{Binding Path}" FocusNode="{Binding FocusNode, Mode=TwoWay}"
-                                                Hits="{Binding Hits}" NewSince="{Binding NewSince}" AutomationProperties.Name="The flow's waterfall" />
+                                                Hits="{Binding Hits}" NewSince="{Binding NewSince}" AutomationProperties.Name="Hành trình của luồng" />
                         </ScrollViewer>
                     </Grid>
                 </Border>

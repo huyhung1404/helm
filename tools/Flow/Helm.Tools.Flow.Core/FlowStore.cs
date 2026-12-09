@@ -68,7 +68,7 @@ public sealed class FlowStore
     /// <returns>The flow's id.</returns>
     public string CreateFlow(string title, string? start = null, IReadOnlyList<string>? tags = null, string by = FlowAuthor.Me, string? session = null)
     {
-        title = Required(title, "A flow needs a title: the problem it is about.");
+        title = Required(title, "Luồng cần một tên: vấn đề nó nói về.");
         var flow = NewId();
         var main = NewId();
         var at = _now();
@@ -85,7 +85,7 @@ public sealed class FlowStore
     public void EditFlow(string flowId, string? title = null, IReadOnlyList<string>? tags = null, string by = FlowAuthor.Me)
     {
         var flow = FlowOf(flowId);
-        if (title is not null) Required(title, "A flow needs a title.");
+        if (title is not null) Required(title, "Luồng cần một tên.");
         Write(new FlowEvent { Type = FlowEventType.FlowEdited, Flow = flow.Id, Id = flow.Id, Title = title?.Trim(), Tags = tags is null ? null : Clean(tags), At = _now(), By = by });
     }
 
@@ -93,13 +93,13 @@ public sealed class FlowStore
     public string Complete(string flowId, string? summary = null, string by = FlowAuthor.Me, string? session = null)
     {
         var flow = FlowOf(flowId);
-        if (flow.IsDone) throw new FlowException("This flow is already done.");
+        if (flow.IsDone) throw new FlowException("Luồng này đã xong rồi.");
         var at = _now();
         var end = NewId();
         Write(new FlowEvent
         {
             Type = FlowEventType.NodeAdded, Flow = flow.Id, Id = end, Branch = flow.MainBranch, Kind = FlowKind.End, At = at, By = by, Session = session,
-            Title = string.IsNullOrWhiteSpace(summary) ? "Done" : summary.Trim(), Parents = Tail(flow, flow.MainBranch),
+            Title = string.IsNullOrWhiteSpace(summary) ? "Xong" : summary.Trim(), Parents = Tail(flow, flow.MainBranch),
         });
         Write(new FlowEvent { Type = FlowEventType.FlowStateChanged, Flow = flow.Id, Id = flow.Id, State = FlowState.Done, At = at, By = by });
         return end;
@@ -109,7 +109,7 @@ public sealed class FlowStore
     public void ReopenFlow(string flowId, string by = FlowAuthor.Me)
     {
         var flow = FlowOf(flowId);
-        if (!flow.IsDone) throw new FlowException("This flow is not done.");
+        if (!flow.IsDone) throw new FlowException("Luồng này chưa xong.");
         Write(new FlowEvent { Type = FlowEventType.FlowStateChanged, Flow = flow.Id, Id = flow.Id, State = FlowState.Active, At = _now(), By = by });
     }
 
@@ -123,8 +123,8 @@ public sealed class FlowStore
         IReadOnlyList<string>? links = null, string by = FlowAuthor.Me, string? session = null)
     {
         var flow = OpenFlow(flowId);
-        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Unknown kind '{kind}'. One of: {string.Join(", ", FlowKind.Addable)}.");
-        title = Required(title, "A node needs a title: one line that says what happened.");
+        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Không có loại '{kind}'. Chọn một trong: {string.Join(", ", FlowKind.Addable)}.");
+        title = Required(title, "Mốc cần một tiêu đề: một dòng nói chuyện gì đã xảy ra.");
         var branch = LiveBranch(flow, branchId ?? flow.MainBranch);
         List<string>? parents = Tail(flow, branch.Id);
         if (after is not null)
@@ -143,8 +143,8 @@ public sealed class FlowStore
 
     public void EditNode(string nodeId, string? title = null, string? body = null, IReadOnlyList<string>? links = null, string by = FlowAuthor.Me)
     {
-        var node = Book.Node(nodeId) ?? throw new FlowException("No such node.");
-        if (title is not null) Required(title, "A node needs a title.");
+        var node = Book.Node(nodeId) ?? throw new FlowException("Không có mốc này.");
+        if (title is not null) Required(title, "Mốc cần một tiêu đề.");
         Write(new FlowEvent
         {
             Type = FlowEventType.NodeEdited, Flow = node.Flow, Id = node.Id, Title = title?.Trim(), Body = body?.Trim(),
@@ -155,9 +155,9 @@ public sealed class FlowStore
     /// <summary>Answers a question, or closes a left-off thought (what became of it).</summary>
     public void Resolve(string nodeId, string? answer = null, string by = FlowAuthor.Me)
     {
-        var node = Book.Node(nodeId) ?? throw new FlowException("No such node.");
-        if (!FlowKind.IsOpenable(node.Kind)) throw new FlowException("Only a question or a left-off thought is resolved.");
-        if (node.IsResolved) throw new FlowException("It is already resolved.");
+        var node = Book.Node(nodeId) ?? throw new FlowException("Không có mốc này.");
+        if (!FlowKind.IsOpenable(node.Kind)) throw new FlowException("Chỉ giải quyết được câu hỏi hoặc chỗ đang dở.");
+        if (node.IsResolved) throw new FlowException("Đã giải quyết rồi.");
         Write(new FlowEvent { Type = FlowEventType.NodeResolved, Flow = node.Flow, Id = node.Id, Reason = Trim(answer), At = _now(), By = by });
     }
 
@@ -173,10 +173,10 @@ public sealed class FlowStore
         var others = (considered ?? []).Distinct().ToList();
         foreach (var other in others)
         {
-            if (other == branch.Id) throw new FlowException("A decision cannot set aside its own branch.");
-            if (flow.Branch(other) is null) throw new FlowException("A considered branch is not in this flow.");
+            if (other == branch.Id) throw new FlowException("Quyết định không thể gác lại chính nhánh của nó.");
+            if (flow.Branch(other) is null) throw new FlowException("Một nhánh được cân nhắc không thuộc luồng này.");
         }
-        title = Required(title, "A decision needs what was chosen.");
+        title = Required(title, "Quyết định cần ghi đã chọn gì.");
         var at = _now();
         var id = NewId();
         Write(new FlowEvent
@@ -186,7 +186,7 @@ public sealed class FlowStore
         });
         foreach (var other in others.Where(o => flow.Branch(o)!.IsLive))
         {
-            Write(new FlowEvent { Type = FlowEventType.BranchStateChanged, Flow = flow.Id, Id = other, State = BranchState.Dropped, Reason = $"Not chosen: {title}", At = at, By = by });
+            Write(new FlowEvent { Type = FlowEventType.BranchStateChanged, Flow = flow.Id, Id = other, State = BranchState.Dropped, Reason = $"Không chọn: {title}", At = at, By = by });
         }
         return id;
     }
@@ -200,9 +200,9 @@ public sealed class FlowStore
     {
         var flow = OpenFlow(flowId);
         var from = NodeOf(flow, fromNode);
-        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Unknown kind '{kind}'.");
-        name = Required(name, "A branch needs a name: the direction it tries.");
-        title = Required(title, "The branch's first node needs a title.");
+        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Không có loại '{kind}'.");
+        name = Required(name, "Nhánh cần một tên: hướng nó thử.");
+        title = Required(title, "Mốc đầu tiên của nhánh cần một tiêu đề.");
         var at = _now();
         var branch = NewId();
         var node = NewId();
@@ -219,17 +219,17 @@ public sealed class FlowStore
     public void Drop(string branchId, string reason, string by = FlowAuthor.Me)
     {
         var (flow, branch) = BranchOf(branchId);
-        if (flow.IsDone) throw new FlowException("This flow is done: reopen it first.");
-        if (branch.IsMain) throw new FlowException("The main branch cannot be dropped: complete the flow instead.");
-        if (!branch.IsLive) throw new FlowException("This branch is not live.");
-        reason = Required(reason, "Say why it is dropped: that is what makes it worth keeping.");
+        if (flow.IsDone) throw new FlowException("Luồng này đã xong: mở lại trước đã.");
+        if (branch.IsMain) throw new FlowException("Không bỏ được nhánh chính: hãy kết thúc luồng.");
+        if (!branch.IsLive) throw new FlowException("Nhánh này không còn chạy.");
+        reason = Required(reason, "Ghi vì sao bỏ: đó là điều đáng giữ lại.");
         Write(new FlowEvent { Type = FlowEventType.BranchStateChanged, Flow = flow.Id, Id = branch.Id, State = BranchState.Dropped, Reason = reason, At = _now(), By = by });
     }
 
     public void Pause(string branchId, bool paused, string by = FlowAuthor.Me)
     {
         var (flow, branch) = BranchOf(branchId);
-        if (!branch.IsLive) throw new FlowException("This branch is not live.");
+        if (!branch.IsLive) throw new FlowException("Nhánh này không còn chạy.");
         Write(new FlowEvent { Type = FlowEventType.BranchStateChanged, Flow = flow.Id, Id = branch.Id, State = paused ? BranchState.Paused : BranchState.Active, At = _now(), By = by });
     }
 
@@ -238,12 +238,12 @@ public sealed class FlowStore
         string by = FlowAuthor.Me, string? session = null)
     {
         var (flow, branch) = BranchOf(branchId);
-        if (flow.IsDone) throw new FlowException("This flow is done: reopen it first.");
-        if (!branch.IsLive) throw new FlowException("Only a live branch is merged.");
-        if (branchId == intoBranchId) throw new FlowException("A branch cannot merge into itself.");
+        if (flow.IsDone) throw new FlowException("Luồng này đã xong: mở lại trước đã.");
+        if (!branch.IsLive) throw new FlowException("Chỉ gộp được nhánh đang chạy.");
+        if (branchId == intoBranchId) throw new FlowException("Nhánh không thể gộp vào chính nó.");
         var into = LiveBranch(flow, intoBranchId);
-        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Unknown kind '{kind}'.");
-        title = Required(title, "Say what the merge brings together.");
+        if (!FlowKind.Addable.Contains(kind)) throw new FlowException($"Không có loại '{kind}'.");
+        title = Required(title, "Ghi việc gộp này gom lại điều gì.");
         var parents = (Tail(flow, into.Id) ?? []).Concat(Tail(flow, branch.Id) ?? []).ToList();
         var at = _now();
         var id = NewId();
@@ -263,11 +263,11 @@ public sealed class FlowStore
     public (string Branch, string Node) Reopen(string droppedBranchId, string reason, string? fromNode = null, string by = FlowAuthor.Me, string? session = null)
     {
         var (flow, dropped) = BranchOf(droppedBranchId);
-        if (flow.IsDone) throw new FlowException("This flow is done: reopen it first.");
-        if (dropped.State != BranchState.Dropped) throw new FlowException("Only a dropped branch is reopened.");
-        reason = Required(reason, "Say why it is back: what changed since it was dropped.");
+        if (flow.IsDone) throw new FlowException("Luồng này đã xong: mở lại trước đã.");
+        if (dropped.State != BranchState.Dropped) throw new FlowException("Chỉ mở lại được nhánh đã bỏ.");
+        reason = Required(reason, "Ghi vì sao quay lại: điều gì đã đổi từ lúc bỏ.");
         var from = fromNode is null ? flow.Tail(flow.MainBranch) : NodeOf(flow, fromNode);
-        if (from is null) throw new FlowException("Nothing to start from.");
+        if (from is null) throw new FlowException("Không có chỗ để bắt đầu.");
         var at = _now();
         var branch = NewId();
         var node = NewId();
@@ -278,7 +278,7 @@ public sealed class FlowStore
         });
         Write(new FlowEvent
         {
-            Type = FlowEventType.NodeAdded, Flow = flow.Id, Id = node, Branch = branch, Kind = FlowKind.Idea, Title = $"Reopened: {dropped.Name}", Body = reason,
+            Type = FlowEventType.NodeAdded, Flow = flow.Id, Id = node, Branch = branch, Kind = FlowKind.Idea, Title = $"Mở lại: {dropped.Name}", Body = reason,
             Parents = [from.Id], At = at, By = by, Session = session,
         });
         return (branch, node);
@@ -287,7 +287,7 @@ public sealed class FlowStore
     public void EditBranch(string branchId, string? name = null, string? next = null, string by = FlowAuthor.Me)
     {
         var (flow, branch) = BranchOf(branchId);
-        if (name is not null) Required(name, "A branch needs a name.");
+        if (name is not null) Required(name, "Nhánh cần một tên.");
         Write(new FlowEvent { Type = FlowEventType.BranchEdited, Flow = flow.Id, Id = branch.Id, Title = name?.Trim(), Body = next?.Trim(), At = _now(), By = by });
     }
 
@@ -295,27 +295,27 @@ public sealed class FlowStore
 
     private void Write(FlowEvent e) => _log.Add(e);
 
-    private FlowItem FlowOf(string id) => Book.Flow(id) ?? throw new FlowException("No such flow.");
+    private FlowItem FlowOf(string id) => Book.Flow(id) ?? throw new FlowException("Không có luồng này.");
 
     private FlowItem OpenFlow(string id)
     {
         var flow = FlowOf(id);
-        if (flow.IsDone) throw new FlowException("This flow is done: reopen it first.");
+        if (flow.IsDone) throw new FlowException("Luồng này đã xong: mở lại trước đã.");
         return flow;
     }
 
     private static FlowNode NodeOf(FlowItem flow, string id) =>
-        flow.Nodes.FirstOrDefault(n => n.Id == id) ?? throw new FlowException("No such node in this flow.");
+        flow.Nodes.FirstOrDefault(n => n.Id == id) ?? throw new FlowException("Luồng này không có mốc đó.");
 
     private (FlowItem Flow, FlowBranch Branch) BranchOf(string id)
     {
-        var branch = Book.Branch(id) ?? throw new FlowException("No such branch.");
+        var branch = Book.Branch(id) ?? throw new FlowException("Không có nhánh này.");
         return (Book.Flow(branch.Flow)!, branch);
     }
 
     private static FlowBranch LiveBranch(FlowItem flow, string id)
     {
-        var branch = flow.Branch(id) ?? throw new FlowException("No such branch in this flow.");
+        var branch = flow.Branch(id) ?? throw new FlowException("Luồng này không có nhánh đó.");
         return branch.State switch
         {
             BranchState.Dropped => throw new FlowException($"'{branch.Name}' was dropped: reopen it to go on with it."),
