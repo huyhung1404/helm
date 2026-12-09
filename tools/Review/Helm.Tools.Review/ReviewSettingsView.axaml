@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:vm="using:Helm.Tools.Review"
+             x:Class="Helm.Tools.Review.ReviewSettingsView"
+             x:DataType="vm:ReviewViewModel">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="REVIEW" />
+                <TextBlock Text="Cài đặt" FontSize="22" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <!-- Where a new item opens -->
+        <Border Classes="glass">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Khi Claude gửi bản mới" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap"
+                               Text="Mở trong tab Review cùng các bản khác, hoặc mở hẳn một cửa sổ riêng chỉ có báo cáo đó." />
+                </StackPanel>
+                <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Stretch">
+                    <UniformGrid Columns="2">
+                        <RadioButton Classes="seg" GroupName="ReviewOpenIn" IsChecked="{Binding !OpensInWindow}" HorizontalAlignment="Stretch"
+                                     HorizontalContentAlignment="Center" Content="Tab Review" />
+                        <RadioButton Classes="seg" GroupName="ReviewOpenIn" IsChecked="{Binding OpensInWindow}" HorizontalAlignment="Stretch"
+                                     HorizontalContentAlignment="Center" Content="Cửa sổ riêng" />
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Text size of reports and questions -->
+        <Border Classes="glass">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Cỡ chữ" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Chữ của báo cáo và câu hỏi." />
+                </StackPanel>
+                <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Stretch">
+                    <UniformGrid x:Name="SizeBar" Columns="4" />
+                </Border>
+                <TextBlock x:Name="SizePreview" Text="Lv24 tủ chạm viền băng: giờ lấy mép cao nhất của cả cụm băng." TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <!-- Closing a temporary item -->
+        <Border Classes="glass">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2" Margin="0,0,12,0">
+                    <TextBlock Classes="head" Text="Hỏi trước khi xoá bản tạm" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Tắt: bấm Đóng trên một bản chưa lưu là xoá luôn." />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AskBeforeClose}" OnContent="" OffContent="" VerticalAlignment="Center"
+                              AutomationProperties.Name="Hỏi trước khi xoá bản tạm" />
+            </Grid>
+        </Border>
+
+        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Xong" Click="Close_Click" />
+    </StackPanel>
+</UserControl>
