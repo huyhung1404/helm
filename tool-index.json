@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-09T06:54:07.9855481+00:00",
+  "updated": "2026-12-09T08:10:40.5498371+00:00",
   "tools": {
     "hello": {
       "android": {
@@ -27,12 +27,12 @@
     "keyboard": {
       "windows": {
         "preview": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.1-windows.zip",
-          "sha256": "sha256:8db40d1794c75c8eb5cb0913822cbdd2818a451e40997db466147301bfb21e82",
-          "sdk": "1.1",
-          "commit": "43a48eaa38f3387bdae6f053b2729dac98fdef8f",
-          "builtAt": "2026-12-09T06:54:03.5876832+00:00"
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.2-windows.zip",
+          "sha256": "sha256:6a2e45a19db6c42bf075a82fa1efc51deb662ad6bc53a96fbde2ddc4273b74bc",
+          "sdk": "1.2",
+          "commit": "25ec6dcda4b6e72c5b75360479eb74d3fde7f2f8",
+          "builtAt": "2026-12-09T08:10:35.4366451+00:00"
         }
       }
     }
