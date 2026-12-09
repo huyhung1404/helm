@@ -326,6 +326,8 @@ second round) / Saved / Close a temporary one / Empty. 8 tests (core + headless 
   wrote the `.answer.md` file.
 - **Answer to the session**: a session waiting on `review_wait` gets it by itself; otherwise sending copies the
   message to the clipboard with a notice (see "The answer back"); Hùng pastes it.
+- **Questions sheet**: every question needs an answer; under them one optional "Ghi chú thêm" box (in the answer
+  file, the message and `review_wait` as `note`); Enter sends, Shift+Enter is a new line.
 - **List**: Shift picks a range, Ctrl one more; Lưu / Đóng act on all picked (temp items deleted after one question).
 - **Not yet**: P1.5 sync of saved
   items; Android (not built on this PC); the elevated path was not run elevated (the test Helm ran with

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 
@@ -14,7 +15,12 @@ public partial class AskSheetView : UserControl
 {
     private readonly ItemModel? _item;
 
-    public AskSheetView() => InitializeComponent();
+    public AskSheetView()
+    {
+        InitializeComponent();
+        // In a box: Enter sends, Shift+Enter starts a new line (tunnel: before the box takes Enter as a new line).
+        AddHandler(KeyDownEvent, OnKeyDownInBox, RoutingStrategies.Tunnel);
+    }
 
     public AskSheetView(ItemModel item) : this()
     {
@@ -31,6 +37,13 @@ public partial class AskSheetView : UserControl
 
     /// <summary>The last message put on the clipboard (tests).</summary>
     public string? Copied { get; private set; }
+
+    private void OnKeyDownInBox(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.Source is not TextBox || e.KeyModifiers.HasFlag(KeyModifiers.Shift)) return;
+        e.Handled = true;
+        if (_item?.SendCommand.CanExecute(null) == true) _item.SendCommand.Execute(null);
+    }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 

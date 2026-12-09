@@ -152,13 +152,15 @@ public sealed class ReviewInboxTests : IDisposable
         var book = new ReviewBook(() => _now, disk);
         var item = inbox.Import(Item("QDC", "fix", "x", "## Commit rồi build?\n- Commit + build\n- Chỉ commit\n\n## Lv33 thử thế nào?\n"), _ => null).Item!;
         book.Show(item);
-        book.Answer(item.Id, [new ReviewReply("Commit rồi build?", "Chỉ commit", "chưa build"), new ReviewReply("Lv33 thử thế nào?", null, "viết cheat")]);
+        book.Answer(item.Id, [new ReviewReply("Commit rồi build?", "Chỉ commit", "chưa build"), new ReviewReply("Lv33 thử thế nào?", null, "viết cheat")], "  nhớ chụp lại ảnh ");
 
         var file = inbox.WriteAnswer(book.Get(item.Id)!)!;
         Assert.Equal(Path.Combine(InboxRoot, "QDC", "fix.answer.md"), file);
         var text = File.ReadAllText(file);
         Assert.Contains("## Commit rồi build?\nChỉ commit — chưa build", text);
         Assert.Contains("## Lv33 thử thế nào?\nviết cheat", text);
+        Assert.EndsWith("## Ghi chú thêm\nnhớ chụp lại ảnh\n", text);
+        Assert.EndsWith("- Ghi chú thêm: nhớ chụp lại ảnh", ReviewPrompt.For(book.Get(item.Id)!));
 
         inbox.DeleteAnswer(item);
         Assert.False(File.Exists(file));

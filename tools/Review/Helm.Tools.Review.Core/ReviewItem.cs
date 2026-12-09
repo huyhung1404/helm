@@ -39,10 +39,17 @@ public sealed record ReviewReply(string Question, string? Choice, string? Note)
         string.Join(" — ", new[] { Choice, Note }.Where(s => !string.IsNullOrWhiteSpace(s)));
 }
 
-/// <summary>Hùng's answer to one showing of the item: a reply per question, sent together.</summary>
-public sealed record ReviewAnswer(DateTimeOffset At, IReadOnlyList<ReviewReply> Replies)
+/// <summary>
+/// Hùng's answer to one showing of the item: a reply per question, sent together, and maybe a note for Claude that
+/// belongs to no question (the sheet's own box, never required).
+/// </summary>
+public sealed record ReviewAnswer(DateTimeOffset At, IReadOnlyList<ReviewReply> Replies, string? Note = null)
 {
-    public override string ToString() => string.Join("; ", Replies.Select(r => r.ToString()));
+    public override string ToString() =>
+        string.Join("; ", Replies.Select(r => r.ToString()).Append(string.IsNullOrWhiteSpace(Note) ? null : $"{NoteLabel}: {Note}").OfType<string>());
+
+    /// <summary>What the note is called wherever the answer is written out.</summary>
+    public const string NoteLabel = "Ghi chú thêm";
 }
 
 /// <summary>

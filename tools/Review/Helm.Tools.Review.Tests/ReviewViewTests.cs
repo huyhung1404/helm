@@ -2,6 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Automation;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
 
 namespace Helm.Tools.Review.Tests;
@@ -143,6 +145,32 @@ public sealed class ReviewViewTests
     }
 
     [AvaloniaFact]
+    public void Enter_in_a_box_sends_and_shift_enter_does_not()
+    {
+        var (window, view, model) = Show(ReviewDemoStage.Report);
+        var item = model.Current!;
+        foreach (var question in item.Questions)
+        {
+            if (question.HasChoices) question.PickCommand.Execute(question.Choices[0]);
+            else question.Note = "ok";
+        }
+        view.ItemView!.OpenQuestions();
+        window.UpdateLayout();
+        var sheet = view.ItemView.GetVisualDescendants().OfType<AskSheetView>().Single();
+        var extra = sheet.GetVisualDescendants().OfType<TextBox>().Single(b => AutomationProperties.GetName(b) == "Ghi chú thêm cho Claude");
+        extra.Focus();
+        item.ExtraNote = "nhớ chụp lại";
+
+        window.KeyPress(Key.Enter, RawInputModifiers.Shift, PhysicalKey.Enter, null);
+        Assert.False(model.Current!.IsAnswered);
+
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Assert.True(model.Current!.IsAnswered);
+        Assert.Equal("nhớ chụp lại", model.Current.AnsweredNote);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Closing_a_temporary_item_asks_unless_told_not_to()
     {
         var (window, _, model) = Show(ReviewDemoStage.Report);
@@ -212,7 +240,14 @@ public sealed class ReviewWindowTests
         Assert.Equal(side, item.QuestionsOnSide);
         // A look at it by eye: REVIEW_SHOT=<folder> saves the frame.
         if (Environment.GetEnvironmentVariable("REVIEW_SHOT") is { Length: > 0 } folder)
+        {
             window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}.png"));
+            // …and with the questions scrolled to their end (the note box, Gửi).
+            foreach (var scroll in item.GetVisualDescendants().OfType<AskSheetView>().SelectMany(s => s.GetVisualAncestors().OfType<ScrollViewer>().Take(1)))
+                scroll.ScrollToEnd();
+            window.UpdateLayout();
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}-end.png"));
+        }
         window.Close();
     }
 

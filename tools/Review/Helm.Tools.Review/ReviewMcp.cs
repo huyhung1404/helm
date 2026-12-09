@@ -102,6 +102,7 @@ public static class ReviewMcp
         answered = true,
         title = item.Title,
         replies = answer.Replies.Select(r => new { question = r.Question, choice = r.Choice, note = r.Note }),
+        note = answer.Note,
     };
 
     private static JsonObject Schema(params (string Name, string Type, string Description, bool Required)[] properties)

@@ -127,6 +127,8 @@ public sealed class ReviewInbox(string root, ReviewDisk disk, IReviewFileAccess 
         text.Append("# Trả lời: ").Append(item.Title).Append(NewLine).Append(NewLine);
         foreach (var reply in item.Answer.Replies)
             text.Append("## ").Append(reply.Question).Append(NewLine).Append(reply).Append(NewLine).Append(NewLine);
+        if (item.Answer.Note is { } note)
+            text.Append("## ").Append(ReviewAnswer.NoteLabel).Append(NewLine).Append(note).Append(NewLine);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, text.ToString().TrimEnd() + "\n");
         return file;

@@ -40,7 +40,9 @@ The user says "đừng gửi Review" / "tắt review" → the chat for the rest 
    ## <question 2: no "- " lines = the user answers in words>
    ```
 
-   Helm adds a "Khác" choice to every question with choices (the user types an answer there): never write one.
+   Every question must be answered before the user can send. Helm adds by itself a "Khác" choice to every question with
+   choices, and one optional "Ghi chú thêm" box under all the questions: never write either (no "Khác", no question
+   that may be left empty).
 
    Pictures: just write their paths in the sentence that talks about them. No markup, no copying, no moving: Helm
    fetches them and draws them. Other files (a log, an existing .html) can be saved in the same folder.

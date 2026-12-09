@@ -22,6 +22,7 @@ public static class ReviewPrompt
             var line = OneLine(reply.ToString());
             text.Append('\n').Append("- ").Append(OneLine(reply.Question)).Append(": ").Append(line.Length > 0 ? line : "(trống)");
         }
+        if (answer.Note is { } note) text.Append('\n').Append("- ").Append(ReviewAnswer.NoteLabel).Append(": ").Append(OneLine(note));
         return text.ToString();
     }
 

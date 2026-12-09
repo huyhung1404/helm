@@ -53,12 +53,12 @@ public sealed class ReviewBook(Func<DateTimeOffset> now, IReviewItemSink? sink =
 
     public void Touch(string id) => Update(id, i => i with { TouchedAt = now() }, notify: false);
 
-    /// <summary>Hùng's replies to the item's questions, sent together.</summary>
-    public void Answer(string id, IEnumerable<ReviewReply> replies) => Update(id, i => i with
+    /// <summary>Hùng's replies to the item's questions, sent together, and his note for Claude (optional).</summary>
+    public void Answer(string id, IEnumerable<ReviewReply> replies, string? note = null) => Update(id, i => i with
     {
         Answer = new ReviewAnswer(now(), replies
             .Select(r => r with { Note = string.IsNullOrWhiteSpace(r.Note) ? null : r.Note.Trim() })
-            .ToList()),
+            .ToList(), string.IsNullOrWhiteSpace(note) ? null : note.Trim()),
         TouchedAt = now(),
     });
 

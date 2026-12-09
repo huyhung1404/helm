@@ -192,9 +192,9 @@ public sealed partial class ReviewViewModel : ObservableObject
 
     internal void OpenItemFolder(string id) => FolderRequested?.Invoke(Files.FolderOf(id));
 
-    internal void Answer(string id, IReadOnlyList<ReviewReply> replies)
+    internal void Answer(string id, IReadOnlyList<ReviewReply> replies, string? note = null)
     {
-        _book.Answer(id, replies);
+        _book.Answer(id, replies, note);
         Answered?.Invoke(id);
     }
 
@@ -593,13 +593,22 @@ public sealed partial class ItemModel : ObservableObject
         OnPropertyChanged(nameof(SendHint));
     }
 
+    /// <summary>Hùng's own words for Claude, under the questions: about nothing asked, never required.</summary>
+    [ObservableProperty] private string _extraNote = "";
+
+    /// <summary>The note sent with the answer (answered items).</summary>
+    public string? AnsweredNote => Item.Answer?.Note;
+
+    public bool HasAnsweredNote => !string.IsNullOrWhiteSpace(AnsweredNote);
+
     [RelayCommand(CanExecute = nameof(CanSend))]
     private void Send()
     {
         var replies = Questions.Select(q => q.Reply()).ToList();
+        var note = string.IsNullOrWhiteSpace(ExtraNote) ? null : ExtraNote.Trim();
         // The message first, while the questions sheet is still on screen: answering refreshes the page.
-        if (ReviewPrompt.For(Item with { Answer = new ReviewAnswer(DateTimeOffset.Now, replies) }) is { } prompt) Sending?.Invoke(prompt);
-        _page.Answer(Id, replies);
+        if (ReviewPrompt.For(Item with { Answer = new ReviewAnswer(DateTimeOffset.Now, replies, note) }) is { } prompt) Sending?.Invoke(prompt);
+        _page.Answer(Id, replies, note);
     }
 
     /// <summary>The answer is about to be sent: the message for the Claude session (the questions sheet copies it).</summary>
