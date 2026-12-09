@@ -48,8 +48,6 @@ The user says "đừng gửi Review" / "tắt review" → the chat for the rest 
    pastes it here (`Review "<title>" (<project>/<folder>) — Anh đã trả lời:` then one `- <question>: <reply>` line each).
    Or read `<folder>.answer.md` beside the folder.
 
-Developer mode (a dev build of Review): the same, in `%USERPROFILE%/.helm/review/inbox-dev/`.
-
 Waiting is optional: `review_wait(project, item)` returns the answer as soon as it is sent (MCP, read-only).
 
 Second round after a fix: the same folder name again, a short report ("Lần 2: …") and the new picture paths.

@@ -50,44 +50,12 @@
     <Panel>
         <core:Backdrop />
 
-        <!-- Nothing yet: what makes items come here -->
-        <Border x:Name="FirstRun" Classes="glass hero enter" IsVisible="{Binding HasNoItems}" Margin="40,28" Padding="28,26" VerticalAlignment="Top">
-            <StackPanel Spacing="18">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="eyebrow" Text="BẮT ĐẦU TỪ ĐÂY" />
-                    <TextBlock Text="Kết quả của Claude mở ở đây, không cần sửa đường dẫn" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
-                </StackPanel>
-                <UniformGrid x:Name="FirstRunSteps" Columns="3">
-                    <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="eyebrow" Text="1" />
-                            <TextBlock Text="Claude tự gửi lên đây" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Kết quả có ảnh, trang HTML, plan hay câu hỏi thì Claude gửi lên Review. Câu trả lời ngắn vẫn ở chat." />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="eyebrow" Text="2" />
-                            <TextBlock Text="Xem và trả lời" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Báo cáo, ảnh, trang HTML mở ngay tại đây; gửi câu trả lời là lời nhắn được chép sẵn, dán vào session đang chờ." />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="eyebrow" Text="3" />
-                            <TextBlock Text="Lưu hoặc bỏ" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Không lưu thì đóng là xoá, không để rác trong thư mục dự án." />
-                        </StackPanel>
-                    </Border>
-                </UniformGrid>
-            </StackPanel>
-        </Border>
-
-        <Grid x:Name="Page" ColumnDefinitions="300,*" RowDefinitions="Auto,*" Margin="40,28,40,24" IsVisible="{Binding HasItems}">
+        <!-- One page, with or without items: the list (or what brings items here), the gear always at hand -->
+        <Grid x:Name="Page" ColumnDefinitions="300,*" RowDefinitions="Auto,*" Margin="40,28,40,24">
 
             <!-- One tab per project: items of the same project share it (made in code: projects come and go) -->
             <Border x:Name="ProjectGroup" Grid.ColumnSpan="2" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left"
-                    Margin="0,0,0,20">
+                    Margin="0,0,0,20" IsVisible="{Binding HasItems}">
                 <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="ProjectBar" Orientation="Horizontal" Spacing="2" />
                 </ScrollViewer>
@@ -98,6 +66,14 @@
                 <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" Margin="0,0,0,14" />
                 <ScrollViewer Grid.Row="1" Padding="0,0,14,14" core:ScrollFade.Enabled="True">
                     <StackPanel>
+                        <!-- No items yet: what brings them here -->
+                        <Border x:Name="NoItems" Classes="glass" Padding="16,14" IsVisible="{Binding HasNoItems}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Chưa có bản nào" FontWeight="SemiBold" />
+                                <TextBlock Classes="muted" TextWrapping="Wrap"
+                                           Text="Kết quả có ảnh, trang HTML, plan hay câu hỏi thì Claude tự gửi lên đây, và tab này tự mở. Câu trả lời ngắn vẫn ở chat." />
+                            </StackPanel>
+                        </Border>
                         <ItemsControl ItemsSource="{Binding Temp}" />
                         <TextBlock Classes="eyebrow section" Text="ĐÃ LƯU" IsVisible="{Binding HasSaved}" />
                         <ItemsControl ItemsSource="{Binding Saved}" />

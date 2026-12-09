@@ -58,6 +58,7 @@ public partial class ReviewView : UserControl
     {
         if (e.PropertyName == nameof(ReviewViewModel.Project)) CheckProject();
         if (e.PropertyName == nameof(ReviewViewModel.TextSize)) ShowItem();
+        if (e.PropertyName == nameof(ReviewViewModel.HasItems)) ShowParts();
         if (e.PropertyName != nameof(ReviewViewModel.Current)) return;
         _showDetail = Model?.Current is not null;
         ShowItem();
@@ -90,8 +91,6 @@ public partial class ReviewView : UserControl
         Classes.Set("narrow", narrow);
         var margin = narrow ? new Thickness(16, 18, 16, 12) : new Thickness(40, 28, 40, 24);
         Page.Margin = margin;
-        FirstRun.Margin = margin;
-        FirstRunSteps.Columns = narrow ? 1 : 3;
         Page.ColumnDefinitions = new ColumnDefinitions(narrow ? "*" : "300,*");
         ListPart.Margin = narrow ? default : new Thickness(0, 0, 28, 0);
         Grid.SetColumn(DetailPart, narrow ? 0 : 1);
@@ -104,7 +103,8 @@ public partial class ReviewView : UserControl
         var open = Model?.Current is not null;
         ListPart.IsVisible = !_narrow || !_showDetail || !open;
         DetailPart.IsVisible = open && (!_narrow || _showDetail);
-        NothingOpen.IsVisible = !open && !_narrow;
+        // No items: the card in the list says what brings them, so the right side stays empty.
+        NothingOpen.IsVisible = !open && !_narrow && Model?.HasItems == true;
     }
 
     private void Item_Click(object? sender, RoutedEventArgs e)
