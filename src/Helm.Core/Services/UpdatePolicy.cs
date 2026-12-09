@@ -35,9 +35,33 @@ public static class UpdatePolicy
     public static string? DirectFeedUrl(UpdateChannel channel, string repositoryUrl) =>
         IncludePrereleases(channel) ? null : repositoryUrl.TrimEnd('/') + "/releases/latest/download/";
 
-    /// <summary>Switching away from the channel the installed build came from may need a "downgrade" (preview → stable).</summary>
+    /// <summary>
+    /// Leaving preview for stable may need a "downgrade" to the latest stable. Preview never goes back: it sees stable
+    /// releases too (<see cref="FeedChannels"/>), so a stable build installed from it stays until something newer comes.
+    /// </summary>
     public static bool AllowDowngrade(UpdateChannel selected, string? installedChannel) =>
-        !string.Equals(ChannelName(selected), installedChannel ?? StableChannel, StringComparison.OrdinalIgnoreCase);
+        selected == UpdateChannel.Stable &&
+        !string.Equals(StableChannel, installedChannel ?? StableChannel, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The release feeds a channel reads: stable only its own; preview its own and stable's, whichever is newer.</summary>
+    public static IReadOnlyList<UpdateChannel> FeedChannels(UpdateChannel selected) =>
+        selected == UpdateChannel.Preview ? [UpdateChannel.Preview, UpdateChannel.Stable] : [UpdateChannel.Stable];
+
+    /// <summary>
+    /// The index of the newest of <paramref name="candidates"/> (versions found on each feed, null where a feed had
+    /// none), or -1 when none is newer than <paramref name="current"/> and no downgrade is allowed.
+    /// </summary>
+    public static int PickNewest(string current, IReadOnlyList<string?> candidates, bool allowDowngrade)
+    {
+        var best = -1;
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (candidates[i] is not { } v) continue;
+            if (best < 0 || Compare(v, candidates[best]!) > 0) best = i;
+        }
+        if (best < 0) return -1;
+        return allowDowngrade || IsNewer(candidates[best]!, current) ? best : -1;
+    }
 
     /// <summary>SemVer 2.0 precedence: 1.0.0-preview.1 &lt; 1.0.0-preview.2 &lt; 1.0.0 &lt; 1.0.1. Build metadata is ignored.</summary>
     public static int Compare(string a, string b)

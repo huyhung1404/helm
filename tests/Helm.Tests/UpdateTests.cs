@@ -70,11 +70,30 @@ public class UpdatePolicyTests
     [InlineData(UpdateChannel.Stable, "stable", false)]
     [InlineData(UpdateChannel.Preview, "preview", false)]
     [InlineData(UpdateChannel.Stable, "preview", true)]  // leaving preview may need a "downgrade" to the latest stable
-    [InlineData(UpdateChannel.Preview, "stable", true)]
+    [InlineData(UpdateChannel.Preview, "stable", false)] // preview sees stable too: a stable build stays until something newer
     [InlineData(UpdateChannel.Stable, null, false)]
-    public void Downgrade_allowed_only_when_switching_channel(UpdateChannel selected, string? installed, bool expected)
+    public void Downgrade_allowed_only_when_leaving_preview(UpdateChannel selected, string? installed, bool expected)
     {
         Assert.Equal(expected, UpdatePolicy.AllowDowngrade(selected, installed));
+    }
+
+    [Fact]
+    public void Preview_reads_both_feeds_stable_only_its_own()
+    {
+        Assert.Equal([UpdateChannel.Preview, UpdateChannel.Stable], UpdatePolicy.FeedChannels(UpdateChannel.Preview));
+        Assert.Equal([UpdateChannel.Stable], UpdatePolicy.FeedChannels(UpdateChannel.Stable));
+    }
+
+    [Theory]
+    [InlineData("0.106.0-preview.1", "0.107.0-preview.1", "0.106.0", false, 0)]  // newer preview
+    [InlineData("0.106.0-preview.1", "0.105.0-preview.2", "0.106.0", false, 1)]  // stable came out after the preview
+    [InlineData("0.106.0", "0.106.0-preview.3", "0.106.0", false, -1)]           // on that stable: nothing newer
+    [InlineData("0.106.0", null, "0.107.0", false, 1)]                           // no preview feed yet
+    [InlineData("0.106.0", null, null, false, -1)]
+    [InlineData("0.107.0-preview.1", null, "0.106.0", true, 1)]                  // leaving preview: back to stable
+    public void Pick_the_newest_feed(string current, string? preview, string? stable, bool allowDowngrade, int expected)
+    {
+        Assert.Equal(expected, UpdatePolicy.PickNewest(current, [preview, stable], allowDowngrade));
     }
 
     [Fact]

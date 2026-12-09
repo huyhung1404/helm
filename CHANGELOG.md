@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 ### Fixed
 - Developer mode's Release… no longer refuses a tool split into several assemblies (its view using its own core):
   the package check now lets a tool's own assemblies use each other.
+- On a PC, the preview channel now also gets stable releases: it checks both and offers whichever is newer
+  (before, a stable release that came out after the last preview never showed up there). A stable version installed
+  this way stays until a newer preview or stable comes out.
 
 ## [0.106.0] - 2026-12-08
 

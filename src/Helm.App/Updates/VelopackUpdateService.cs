@@ -28,9 +28,11 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
     private readonly SemaphoreSlim _busy = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly string? _installedChannel;
-    private UpdateManager? _manager;
+    // One manager per feed the channel reads (UpdatePolicy.FeedChannels): preview reads its own feed and stable's.
+    private UpdateManager[] _managers = [];
     private string? _managerKey;
     private UpdateInfo? _pending;
+    private UpdateManager? _pendingManager;
     private string? _notifiedVersion;
 
     public VelopackUpdateService(ISettingsStoreFactory settings, IModuleHost modules, TrayService tray, ILogger<VelopackUpdateService> logger)
@@ -117,9 +119,9 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
         {
             _machine.TryFire(UpdateTrigger.CheckStarted);
             ErrorMessage = null;
-            var manager = GetManager();
+            var managers = GetManagers();
 
-            if (manager.UpdatePendingRestart is { } alreadyDownloaded)
+            if (managers[0].UpdatePendingRestart is { } alreadyDownloaded)
             {
                 LastResult = UpdateCheckResult.Available(alreadyDownloaded.Version.ToString(), alreadyDownloaded.NotesMarkdown, alreadyDownloaded.Size);
                 _machine.TryFire(UpdateTrigger.DownloadCompleted);
@@ -127,17 +129,19 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
                 return LastResult;
             }
 
-            var info = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
+            var (info, from) = await CheckFeedsAsync(managers, ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             if (info is null)
             {
                 _pending = null;
+                _pendingManager = null;
                 LastResult = UpdateCheckResult.UpToDate();
                 _machine.TryFire(UpdateTrigger.NoUpdate);
             }
             else
             {
                 _pending = info;
+                _pendingManager = from;
                 var target = info.TargetFullRelease;
                 LastResult = UpdateCheckResult.Available(target.Version.ToString(), target.NotesMarkdown, target.Size);
                 _machine.TryFire(UpdateTrigger.UpdateFound);
@@ -174,7 +178,7 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
         try
         {
             DownloadProgress = 0;
-            await GetManager().DownloadUpdatesAsync(info, p =>
+            await (_pendingManager ?? GetManagers()[0]).DownloadUpdatesAsync(info, p =>
             {
                 DownloadProgress = p;
                 progress?.Report(p);
@@ -197,7 +201,7 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
     public async Task ApplyAndRestartAsync()
     {
         if (!_machine.TryFire(UpdateTrigger.ApplyStarted)) return;
-        var manager = GetManager();
+        var manager = _pendingManager ?? GetManagers()[0];
         VelopackAsset? asset = _pending?.TargetFullRelease ?? manager.UpdatePendingRestart;
         if (asset is null)
         {
@@ -233,24 +237,53 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
         _lifetime.Dispose();
     }
 
-    private UpdateManager GetManager()
+    /// <summary>
+    /// Checks every feed and keeps the newest (UpdatePolicy.PickNewest), so preview also gets a stable release that came
+    /// out after its last preview. A feed that fails is skipped while another answers.
+    /// </summary>
+    private async Task<(UpdateInfo? Info, UpdateManager? From)> CheckFeedsAsync(UpdateManager[] managers, CancellationToken ct)
+    {
+        var found = new UpdateInfo?[managers.Length];
+        Exception? failure = null;
+        for (var i = 0; i < managers.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try { found[i] = await managers[i].CheckForUpdatesAsync().ConfigureAwait(false); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogInformation(ex, "Update feed {Index} failed", i);
+                failure ??= ex;
+            }
+        }
+        if (failure is not null && found.All(f => f is null)) throw failure;
+
+        var u = _general.Current.Updates;
+        var best = UpdatePolicy.PickNewest(CurrentVersion, found.Select(f => f?.TargetFullRelease.Version.ToString()).ToArray(),
+            UpdatePolicy.AllowDowngrade(u.Channel, _installedChannel));
+        return best < 0 ? (null, null) : (found[best], managers[best]);
+    }
+
+    private UpdateManager[] GetManagers()
     {
         var u = _general.Current.Updates;
         var key = $"{u.Channel}|{u.SourceOverride}";
-        if (_manager is not null && _managerKey == key) return _manager;
+        if (_managers.Length > 0 && _managerKey == key) return _managers;
 
-        var options = new UpdateOptions
-        {
-            ExplicitChannel = UpdatePolicy.ChannelName(u.Channel),
-            AllowVersionDowngrade = UpdatePolicy.AllowDowngrade(u.Channel, _installedChannel),
-        };
-        _manager = new UpdateManager(CreateSource(u), options);
+        var downgrade = UpdatePolicy.AllowDowngrade(u.Channel, _installedChannel);
+        _managers = UpdatePolicy.FeedChannels(u.Channel)
+            .Select(feed => new UpdateManager(CreateSource(u, feed), new UpdateOptions
+            {
+                ExplicitChannel = UpdatePolicy.ChannelName(feed),
+                AllowVersionDowngrade = downgrade,
+            }))
+            .ToArray();
         _managerKey = key;
         _pending = null;
-        return _manager;
+        _pendingManager = null;
+        return _managers;
     }
 
-    private static IUpdateSource CreateSource(UpdateSettings u)
+    private static IUpdateSource CreateSource(UpdateSettings u, UpdateChannel feed)
     {
         if (!string.IsNullOrWhiteSpace(u.SourceOverride))
         {
@@ -260,10 +293,10 @@ internal sealed class VelopackUpdateService : IUpdateService, IDisposable
             var path = Uri.TryCreate(source, UriKind.Absolute, out var fileUri) && fileUri.IsFile ? fileUri.LocalPath : source;
             return new SimpleFileSource(new DirectoryInfo(path));
         }
-        if (UpdatePolicy.DirectFeedUrl(u.Channel, AppInfo.RepositoryUrl) is { } direct)
+        if (UpdatePolicy.DirectFeedUrl(feed, AppInfo.RepositoryUrl) is { } direct)
             return new SimpleWebSource(new Uri(direct));
         // Preview: the repository is public, so anonymous GitHub API access, no token.
-        return new GithubSource(AppInfo.RepositoryUrl, null, UpdatePolicy.IncludePrereleases(u.Channel), null);
+        return new GithubSource(AppInfo.RepositoryUrl, null, UpdatePolicy.IncludePrereleases(feed), null);
     }
 
     private void NotifyAvailable(string version)
