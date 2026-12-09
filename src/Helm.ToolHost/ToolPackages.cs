@@ -12,10 +12,11 @@ namespace Helm.ToolHost;
 /// <param name="Development">It runs a developer-mode build of its source.</param>
 /// <param name="Version">The version in use from Helm's next start (the store's current one).</param>
 /// <param name="Running">The version running now (null: not loaded this run).</param>
+/// <param name="Removed">The user removed it: it leaves at Helm's next start (or has left), and no longer updates.</param>
 public sealed record ToolCatalogEntry(string Id, string Name, string? Version, IReadOnlyList<string> Versions, string? PreviousVersion, string? Problem,
-    bool Loaded, bool Development = false, string? Running = null);
+    bool Loaded, bool Development = false, string? Running = null, bool Removed = false);
 
-/// <summary>What General → Tools' "Tool packages" card lists and does: the catalog in Helm, made-up tools in the Gallery.</summary>
+/// <summary>What General → Tools' "Tool packages" card lists and does: <see cref="ToolRuntime"/> in Helm, made-up tools in the Gallery.</summary>
 public interface IToolPackagesSource
 {
     IReadOnlyList<ToolCatalogEntry> Entries();
@@ -25,16 +26,20 @@ public interface IToolPackagesSource
 
     /// <summary>Helm uses this installed version from its next start.</summary>
     void UseVersion(string id, string version);
+
+    /// <summary>
+    /// Removes the tool: it undoes what it set up outside Helm now, and leaves the menu at Helm's next start; its data
+    /// stays. Returns what went wrong while undoing (null when nothing did); the tool is removed either way.
+    /// </summary>
+    Task<string?> RemoveAsync(string id);
+
+    /// <summary>Undoes a removal: the tool stays, or the next update check installs it again.</summary>
+    void Restore(string id);
 }
 
 /// <summary>The packaged tools of this run: what loaded, what did not and why, and the versions to fall back to.</summary>
 public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<string, ToolSlot> slots, IReadOnlyDictionary<string, string> loadProblems)
-    : IToolPackagesSource
 {
-    Avalonia.Media.IImage? IToolPackagesSource.Icon(string id) => Slots.TryGetValue(id, out var slot) ? ToolLook.Icon(slot.Current.Info) : null;
-
-    void IToolPackagesSource.UseVersion(string id, string version) => Store.UseVersion(id, version);
-
     public ToolPackageStore Store { get; } = store;
 
     /// <summary>The tools in the menu this run, by id.</summary>
@@ -48,7 +53,7 @@ public sealed class ToolCatalog(ToolPackageStore store, IReadOnlyDictionary<stri
             loadProblems.TryGetValue(e.Id, out var problem);
             var tool = slot?.Current;
             return new ToolCatalogEntry(e.Id, tool?.Info.Name ?? e.Id, e.Current, e.Versions, Store.PreviousVersion(e.Id), problem ?? e.Problem,
-                tool is not null, tool?.IsDevelopment == true, tool is { IsDevelopment: false } ? tool.Version : null);
+                tool is not null, tool?.IsDevelopment == true, tool is { IsDevelopment: false } ? tool.Version : null, e.Removed);
         }).ToList();
         // Tools that are only a developer-mode build (no package installed).
         foreach (var slot in Slots.Values.Where(s => entries.All(e => e.Id != s.Id)))

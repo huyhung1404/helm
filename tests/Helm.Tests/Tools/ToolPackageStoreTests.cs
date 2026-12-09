@@ -156,6 +156,39 @@ public sealed class ToolPackageStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_removed_tool_does_not_load_its_files_go_at_the_next_start_and_it_can_come_back()
+    {
+        var store = Store();
+        store.Install(Package("1.0.0"));
+        store.Install(Package("1.1.0"));
+
+        store.MarkRemoved("flow");
+        Assert.True(store.Entries().Single().Removed);
+
+        Assert.Empty(store.Candidates()); // the next start
+        var entry = store.Entries().Single();
+        Assert.True(entry.Removed);
+        Assert.Null(entry.Current);
+        Assert.Empty(entry.Versions);
+        Assert.Empty(Directory.GetDirectories(Path.Combine(_dir, "store", "flow")));
+
+        store.Restore("flow");
+        Assert.False(store.Entries().Single().Removed);
+        store.Install(Package("1.1.0")); // what the updater does next
+        Assert.Equal("1.1.0", Assert.Single(store.Candidates()).Manifest.Version);
+    }
+
+    [Fact]
+    public void A_removal_undone_before_the_next_start_keeps_the_tool()
+    {
+        var store = Store();
+        store.Install(Package("1.0.0"));
+        store.MarkRemoved("flow");
+        store.Restore("flow");
+        Assert.Equal("1.0.0", Assert.Single(store.Candidates()).Manifest.Version);
+    }
+
+    [Fact]
     public void Inbox_zips_are_installed_and_removed_bad_ones_too()
     {
         var store = Store();

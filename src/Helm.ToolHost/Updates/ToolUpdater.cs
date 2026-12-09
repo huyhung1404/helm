@@ -102,7 +102,12 @@ public sealed class ToolUpdater : IDisposable
         _swapInPlace = swapInPlace;
         _time = time ?? TimeProvider.System;
         _log = loggers.CreateLogger("Helm.ToolHost.Updates");
+        // "Install again" on a removed tool: no need to wait hours for the next check.
+        runtime.Restored += (_, _) => _ = CheckAsync(CancellationToken.None);
     }
+
+    /// <summary>The packaged tools of this run (General → Tools lists them through it).</summary>
+    public ToolRuntime Runtime => _runtime;
 
     /// <summary>A check finished or a tool's note changed; raised on any thread.</summary>
     public event EventHandler? Changed;
@@ -130,7 +135,7 @@ public sealed class ToolUpdater : IDisposable
     public IReadOnlyList<ToolUpdateStatus> Status()
     {
         var list = new List<ToolUpdateStatus>();
-        foreach (var e in _runtime.Catalog.Entries().OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var e in _runtime.Catalog.Entries().Where(e => !e.Removed).OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var note = Note(e.Id);
             var auto = IsAutoUpdate(e.Id);
@@ -323,6 +328,7 @@ public sealed class ToolUpdater : IDisposable
             var entry = index.For(id, platform, channel);
             if (entry is null || !ToolVersion.TryParse(entry.Version, out var version)) continue;
             var have = installed.FirstOrDefault(e => e.Id == id);
+            if (have is { Removed: true }) continue;
             if (have is not null)
             {
                 if (have.Bad.Contains(entry.Version)) continue;

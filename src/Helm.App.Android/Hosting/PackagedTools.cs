@@ -119,9 +119,9 @@ internal sealed class AndroidToolShell(IServiceProvider services, ILogger<Androi
 }
 
 /// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater) : Helm.General.IGeneralPackagesPart
+internal sealed class GeneralPackagesPart(Helm.ToolHost.Updates.ToolUpdater updater) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog);
+    public object? CreateView() => ToolPackagesView.Create(updater.Runtime);
 
     // A phone applies new versions when Helm next opens: no restart button.
     public Helm.General.IToolUpdates? Updates { get; } = new PackagedToolUpdates(updater, restart: null);

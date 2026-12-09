@@ -154,12 +154,31 @@ internal static class HomeDemo
                 + "M3.36 10.08 h3.84 v3.84 h-3.84 Z M10.08 10.08 h3.84 v3.84 h-3.84 Z M16.8 10.08 h3.84 v3.84 h-3.84 Z M3.36 16.32 h17.28 v3.84 h-17.28 Z",
             Color: "#F97316");
 
-        public IReadOnlyList<Helm.ToolHost.ToolCatalogEntry> Entries() =>
+        // Changes as you click (remove, keep, install again), like the real store.
+        private readonly List<Helm.ToolHost.ToolCatalogEntry> _entries =
         [
-            new("keyboard", "Helm Keyboard", "0.1.1", ["0.1.0", "0.1.1"], "0.1.0", null, Loaded: true, Running: "0.1.1"),
-            new("flow", "Flow", "0.3.0", ["0.1.0", "0.2.0", "0.3.0"], "0.1.0", null, Loaded: true, Running: "0.2.0"),
+            new("keyboard", "Helm Keyboard", "0.1.3", ["0.1.3", "0.1.2", "0.1.1"], "0.1.2", null, Loaded: true, Running: "0.1.3"),
+            new("flow", "Flow", "0.3.0", ["0.3.0", "0.2.0", "0.1.0"], "0.2.0", null, Loaded: true, Running: "0.2.0"),
             new("budget", "Budget", "0.1.0", ["0.1.0"], null, "0.2.0 failed to open twice and was set aside: The tool's assembly could not be loaded.", Loaded: false),
+            new("hello", "Hello", null, [], null, null, Loaded: false, Removed: true),
         ];
+
+        public IReadOnlyList<Helm.ToolHost.ToolCatalogEntry> Entries() => _entries.ToList();
+
+        private void Change(string id, Func<Helm.ToolHost.ToolCatalogEntry, Helm.ToolHost.ToolCatalogEntry> change)
+        {
+            var i = _entries.FindIndex(e => e.Id == id);
+            if (i >= 0) _entries[i] = change(_entries[i]);
+        }
+
+        public async Task<string?> RemoveAsync(string id)
+        {
+            await Task.Delay(700);
+            Change(id, e => e with { Removed = true });
+            return null;
+        }
+
+        public void Restore(string id) => Change(id, e => e with { Removed = false });
 
         public Avalonia.Media.IImage? Icon(string id) => id switch
         {

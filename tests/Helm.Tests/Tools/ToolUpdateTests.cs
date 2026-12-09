@@ -105,6 +105,21 @@ public sealed class ToolUpdateTests : IDisposable
     }
 
     [Fact]
+    public void A_tool_the_user_removed_is_not_installed_again()
+    {
+        var index = new ToolIndex()
+            .With("flow", "windows", ToolIndex.Stable, Entry("0.3.0"), Now)
+            .With("hello", "windows", ToolIndex.Stable, Entry("0.1.0"), Now);
+        ToolStoreEntry[] installed =
+        [
+            new("flow", null, [], [], null, Removed: true),
+            new("hello", "0.1.0", ["0.1.0"], [], null, Removed: true),
+        ];
+
+        Assert.Empty(ToolUpdater.Plan(index, installed, "windows", ToolIndex.Stable, out _));
+    }
+
+    [Fact]
     public void A_version_set_aside_here_is_not_installed_again()
     {
         var index = new ToolIndex().With("flow", "windows", ToolIndex.Stable, Entry("0.3.0"), Now);

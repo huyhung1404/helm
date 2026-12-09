@@ -12,7 +12,8 @@ public sealed record ToolCandidate(ToolManifest Manifest, string Directory)
 }
 
 /// <summary>What the store knows about one tool (General → Tools).</summary>
-public sealed record ToolStoreEntry(string Id, string? Current, IReadOnlyList<string> Versions, IReadOnlyList<string> Bad, string? Problem);
+/// <param name="Removed">The user removed the tool: it no longer loads or updates; "Install again" brings it back.</param>
+public sealed record ToolStoreEntry(string Id, string? Current, IReadOnlyList<string> Versions, IReadOnlyList<string> Bad, string? Problem, bool Removed = false);
 
 /// <summary>
 /// The tool packages on this device:
@@ -115,6 +116,7 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
         state.Current = manifest.Version;
         state.Failures = 0;
         state.Bad.Remove(manifest.Version);
+        state.Removed = false; // installed by hand (an inbox) after it was removed: it is wanted again
         WriteState(manifest.Id, state);
         Prune(manifest.Id, state);
         return manifest;
@@ -135,6 +137,19 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
             var id = Path.GetFileName(toolDir);
             if (!ToolInfo.IsValidId(id)) continue;
             var state = ReadState(id);
+            if (state.Removed)
+            {
+                // Removed last run: its files go now, before anything of it is loaded. state.json stays, so the updater
+                // does not bring the tool back.
+                foreach (var dir in System.IO.Directory.GetDirectories(toolDir)) TryDeleteDirectory(dir);
+                if (state.Current is not null)
+                {
+                    logger.LogInformation("Tool {Id} removed", id);
+                    state.Current = null;
+                    WriteState(id, state);
+                }
+                continue;
+            }
             if (state.Current is null) continue;
 
             if (state.Failures >= FailuresBeforeRollback)
@@ -188,6 +203,26 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
         WriteState(id, state);
     }
 
+    /// <summary>
+    /// The user removed the tool (General → Tools): from the next start it does not load, its files are deleted and the
+    /// updater leaves it out. Its data stays.
+    /// </summary>
+    public void MarkRemoved(string id)
+    {
+        var state = ReadState(id);
+        state.Removed = true;
+        WriteState(id, state);
+    }
+
+    /// <summary>Undoes <see cref="MarkRemoved"/>: the tool loads again (still installed) or the updater installs it again.</summary>
+    public void Restore(string id)
+    {
+        var state = ReadState(id);
+        if (!state.Removed) return;
+        state.Removed = false;
+        WriteState(id, state);
+    }
+
     /// <summary>The newest installed version older than the one in use, not set aside; null when there is none.</summary>
     public string? PreviousVersion(string id)
     {
@@ -206,7 +241,7 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
             .Select(id =>
             {
                 var state = ReadState(id);
-                return new ToolStoreEntry(id, state.Current, InstalledVersions(id).OrderDescending().Select(v => v.ToString()).ToList(), state.Bad.ToList(), state.LastProblem);
+                return new ToolStoreEntry(id, state.Current, InstalledVersions(id).OrderDescending().Select(v => v.ToString()).ToList(), state.Bad.ToList(), state.LastProblem, state.Removed);
             })
             .ToList();
     }
@@ -333,5 +368,6 @@ public sealed class ToolPackageStore(string root, string platform, IReadOnlyList
         public int Failures { get; set; }
         public List<string> Bad { get; set; } = [];
         public string? LastProblem { get; set; }
+        public bool Removed { get; set; }
     }
 }

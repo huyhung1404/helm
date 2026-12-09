@@ -23,4 +23,11 @@ public static class ToolServices
         services.AddSingleton<IToolBackground>(sp => sp.GetRequiredService<TBackground>());
         return services;
     }
+
+    /// <summary>What the tool undoes outside Helm when it is removed (<see cref="IToolRemoval"/>). Since SDK 1.2.</summary>
+    public static IServiceCollection AddToolRemoval<TRemoval>(this IServiceCollection services) where TRemoval : class, IToolRemoval
+    {
+        services.AddSingleton<IToolRemoval, TRemoval>();
+        return services;
+    }
 }

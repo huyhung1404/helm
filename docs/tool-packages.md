@@ -429,3 +429,17 @@ Under "UI: one Avalonia codebase":
   set only; released with a `tool/<id>/v<version>` tag, never with a Helm release. See docs/tool-packages.md.
 - Something a tool needs that the SDK lacks goes into `Helm.Sdk` (add-only) in a core release first.
 - Develop a tool in dev mode (its data is a fork); never against real data.
+
+## Removing a tool (SDK 1.2, 2026-12-09)
+
+General → Tools lists each package with "Versions" (folded: every version kept on the device, "Use" on the others)
+and "Remove" (Hùng: "không có nút gỡ tool"). Removing asks first, then:
+
+- the tool's background work stops and its `IToolRemoval` parts run (`AddToolRemoval<T>`, SDK 1.2, add-only): it
+  undoes what it set up outside Helm. Helm Keyboard takes its input method off and unregisters it. A tool that is off
+  is started for this;
+- the store marks it removed (`state.json` `removed`). It stays in the menu until Helm restarts ("Keep it" undoes the
+  removal and restarts its work); at the next start its version folders are deleted before anything loads;
+- the updater leaves a removed tool out (`ToolUpdater.Plan`), so the index does not bring it back. "Install again"
+  clears the mark and checks at once. Its data (sync collections, settings) is never touched.
+

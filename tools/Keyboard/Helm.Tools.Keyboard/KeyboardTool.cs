@@ -30,6 +30,7 @@ public sealed class KeyboardTool : IHelmTool
         services.AddSingleton<KeyboardInstaller>();
         services.AddSingleton<KeyboardIndicator>();
         services.AddToolBackground<KeyboardBackground>();
+        services.AddToolRemoval<KeyboardToolRemoval>();
         services.AddSingleton<IKeyboardTool>(sp => sp.GetRequiredService<KeyboardBackground>());
         services.AddTransient(sp => new KeyboardViewModel(sp.GetRequiredService<IKeyboardTool>(), context.Shell.Post));
         services.AddTransient(sp => new KeyboardView(sp.GetRequiredService<KeyboardViewModel>()));

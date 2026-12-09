@@ -5,9 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 
 ## [Unreleased]
 
+### Added
+- Tool SDK 1.2: a tool can undo what it set up outside Helm when it is removed (`IToolRemoval`).
+
 ### Changed
 - General → Tools: the tool packages look like the rest of the page, each with its icon, its version and its state
   (Running, Needs a look, Developer mode); developer mode has a card of its own.
+- A tool package can be removed in General → Tools: it undoes what it set up outside Helm (Helm Keyboard leaves the
+  keyboard list), leaves the menu when Helm restarts and does not come back with updates; its data stays, and
+  "Install again" brings it back. Going back to an older version is folded under "Versions", which lists every version
+  kept on the device.
 - General → Updates says when a tool updated while Helm was open ("Updated to 0.1.1 at 13:54, without a restart"),
   instead of saying nothing.
 

@@ -91,10 +91,10 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell
 }
 
 /// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>
-internal sealed class GeneralPackagesPart(ToolCatalog catalog, Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper developer,
+internal sealed class GeneralPackagesPart(Helm.ToolHost.Updates.ToolUpdater updater, Helm.ToolHost.Dev.ToolDeveloper developer,
     IServiceProvider services) : Helm.General.IGeneralPackagesPart
 {
-    public object? CreateView() => ToolPackagesView.Create(catalog, developer);
+    public object? CreateView() => ToolPackagesView.Create(updater.Runtime, developer);
 
     public Helm.General.IToolUpdates? Updates { get; } =
         new PackagedToolUpdates(updater, () => services.GetRequiredService<Helm.App.Shell.ShellController>().RestartAsync());

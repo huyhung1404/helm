@@ -27,3 +27,13 @@ public interface IToolFiles
     /// <summary>The full path of a file of the package, by its path under lib/ ("native/shell/x64/a.dll").</summary>
     string PathOf(string relative);
 }
+
+/// <summary>
+/// Undoes what a tool set up outside Helm (an input method registered with Windows, files in Program Files) when the
+/// user removes the tool in General → Tools. Registered with <see cref="ToolServices.AddToolRemoval{T}"/>. Helm calls it
+/// once, while the tool still runs and after its background work has stopped; the tool's data stays. Since SDK 1.2.
+/// </summary>
+public interface IToolRemoval
+{
+    Task RemoveAsync(CancellationToken ct);
+}

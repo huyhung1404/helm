@@ -150,6 +150,30 @@ public sealed class ToolInstance : IDisposable
         return problem;
     }
 
+    /// <summary>
+    /// The tool is being removed: stops its background work, then lets it undo what it set up outside Helm
+    /// (<see cref="IToolRemoval"/>). Returns the first failure (null when all went well); the removal goes on either way.
+    /// </summary>
+    public async Task<string?> RemoveAsync(ILogger logger, CancellationToken ct = default)
+    {
+        await StopBackgroundAsync(logger).ConfigureAwait(false);
+        if (_services is not { } services) return null;
+        string? problem = null;
+        foreach (var part in services.GetServices<IToolRemoval>())
+        {
+            try
+            {
+                await part.RemoveAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Tool {Id} {Version}: {Part} did not finish removing", Info.Id, Version, part.GetType().Name);
+                problem ??= ex.GetBaseException().Message;
+            }
+        }
+        return problem;
+    }
+
     /// <summary>Stops the tool's background work, if it runs.</summary>
     public async Task StopBackgroundAsync(ILogger? logger = null)
     {

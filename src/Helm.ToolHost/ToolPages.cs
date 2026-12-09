@@ -13,8 +13,33 @@ namespace Helm.ToolHost;
 /// The packaged tools once Helm's services exist: each slot's <see cref="ToolPages"/>, made with the platform's shell.
 /// </summary>
 public sealed class ToolRuntime(ToolCatalog catalog, IServiceProvider host, IToolShell shell, string platform, ILoggerFactory loggers)
+    : IToolPackagesSource
 {
     private readonly ConcurrentDictionary<string, ToolPages> _pages = new(StringComparer.Ordinal);
+
+    /// <summary>A removed tool is wanted again (its id): the updater checks at once, to install it.</summary>
+    public event EventHandler<string>? Restored;
+
+    public IReadOnlyList<ToolCatalogEntry> Entries() => catalog.Entries();
+
+    public Avalonia.Media.IImage? Icon(string id) => catalog.Slots.TryGetValue(id, out var slot) ? ToolLook.Icon(slot.Current.Info) : null;
+
+    public void UseVersion(string id, string version) => catalog.Store.UseVersion(id, version);
+
+    public async Task<string?> RemoveAsync(string id)
+    {
+        var problem = catalog.Slots.TryGetValue(id, out var slot) ? await Pages(slot).RemoveAsync().ConfigureAwait(true) : null;
+        catalog.Store.MarkRemoved(id);
+        loggers.CreateLogger("Helm.ToolHost").LogInformation("Tool {Id} removed by the user: it leaves at the next start", id);
+        return problem;
+    }
+
+    public void Restore(string id)
+    {
+        catalog.Store.Restore(id);
+        if (catalog.Slots.TryGetValue(id, out var slot)) _ = Pages(slot).RestoredAsync();
+        Restored?.Invoke(this, id);
+    }
 
     public ToolCatalog Catalog => catalog;
 
@@ -114,6 +139,8 @@ public sealed class ToolPages(ToolSlot slot, ToolCatalog catalog, IServiceProvid
         ToolInstance tool;
         lock (_gate)
         {
+            // A tool removed this run stays still until Helm restarts (it already undid its set-up outside Helm).
+            if (on && _removed) return;
             _backgroundOn = on;
             tool = slot.Current;
         }
@@ -132,6 +159,45 @@ public sealed class ToolPages(ToolSlot slot, ToolCatalog catalog, IServiceProvid
             logger.LogError(ex, "Tool {Id} {Version}: background work did not start", tool.Info.Id, tool.Version);
             BackgroundProblem = ex.GetBaseException().Message;
         }
+    }
+
+    private bool _removed;
+    private bool _onBeforeRemoval;
+
+    /// <summary>
+    /// The user removes the tool: its background work stops and it undoes what it set up outside Helm
+    /// (<see cref="Sdk.IToolRemoval"/>; a tool that is off is started for this). Returns the first failure, or null.
+    /// </summary>
+    public async Task<string?> RemoveAsync()
+    {
+        lock (_gate)
+        {
+            _removed = true;
+            _onBeforeRemoval = _backgroundOn;
+            _backgroundOn = false;
+        }
+        try
+        {
+            EnsureStarted();
+            return await slot.Current.RemoveAsync(logger).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Tool {Id}: removing it did not finish", slot.Id);
+            return ex.GetBaseException().Message;
+        }
+    }
+
+    /// <summary>A removal undone in the same run: work that ran before starts again (and sets up again what it undid).</summary>
+    internal Task RestoredAsync()
+    {
+        bool wasOn;
+        lock (_gate)
+        {
+            _removed = false;
+            wasOn = _onBeforeRemoval;
+        }
+        return wasOn ? SetBackgroundAsync(true) : Task.CompletedTask;
     }
 
     /// <summary>The tool's page in a host that follows the version in use (and shows the developer band).</summary>

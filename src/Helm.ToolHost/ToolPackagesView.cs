@@ -88,6 +88,7 @@ public sealed class ToolPackagesView : UserControl
 
     private Control Row(ToolCatalogEntry entry)
     {
+        if (entry.Removed) return RemovedRow(entry);
         var session = _developer?.Session(entry.Id);
         var version = session is not null ? Describe(entry.Version)
             : entry.Version is null ? "No usable version"
@@ -106,24 +107,14 @@ public sealed class ToolPackagesView : UserControl
             body.Children.Add(Under(Danger(problem)));
         var status = Status();
 
+        // Versions (folded), developer mode, remove: one row of equal buttons.
         var actions = new List<Button>();
-        if (entry.PreviousVersion is { } previous && session is null)
+        Control? versions = null;
+        if (session is null && entry.Versions.Count > 1)
         {
-            var use = Action($"Use {previous}", $"Use {entry.Name} {previous}");
-            use.Click += (_, _) =>
-            {
-                try
-                {
-                    _source.UseVersion(entry.Id, previous);
-                    Say(status, $"Helm uses {previous} from its next start.");
-                    use.IsEnabled = false;
-                }
-                catch (Exception ex)
-                {
-                    Say(status, ex.Message);
-                }
-            };
-            actions.Add(use);
+            var (toggle, list) = VersionsFoldout(entry, status);
+            actions.Add(toggle);
+            versions = list;
         }
         if (_developer is not null)
         {
@@ -136,9 +127,138 @@ public sealed class ToolPackagesView : UserControl
                 actions.Add(develop);
             }
         }
-        if (actions.Count > 0) body.Children.Add(Under(Buttons(actions)));
+        if (session is null) actions.Add(RemoveButton(entry, status));
+        body.Children.Add(Under(Buttons(actions)));
+        if (versions is not null) body.Children.Add(Under(versions));
         body.Children.Add(Under(status));
         return new Border { Classes = { "toolrow" }, Child = body };
+    }
+
+    /// <summary>A removed tool: it leaves at the next start (Keep it), or has left (Install again). Its data stays.</summary>
+    private Control RemovedRow(ToolCatalogEntry entry)
+    {
+        var body = new StackPanel { Spacing = 10 };
+        body.Children.Add(Top(entry.Name, _source.Icon(entry.Id), entry.Loaded ? "Leaves Helm when Helm restarts" : "Not installed · its data stays", "Removed", "removed"));
+        var status = Status();
+        var back = Action(entry.Loaded ? "Keep it" : "Install again", $"{(entry.Loaded ? "Keep" : "Install again")} {entry.Name}");
+        back.Click += (_, _) =>
+        {
+            try
+            {
+                _source.Restore(entry.Id);
+                if (entry.Loaded) Fill();
+                else
+                {
+                    Say(status, "Installing at the next update check (in a moment)…");
+                    back.IsEnabled = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Say(status, ex.Message);
+            }
+        };
+        body.Children.Add(Under(Buttons([back])));
+        body.Children.Add(Under(status));
+        return new Border { Classes = { "toolrow" }, Child = body };
+    }
+
+    /// <summary>"Versions" and, folded under the row, every installed version: the one in use marked, "Use" on the others.</summary>
+    private (Button Toggle, Control List) VersionsFoldout(ToolCatalogEntry entry, TextBlock status)
+    {
+        var chevron = new Panel
+        {
+            Classes = { "turn" }, // HelmTheme turns it a quarter when open (Motion.Turn)
+            Width = 12,
+            Height = 12,
+            Children = { new SymbolIcon { Symbol = Symbol.ChevronRight, FontSize = 12 } },
+        };
+        var toggle = new Button
+        {
+            Classes = { "ghost" },
+            MinHeight = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children = { new TextBlock { Text = $"Versions ({entry.Versions.Count})", VerticalAlignment = VerticalAlignment.Center }, chevron },
+            },
+        };
+        AutomationProperties.SetName(toggle, $"Versions of {entry.Name}");
+        ToolTip.SetTip(toggle, "Go back to a version kept on this device");
+
+        var list = new StackPanel { Spacing = 6, IsVisible = false };
+        Helm.Core.Ui.Motion.SetEnterOnShow(list, true);
+        Helm.Core.Ui.Motion.SetFromTop(list, true);
+        foreach (var v in entry.Versions)
+            list.Children.Add(VersionLine(entry, v, status));
+        list.Children.Add(Secondary($"Helm keeps the last {ToolPackageStore.Keep} versions. A change takes effect at its next start."));
+
+        toggle.Click += (_, _) =>
+        {
+            list.IsVisible = !list.IsVisible;
+            Helm.Core.Ui.Motion.SetTurn(chevron, list.IsVisible);
+        };
+        return (toggle, list);
+    }
+
+    private Control VersionLine(ToolCatalogEntry entry, string version, TextBlock status)
+    {
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, MinHeight = 36 };
+        var inUse = version == entry.Version;
+        var running = version == entry.Running && !inUse;
+        var name = new TextBlock
+        {
+            Text = inUse ? $"{version} · in use" : running ? $"{version} · running until the next start" : version,
+            FontWeight = inUse ? FontWeight.SemiBold : FontWeight.Normal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        line.Children.Add(name);
+        if (!inUse)
+        {
+            var use = Action("Use", $"Use {entry.Name} {version}");
+            use.MinWidth = 88;
+            use.HorizontalAlignment = HorizontalAlignment.Right;
+            use.Click += (_, _) =>
+            {
+                try
+                {
+                    _source.UseVersion(entry.Id, version);
+                    Say(status, $"Helm uses {version} from its next start.");
+                    use.IsEnabled = false;
+                }
+                catch (Exception ex)
+                {
+                    Say(status, ex.Message);
+                }
+            };
+            Grid.SetColumn(use, 1);
+            line.Children.Add(use);
+        }
+        return line;
+    }
+
+    /// <summary>"Remove", in red; asks first, then undoes the tool's set-up outside Helm and takes it out at the next start.</summary>
+    private Button RemoveButton(ToolCatalogEntry entry, TextBlock status)
+    {
+        var remove = Action("Remove", $"Remove {entry.Name}");
+        var label = new TextBlock { Text = "Remove" };
+        label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("HelmDanger"));
+        remove.Content = label;
+        remove.Click += async (_, _) =>
+        {
+            if (!await ConfirmAsync(status, $"Remove {entry.Name}?",
+                    "It stops now and leaves Helm when Helm restarts; what it set up outside Helm is undone. Its data stays, and you can install it again.",
+                    "Remove").ConfigureAwait(true)) return;
+            remove.IsEnabled = false;
+            Say(status, $"Removing {entry.Name}…");
+            var problem = await _source.RemoveAsync(entry.Id).ConfigureAwait(true);
+            if (problem is null) Fill();
+            else Say(status, $"Removed, but not everything was undone: {problem}");
+        };
+        return remove;
     }
 
     private Control NewToolRow(ToolDevSession session)
@@ -346,23 +466,18 @@ public sealed class ToolPackagesView : UserControl
         }
     }
 
-    /// <summary>An inline question above the status line: the action (a pill) and "Cancel", side by side.</summary>
-    private static Task<bool> ConfirmAsync(TextBlock status, string question)
+    /// <summary>An inline question above the status line: what it is, what happens, "Cancel" and the action side by side.</summary>
+    private static Task<bool> ConfirmAsync(TextBlock status, string question, string? detail = null, string action = "Turn on")
     {
         var answer = new TaskCompletionSource<bool>();
         var parent = (Panel)status.Parent!;
-        var yes = new Button { Classes = { "pill" }, Content = "Turn on", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var yes = new Button { Classes = { "pill" }, Content = action, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         var no = new Button { Classes = { "ghost" }, Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
-        var box = new StackPanel
-        {
-            Spacing = 8,
-            Margin = status.Margin,
-            Children =
-            {
-                new TextBlock { TextWrapping = TextWrapping.Wrap, Text = question },
-                Buttons([no, yes]),
-            },
-        };
+        var box = new StackPanel { Spacing = 8, Margin = status.Margin };
+        box.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = detail is null ? FontWeight.Normal : FontWeight.SemiBold, Text = question });
+        if (detail is not null) box.Children.Add(Secondary(detail));
+        box.Children.Add(Buttons([no, yes]));
+        Helm.Core.Ui.Motion.Enter(box);
         parent.Children.Insert(parent.Children.IndexOf(status), box);
         status.IsVisible = false;
         void End(bool result)
