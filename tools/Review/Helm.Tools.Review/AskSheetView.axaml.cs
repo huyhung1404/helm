@@ -25,6 +25,9 @@ public partial class AskSheetView : UserControl
 
     public event Action? CloseRequested;
 
+    /// <summary>On the right of the report the fold button points right (the bar goes that way), under it down.</summary>
+    public void SetSide(bool side) => CloseIcon.Symbol = side ? FluentIcons.Common.Symbol.ChevronRight : FluentIcons.Common.Symbol.ChevronDown;
+
     /// <summary>The last message put on the clipboard (tests).</summary>
     public string? Copied { get; private set; }
 

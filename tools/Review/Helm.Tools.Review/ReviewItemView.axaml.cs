@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using FluentIcons.Avalonia;
 using FluentIcons.Common;
 using Helm.Core.Ui;
@@ -56,6 +57,14 @@ public partial class ReviewItemView : UserControl
     {
         base.OnSizeChanged(e);
         var narrow = e.NewSize.Width < Narrow;
+        var side = e.NewSize.Width >= SideAt;
+        if (side != _side)
+        {
+            _side = side;
+            if (AskPanel.IsVisible) PlaceQuestions();
+            // Room to spare: Claude's waiting questions open on the right by themselves (unless Hùng folded them).
+            else if (side && _item?.CanAnswer == true && !_closedByHand) Dispatcher.UIThread.Post(OpenQuestions);
+        }
         if (narrow == _narrow && e.PreviousSize.Width > 0) return;
         _narrow = narrow;
         Classes.Set("narrow", narrow);
@@ -69,7 +78,7 @@ public partial class ReviewItemView : UserControl
         // A phone has no windows to open.
         PopOutButton.IsVisible = !_inWindow && !narrow && _item?.Page.WindowsSupported != false;
         if (_item is not null) ShowTab(_item.Tabs.First(t => t.Key == _item.Tab));
-        if (AskPanel.IsVisible) AskPanel.MaxHeight = PanelHeight(e.NewSize.Height);
+        if (AskPanel.IsVisible && !_side) AskPanel.MaxHeight = PanelHeight(e.NewSize.Height);
     }
 
     private void Back_Click(object? sender, RoutedEventArgs e) => BackRequested?.Invoke();
@@ -87,13 +96,42 @@ public partial class ReviewItemView : UserControl
     public void OpenQuestions()
     {
         var view = new AskSheetView(_item);
-        view.CloseRequested += CloseQuestions;
+        view.CloseRequested += () =>
+        {
+            _closedByHand = true;
+            CloseQuestions();
+        };
         AskScroll.Content = view;
         view.FontSize = _item.Page.TextSize;
-        AskPanel.MaxHeight = PanelHeight(Bounds.Height);
         AskPanel.IsVisible = true;
         AskButton.IsVisible = false;
+        PlaceQuestions();
         Motion.Enter(AskPanel);
+        // The report's bottom room was for the corner button.
+        ShowTab(_item.Tabs.First(t => t.Key == _item.Tab));
+    }
+
+    /// <summary>Wide enough for the questions as a bar on the right of the report, full height (not under it).</summary>
+    private const double SideAt = 1040;
+
+    private const double SideWidth = 380;
+
+    private bool _side;
+    private bool _closedByHand;
+
+    /// <summary>Whether the questions sit on the right (tests).</summary>
+    public bool QuestionsOnSide => _side && AskPanel.IsVisible;
+
+    private void PlaceQuestions()
+    {
+        Grid.SetRow(AskPanel, _side ? 2 : 3);
+        Grid.SetRowSpan(AskPanel, _side ? 2 : 1);
+        Grid.SetColumn(AskPanel, _side ? 1 : 0);
+        Grid.SetColumnSpan(AskPanel, _side ? 1 : 2);
+        AskPanel.Width = _side ? SideWidth : double.NaN;
+        AskPanel.Margin = _side ? new Thickness(16, 4, 0, 0) : new Thickness(0, 12, 0, 0);
+        AskPanel.MaxHeight = _side ? double.PositiveInfinity : PanelHeight(Bounds.Height);
+        (AskScroll.Content as AskSheetView)?.SetSide(_side);
     }
 
     /// <summary>At most half of what is under the header and tabs: the report keeps the other half.</summary>
@@ -104,6 +142,7 @@ public partial class ReviewItemView : UserControl
     {
         AskPanel.IsVisible = false;
         AskButton.IsVisible = _item.HasAsk;
+        ShowTab(_item.Tabs.First(t => t.Key == _item.Tab));
     }
 
     /// <summary>Whether the questions are open (tests).</summary>
@@ -164,26 +203,41 @@ public partial class ReviewItemView : UserControl
         return scroller;
     }
 
+    /// <summary>
+    /// The longest line of text in a card: wider reads badly (65-75 characters). The card itself fills the view.
+    /// </summary>
+    private const double TextWidth = 920;
+
+    /// <summary>
+    /// A card that fills what is under the tabs, whatever the content's length; the content scrolls inside it, its
+    /// text no wider than <see cref="TextWidth"/>.
+    /// </summary>
+    private Border Frame(Control content)
+    {
+        content.MaxWidth = TextWidth;
+        content.HorizontalAlignment = HorizontalAlignment.Left;
+        var side = _narrow ? 16 : 26;
+        var scroller = new ScrollViewer
+        {
+            Content = content,
+            Padding = new Thickness(side, _narrow ? 14 : 22, side - 8, _item.HasAsk && !AskPanel.IsVisible ? 76 : 22),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        ScrollFade.SetEnabled(scroller, true);
+        return new Border { Classes = { "glass" }, Padding = new Thickness(0), Child = scroller };
+    }
+
     private Control Report(ItemModel item)
     {
-        var report = new Border
-        {
-            Classes = { "glass" },
-            Padding = _narrow ? new Thickness(16, 14) : new Thickness(26, 22),
-            MaxWidth = 880,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Child = MarkdownView.Build(item.Blocks, item.Page.TextSize, name => item.Files.Picture(item.Id, name),
-                name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null),
-        };
-        if (item.Item.Notes.Count == 0) return Scroll(report);
+        var report = MarkdownView.Build(item.Blocks, item.Page.TextSize, name => item.Files.Picture(item.Id, name),
+            name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null);
+        if (item.Item.Notes.Count == 0) return Frame(report);
         // What Helm could not bring in, above the report (never mixed into Claude's text).
         var notes = new Border
         {
             Classes = { "glass" },
             Padding = new Thickness(16, 12),
-            MaxWidth = 880,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 0, 10),
+            Margin = new Thickness(0, 0, 0, 16),
             Child = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"),
@@ -194,7 +248,7 @@ public partial class ReviewItemView : UserControl
                 },
             },
         };
-        return Scroll(new StackPanel { Children = { notes, report } });
+        return Frame(new StackPanel { Children = { notes, report } });
     }
 
     private Control PictureWall(ItemModel item)
@@ -251,8 +305,6 @@ public partial class ReviewItemView : UserControl
         {
             Classes = { "glass" },
             Padding = new Thickness(22, 20),
-            MaxWidth = 880,
-            HorizontalAlignment = HorizontalAlignment.Left,
             Child = new StackPanel
             {
                 Spacing = 14,

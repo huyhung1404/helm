@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Automation;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 
@@ -134,6 +135,26 @@ public sealed class ReviewProjectTests
 
 public sealed class ReviewWindowTests
 {
+    [AvaloniaTheory]
+    [InlineData(1500, true)]
+    [InlineData(1000, false)]
+    public void Waiting_questions_open_on_the_right_when_the_window_is_wide(double width, bool side)
+    {
+        var model = ReviewDemo.Model(ReviewDemoStage.Report);
+        var view = new ReviewWindowView(model, model.Model("fix")!);
+        var window = new Window { Width = width, Height = 860, Content = view };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var item = view.ItemView!;
+        Assert.Equal(side, item.QuestionsOpen);
+        Assert.Equal(side, item.QuestionsOnSide);
+        // A look at it by eye: REVIEW_SHOT=<folder> saves the frame.
+        if (Environment.GetEnvironmentVariable("REVIEW_SHOT") is { Length: > 0 } folder)
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}.png"));
+        window.Close();
+    }
+
     [AvaloniaFact]
     public void A_new_item_opens_where_chosen_and_its_window_follows_it()
     {

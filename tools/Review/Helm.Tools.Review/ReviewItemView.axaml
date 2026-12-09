@@ -22,8 +22,8 @@
 
     <!-- One item: header, its tabs, the content; Claude's questions behind a small button in the corner.
          The same view in the Review tab and in a window of its own. -->
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" ColumnDefinitions="*,Auto">
+        <Grid x:Name="Header" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto">
             <Button x:Name="BackButton" Classes="chip" Click="Back_Click" IsVisible="False" Margin="0,0,10,0" VerticalAlignment="Top"
                     ToolTip.Tip="Danh sách" AutomationProperties.Name="Về danh sách">
                 <ic:SymbolIcon Symbol="ArrowLeft" FontSize="16" />
@@ -69,7 +69,7 @@
         </Grid>
 
         <!-- Báo cáo · Ảnh (n) · one tab per page or text file (made in code: their number changes) -->
-        <Border x:Name="TabGroup" Grid.Row="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left"
+        <Border x:Name="TabGroup" Grid.Row="1" Grid.ColumnSpan="2" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left"
                 Margin="0,16,0,12" IsVisible="{Binding HasTabs}">
             <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="TabBar" Orientation="Horizontal" Spacing="2" />
@@ -78,9 +78,10 @@
 
         <ContentControl x:Name="TabContent" Grid.Row="2" Margin="0,4,0,0" />
 
-        <!-- Claude's questions, docked under the report (the report stays readable above); closed: a small button in the corner -->
-        <Border x:Name="AskPanel" Grid.Row="3" Classes="glass" Margin="0,12,0,0" Padding="0" IsVisible="False">
-            <ScrollViewer x:Name="AskScroll" Padding="16,14,14,14" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True" />
+        <!-- Claude's questions: docked under the report, or a bar on the right when the view is wide (set in code);
+             closed: a small button in the corner -->
+        <Border x:Name="AskPanel" Grid.Row="3" Grid.ColumnSpan="2" Classes="glass" Margin="0,12,0,0" Padding="0" IsVisible="False">
+            <ScrollViewer x:Name="AskScroll" Padding="18,16,16,16" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True" />
         </Border>
 
         <Button x:Name="AskButton" Grid.Row="2" Classes="pill" Classes.answered="{Binding IsAnswered}" IsVisible="{Binding HasAsk}"

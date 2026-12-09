@@ -5,17 +5,67 @@
              x:Class="Helm.Tools.Review.AskSheetView"
              x:DataType="vm:ItemModel">
 
+    <UserControl.Styles>
+        <!-- A choice: a quiet row with a radio ring, 36 high (a small action inside a card), the chosen one in the accent -->
+        <Style Selector="Button.choice">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.choice Border.ring">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmSecondaryText}" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.choice.selected Border.ring">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <Style Selector="Button.choice Border.dot">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource HelmEyebrow}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- Small header buttons (32), so the header stays one quiet line -->
+        <Style Selector="Button.chip.small">
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="TextBox.note">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <Style Selector="Border.rule">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="Margin" Value="0,2,0,14" />
+        </Style>
+    </UserControl.Styles>
+
     <!-- Claude's questions in full (they can be long, and there can be several), answered together -->
     <StackPanel Spacing="14">
-        <Grid ColumnDefinitions="*,Auto,Auto">
-            <TextBlock Text="{Binding AskButton}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <ic:SymbolIcon x:Name="HeaderIcon" Symbol="ChatHelp" FontSize="18" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,8,0" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding AskButton}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
             <!-- Answered: the message for the Claude session again (sending copied it once) -->
-            <Button Grid.Column="1" Classes="chip" Click="CopyAgain_Click" VerticalAlignment="Top" Margin="0,0,8,0" IsVisible="{Binding IsAnswered}"
+            <Button Grid.Column="2" Classes="chip small" Click="CopyAgain_Click" Margin="0,0,6,0" IsVisible="{Binding IsAnswered}"
                     ToolTip.Tip="Chép lại lời nhắn để dán vào session Claude" AutomationProperties.Name="Chép lại lời nhắn">
-                <ic:SymbolIcon Symbol="Copy" FontSize="16" />
+                <ic:SymbolIcon Symbol="Copy" FontSize="15" />
             </Button>
-            <Button Grid.Column="2" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Thu gọn" AutomationProperties.Name="Thu gọn câu hỏi">
-                <ic:SymbolIcon Symbol="ChevronDown" FontSize="16" />
+            <Button Grid.Column="3" Classes="chip small" Click="Close_Click" ToolTip.Tip="Thu gọn" AutomationProperties.Name="Thu gọn câu hỏi">
+                <ic:SymbolIcon x:Name="CloseIcon" Symbol="ChevronDown" FontSize="15" />
             </Button>
         </Grid>
 
@@ -30,38 +80,45 @@
         <ItemsControl ItemsSource="{Binding Questions}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:QuestionModel">
-                    <Border Classes="glass" Margin="0,0,0,10" Padding="16,14">
-                        <StackPanel Spacing="10">
-                            <StackPanel Spacing="4">
-                                <TextBlock Classes="eyebrow" Text="{Binding Number}" />
-                                <SelectableTextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <SelectableTextBlock Classes="secondary" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" />
-                            </StackPanel>
-
-                            <!-- Waiting: the choices and a note -->
-                            <StackPanel Spacing="10" IsVisible="{Binding !IsAnswered}">
-                                <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ChoiceModel">
-                                            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Padding="14,0" Content="{Binding Text}"
-                                                    Command="{Binding $parent[ItemsControl].((vm:QuestionModel)DataContext).PickCommand}" CommandParameter="{Binding}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBox Classes="glass" Text="{Binding Note}" PlaceholderText="{Binding NoteHint}" AcceptsReturn="True" TextWrapping="Wrap"
-                                         MaxHeight="140" AutomationProperties.Name="{Binding NoteHint}" />
-                            </StackPanel>
-
-                            <!-- Answered -->
-                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsAnswered}">
-                                <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="18" Foreground="{DynamicResource HelmSuccess}" Margin="0,1,8,0" VerticalAlignment="Top" />
-                                <TextBlock Grid.Column="1" Text="{Binding Answered}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            </Grid>
+                    <StackPanel Spacing="10" Margin="0,0,0,6">
+                        <StackPanel Spacing="3">
+                            <TextBlock Classes="eyebrow" FontSize="11" Text="{Binding Number}" />
+                            <SelectableTextBlock Text="{Binding Text}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <SelectableTextBlock Classes="secondary" FontSize="13" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" />
                         </StackPanel>
-                    </Border>
+
+                        <!-- Waiting: the choices (one row each) and a note -->
+                        <StackPanel Spacing="8" IsVisible="{Binding !IsAnswered}">
+                            <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChoiceModel">
+                                        <Button Classes="chip choice" Classes.selected="{Binding IsSelected}" AutomationProperties.Name="{Binding Text}"
+                                                Command="{Binding $parent[ItemsControl].((vm:QuestionModel)DataContext).PickCommand}" CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Classes="ring">
+                                                    <Border Classes="dot" IsVisible="{Binding IsSelected}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,8" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBox Classes="glass note" Text="{Binding Note}" PlaceholderText="{Binding NoteHint}" AcceptsReturn="True" TextWrapping="Wrap"
+                                     MaxHeight="120" AutomationProperties.Name="{Binding NoteHint}" />
+                        </StackPanel>
+
+                        <!-- Answered -->
+                        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsAnswered}">
+                            <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="16" Foreground="{DynamicResource HelmSuccess}" Margin="0,1,8,0" VerticalAlignment="Top" />
+                            <TextBlock Grid.Column="1" Text="{Binding Answered}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Grid>
+
+                        <Border Classes="rule" Margin="0,8,0,4" />
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
