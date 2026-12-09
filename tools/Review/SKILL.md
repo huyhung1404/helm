@@ -17,8 +17,8 @@ The user says "đừng gửi Review" / "tắt review" → the chat for the rest 
 
 ## How
 
-1. Write `%USERPROFILE%/.helm/review/inbox/<project>/<yyyy-MM-dd-HHmm>-<slug>/report.md`
-   (`<project>` = the repo folder's name):
+1. Write `%USERPROFILE%/.helm/review/inbox/<project>/<folder>/report.md`, where `<project>` = the repo folder's name
+   and `<folder>` = `<yyyy-MM-dd-HHmm>-<slug>-<4 random letters or digits>` (the tail keeps two sessions apart):
 
    ```
    ---
@@ -46,12 +46,13 @@ The user says "đừng gửi Review" / "tắt review" → the chat for the rest 
    fetches them and draws them. Other files (a log, an existing .html) can be saved in the same folder.
 2. Write an empty `.ready` file in that folder, last.
 3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
-4. End the turn. The answer comes back as a message in this session: Helm copies it when the user sends and the user
-   pastes it here (`Review "<title>" (<project>/<folder>) — Anh đã trả lời:` then one `- <question>: <reply>` line each).
-   Or read `<folder>.answer.md` beside the folder.
+4. No `questions.md` → end the turn.
+   With questions → wait for the answer: call Helm's MCP `review_wait(project, item = <folder>, timeout_s = 600)` again
+   each time it says nothing yet, 30 minutes in all. The answer arrives → go on with it in the same turn.
+   30 minutes pass, or the tool is missing or fails → end the turn: Helm then copies the answer when the user sends,
+   and the user pastes it here (`Review "<title>" (<project>/<folder>) — Anh đã trả lời:` then one
+   `- <question>: <reply>` line each). Or read `<folder>.answer.md` beside the folder.
 
-Waiting is optional: `review_wait(project, item)` returns the answer as soon as it is sent (MCP, read-only).
-
-Second round after a fix: the same folder name again, a short report ("Lần 2: …") and the new picture paths.
+Second round after a fix: the same folder name again (same tail), a short report ("Lần 2: …") and the new picture paths.
 
 Never write HTML or styling for a report: how it looks is Helm's job.

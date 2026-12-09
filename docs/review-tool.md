@@ -195,10 +195,15 @@ When Hùng answers, Helm:
 
 - writes `inbox/<project>/<item>.answer.md` (one line: the choice, then the note), so the agent can read it with
   one small file read; Helm deletes it after a day or when the item is closed;
-- and copies a short message to the clipboard (`ReviewPrompt`): `Review "<title>" (<project>/<folder>) — Anh đã trả
-  lời:` then one `- <question>: <reply>` line per question. Hùng pastes it into the waiting Claude session; the
-  questions panel has "Chép lại lời nhắn" for a second copy. (Hùng, 2026-12-09: Review keeps to its own package, no
-  Workspace; typing the answer into the session by itself is for later, after the release.)
+- hands it to the session that waits on `review_wait` for that item, if one does: nothing else happens;
+- otherwise copies a short message to the clipboard (`ReviewPrompt`): `Review "<title>" (<project>/<folder>) — Anh đã
+  trả lời:` then one `- <question>: <reply>` line per question, and says so in a notice at the bottom. Hùng pastes it
+  into the Claude session; the questions panel has "Chép lại lời nhắn" for a second copy.
+
+How the session gets it (Hùng, 2026-12-09, plan A): with questions, the skill calls `review_wait` again and again
+(600 s each) for up to 30 minutes after `.ready`, so the answer reaches Claude by itself; after that it ends the turn
+and the clipboard is the way back. Each folder name ends in 4 random characters, so two sessions on the same project
+in the same minute never share a folder (`review_wait` matches the folder exactly).
 
 MCP shrinks to what a folder cannot do: `review_wait(item, timeout_s)` (waits for the answer without polling the
 file) and `review_list`. No `review_show`, no `review_new`.
@@ -227,8 +232,8 @@ The rules for *when* and *how* belong in a skill, not in the tool descriptions (
   that chat in the chat until "gửi lên Review".
 - Steps: write `inbox/<project>/<date>-<slug>/report.md` (front matter `title`, `ask`, `choices` when there is a
   question; then the report as for the chat, picture paths included) → write `.ready` → the chat gets exactly
-  **"Đã đẩy lên Review."** and nothing else (no summary, no paths) → end the turn (the answer comes back typed into the
-  session, or read `<item>.answer.md` / `review_wait` when the next step needs it).
+  **"Đã đẩy lên Review."** and nothing else (no summary, no paths) → no questions: end the turn; questions: `review_wait` up to 30 minutes, then end the turn (the answer comes back
+  pasted into the session, or read `<item>.answer.md`).
 - After the answer: act on the choice and the note; when re-checking, write the same item folder again.
 - No Helm MCP (another machine): fall back to today's report, paths included.
 
@@ -244,7 +249,7 @@ and what it writes stays in the context like chat text. What costs tokens, and w
 | Sending pictures | Only their paths, inside the report's own sentences; Helm fetches them. |
 | The page's structure | Not written by Claude: the folder **is** the structure (report.md, pictures, other files → tabs); Helm builds the page. |
 | A second round after a fix | The same item folder again with a short `report.md` ("Lần 2: viền đã sạch") and the new pictures only. |
-| Waiting for the answer | No polling. Claude ends its turn after writing `.ready`; when Hùng answers, Helm copies the message and Hùng pastes it into that Claude session (typing it in by itself: later). `review_wait` when the agent must wait inside a turn. |
+| Waiting for the answer | No polling. With questions, Claude waits on `review_wait` (no polling) for up to 30 minutes and gets the answer by itself; after that, Helm copies the message and Hùng pastes it into that Claude session. |
 | The answer coming back | Compact: `Review #id: Commit + build — "chưa build"`. |
 | The skill itself | Loaded only in a chat where Review is on, and kept short (about 25 lines): when, the one call, the chat line. |
 
@@ -319,9 +324,10 @@ second round) / Saved / Close a temporary one / Empty. 8 tests (core + headless 
   package, imported a folder dropped in the inbox (pictures moved out of a Temp\McpShots folder), opened the Review tab
   by itself, showed `plan.html` in WebView2 with a network picture blocked, and an answer given through UI Automation
   wrote the `.answer.md` file.
-- **Answer to the session**: sending copies the message for the Claude session to the clipboard (see "The answer
-  back"); Hùng pastes it.
-- **Not yet**: typing the answer into the waiting Claude session by itself (after the release); P1.5 sync of saved
+- **Answer to the session**: a session waiting on `review_wait` gets it by itself; otherwise sending copies the
+  message to the clipboard with a notice (see "The answer back"); Hùng pastes it.
+- **List**: Shift picks a range, Ctrl one more; Lưu / Đóng act on all picked (temp items deleted after one question).
+- **Not yet**: P1.5 sync of saved
   items; Android (not built on this PC); the elevated path was not run elevated (the test Helm ran with
   `--no-elevate`). UI Automation does not see controls drawn after a native web view while the HTML tab is shown.
 
