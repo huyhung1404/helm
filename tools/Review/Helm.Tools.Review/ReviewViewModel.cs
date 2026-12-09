@@ -324,9 +324,12 @@ public sealed record PictureModel(int Index, string Name, string? Caption, Bitma
 }
 
 /// <summary>One of Claude's choices.</summary>
-public sealed partial class ChoiceModel(string text) : ObservableObject
+public sealed partial class ChoiceModel(string text, bool isOther = false) : ObservableObject
 {
     public string Text { get; } = text;
+
+    /// <summary>"Khác": Hùng types his own answer.</summary>
+    public bool IsOther { get; } = isOther;
     [ObservableProperty] private bool _isSelected;
 }
 
@@ -340,7 +343,10 @@ public sealed partial class QuestionModel : ObservableObject
         _changed = changed;
         Ask = ask;
         Number = count > 1 ? $"CÂU {index + 1} / {count}" : "CLAUDE HỎI";
-        Choices = ask.Choices.Select(c => new ChoiceModel(c)).ToList();
+        // A question with choices always has "Khác": picking it opens a box for an answer of Hùng's own.
+        var choices = ask.Choices.Select(c => new ChoiceModel(c, IsOtherText(c))).ToList();
+        if (choices.Count > 0 && !choices.Any(c => c.IsOther)) choices.Add(new ChoiceModel(OtherText, isOther: true));
+        Choices = choices;
         Answered = answered?.ToString() ?? "";
     }
 
@@ -360,12 +366,26 @@ public sealed partial class QuestionModel : ObservableObject
     [ObservableProperty] private ChoiceModel? _choice;
     [ObservableProperty] private string _note = "";
 
-    public string NoteHint => HasChoices ? "Ghi chú cho Claude (không bắt buộc)" : "Trả lời Claude";
+    public const string OtherText = "Khác";
 
-    /// <summary>A question with choices needs one; a question without needs words.</summary>
-    public bool IsReady => HasChoices ? Choice is not null : Note.Trim().Length > 0;
+    private static bool IsOtherText(string text) =>
+        text.Trim().TrimEnd('.', '…', ':').Trim().Equals(OtherText, StringComparison.OrdinalIgnoreCase);
 
-    partial void OnChoiceChanged(ChoiceModel? value) => _changed();
+    public string NoteHint => HasChoices ? "Nhập câu trả lời khác" : "Trả lời Claude";
+
+    /// <summary>The text box: always for a question without choices; with choices only once "Khác" is picked.</summary>
+    public bool ShowNote => !HasChoices || Choice?.IsOther == true;
+
+    /// <summary>A question with choices needs one ("Khác" needs words too); a question without needs words.</summary>
+    public bool IsReady => HasChoices
+        ? Choice is not null && (!Choice.IsOther || Note.Trim().Length > 0)
+        : Note.Trim().Length > 0;
+
+    partial void OnChoiceChanged(ChoiceModel? value)
+    {
+        OnPropertyChanged(nameof(ShowNote));
+        _changed();
+    }
     partial void OnNoteChanged(string value) => _changed();
 
     [RelayCommand]
@@ -375,7 +395,8 @@ public sealed partial class QuestionModel : ObservableObject
         Choice = choice;
     }
 
-    public ReviewReply Reply() => new(Text, Choice?.Text, Note);
+    /// <summary>A choice alone, or the words typed for "Khác" (or for a question without choices).</summary>
+    public ReviewReply Reply() => Choice is { IsOther: false } choice ? new(Text, choice.Text, null) : new(Text, null, Note.Trim());
 }
 
 /// <summary>The open item: header, tabs, pictures, Claude's questions.</summary>

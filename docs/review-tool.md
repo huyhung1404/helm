@@ -63,8 +63,10 @@ the **Review** tab, Hùng reads and answers there, and what he did not keep is d
   Esc to close).
 - **One tab per HTML page**: the page itself, scrollable and clickable, in an embedded web view.
 - **Other files** (text, JSON, log): shown as text with a copy button. More kinds later (see Plan).
-- **Answer bar** (only when Claude asked): Claude's question, its choices as buttons, an optional note, "Gửi cho
-  Claude". The answer stays on the item ("Đã trả lời: Đồng ý · 14:40").
+- **Answer bar** (only when Claude asked): Claude's question, its choices as radio rows plus "Khác" (Hùng,
+  2026-12-09: every question with choices has it; picking it opens a box for his own answer, the only text box of a
+  question with choices), "Gửi cho Claude". Wide views show it as a bar on the right of the report. The answer stays
+  on the item ("Đã trả lời: Đồng ý · 14:40").
 - Narrow (phone layout of the same view): list, then the item full screen, tabs as a segmented bar. On the phone
   itself only from P3.
 

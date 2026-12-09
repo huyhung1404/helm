@@ -38,24 +38,31 @@ public sealed class ReviewViewTests
         Assert.Equal("Claude hỏi · 3", item.AskButton);
         Assert.False(item.SendCommand.CanExecute(null));
 
-        item.Questions[0].PickCommand.Execute(item.Questions[0].Choices[1]);
-        item.Questions[0].Note = "chưa build";
+        // Every question with choices ends with "Khác"; its box shows only once it is picked, and needs words.
+        var first = item.Questions[0];
+        Assert.Equal(QuestionModel.OtherText, first.Choices[^1].Text);
+        Assert.False(first.ShowNote);
+        first.PickCommand.Execute(first.Choices[^1]);
+        Assert.True(first.ShowNote);
+        Assert.False(first.IsReady);
+        first.Note = "chỉ commit, chưa build";
         item.Questions[1].PickCommand.Execute(item.Questions[1].Choices[1]);
         Assert.Equal("Còn 1 câu chưa trả lời", item.SendHint);
         Assert.False(item.SendCommand.CanExecute(null));
         // A question without choices is answered in words.
+        Assert.True(item.Questions[2].ShowNote);
         item.Questions[2].Note = "em viết cheat gọi shipper";
         item.SendCommand.Execute(null);
 
         var answered = model.Current!;
         Assert.True(answered.IsAnswered);
         Assert.Equal("Đã trả lời", answered.AskButton);
-        Assert.Equal(["Chỉ commit — chưa build", "Trả về 0", "em viết cheat gọi shipper"], answered.Questions.Select(q => q.Answered));
+        Assert.Equal(["chỉ commit, chưa build", "Trả về 0", "em viết cheat gọi shipper"], answered.Questions.Select(q => q.Answered));
         // The message Hùng pastes into the Claude session: one line per question.
         var prompt = model.PromptFor(answered.Id)!.Split('\n');
         Assert.StartsWith($"Review \"{answered.Item.Title}\"", prompt[0]);
         Assert.Equal(4, prompt.Length);
-        Assert.EndsWith(": Chỉ commit — chưa build", prompt[1]);
+        Assert.EndsWith(": chỉ commit, chưa build", prompt[1]);
         Assert.EndsWith(": em viết cheat gọi shipper", prompt[3]);
         window.Close();
     }

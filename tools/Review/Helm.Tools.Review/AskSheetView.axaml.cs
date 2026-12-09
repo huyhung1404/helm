@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -32,6 +33,13 @@ public partial class AskSheetView : UserControl
     public string? Copied { get; private set; }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+
+    // "Khác" picked: its box shows, and the cursor goes there.
+    private void Note_PropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty && e.NewValue is true && sender is TextBox { DataContext: QuestionModel { HasChoices: true } } box)
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => box.Focus());
+    }
 
     // Called before the answer is booked (which refreshes the page): the clipboard is taken while the sheet is on screen.
     private async void OnSending(string prompt)

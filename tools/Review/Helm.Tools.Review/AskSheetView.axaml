@@ -107,8 +107,10 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- Words: for a question without choices, or once "Khác" is picked (it takes the cursor then) -->
                             <TextBox Classes="glass note" Text="{Binding Note}" PlaceholderText="{Binding NoteHint}" AcceptsReturn="True" TextWrapping="Wrap"
-                                     MaxHeight="120" AutomationProperties.Name="{Binding NoteHint}" />
+                                     MaxHeight="120" AutomationProperties.Name="{Binding NoteHint}" IsVisible="{Binding ShowNote}"
+                                     PropertyChanged="Note_PropertyChanged" />
                         </StackPanel>
 
                         <!-- Answered -->
