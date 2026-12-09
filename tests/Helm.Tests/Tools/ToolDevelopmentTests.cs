@@ -196,6 +196,18 @@ public sealed class ToolDevelopmentTests : IDisposable
         }
         Assert.Equal(Path.Combine(tool, "Flow.Windows", "Flow.Windows.csproj"), ToolBuilder.FindProject(tool, out _));
 
+        var packaged = Directory.CreateDirectory(Path.Combine(_dir, "Notebook")).FullName;
+        foreach (var part in new[] { "Notebook.Core", "Notebook" })
+        {
+            Directory.CreateDirectory(Path.Combine(packaged, part));
+            File.WriteAllText(Path.Combine(packaged, part, part + ".csproj"), "<Project/>");
+        }
+        File.WriteAllText(Path.Combine(packaged, "tool.json"), """{ "id": "notebook", "version": "0.1.0", "windows": "Notebook/Notebook.csproj" }""");
+        Assert.Equal(Path.Combine(packaged, "Notebook", "Notebook.csproj"), ToolBuilder.FindProject(packaged, out _));
+        File.WriteAllText(Path.Combine(packaged, "tool.json"), """{ "id": "notebook", "version": "0.1.0", "windows": "Gone/Gone.csproj" }""");
+        Assert.Null(ToolBuilder.FindProject(packaged, out var missing));
+        Assert.Contains("not there", missing);
+
         var empty = Directory.CreateDirectory(Path.Combine(_dir, "Empty")).FullName;
         Assert.Null(ToolBuilder.FindProject(empty, out var problem));
         Assert.Contains("No project", problem);

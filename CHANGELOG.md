@@ -9,6 +9,9 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 - A removed tool keeps its row in General → Tools only while it can be installed again; once the tools list no longer
   offers it, it leaves the list. Its row shows its real name, not its id.
 
+### Fixed
+- Developer mode → New tool… takes a tool's own folder (tools/<Name>/): the project named in its tool.json is built.
+
 ## [0.108.0] - 2026-12-09
 
 ### Added

@@ -25,6 +25,24 @@ public static partial class ToolBuilder
             problem = $"{folder} does not exist.";
             return null;
         }
+        // A tool's folder (tools/<Name>/) names the project that builds it in tool.json.
+        ToolSource? source;
+        try
+        {
+            source = ToolSource.Read(folder);
+        }
+        catch (ToolPackageException ex)
+        {
+            problem = ex.Message;
+            return null;
+        }
+        if (source is not null)
+        {
+            var named = Path.GetFullPath(Path.Combine(folder, source.Windows));
+            if (File.Exists(named)) return named;
+            problem = $"{Path.Combine(folder, ToolSource.FileName)} names {source.Windows}, which is not there.";
+            return null;
+        }
         var top = Directory.GetFiles(folder, "*.csproj");
         if (top.Length == 1) return Path.GetFullPath(top[0]);
         if (top.Length > 1)
