@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The core of Helm Keyboard's input method (a TSF text input processor), compiled to native code with NativeAOT and
+       loaded into every app the user types in by the shell (Helm.Tools.Keyboard.Shell), which can swap it for a new
+       version while the app runs. Published twice, for 64-bit and 32-bit apps:
+         dotnet publish tools/Keyboard/Helm.Tools.Keyboard.Ime -c Release -r win-x64   (and -r win-x86)
+       The Telex rules come from Helm.Tools.Keyboard.Core, the code the tests run. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Typing.Tip</RootNamespace>
+    <AssemblyName>HelmKeyboardIme</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <!-- Loaded into other people's processes: stay small and quiet. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <OptimizationPreference>Size</OptimizationPreference>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.Keyboard.Core\Helm.Tools.Keyboard.Core.csproj" />
+  </ItemGroup>
+
+</Project>

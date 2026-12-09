@@ -1,9 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-using Helm.Typing.Tip.Interop;
 using Microsoft.Win32;
 
-namespace Helm.Typing.Tip;
+namespace Helm.Keyboard.Shell;
 
 /// <summary>
 /// The DLL's entry points: COM gets the class factory here, and regsvr32 registers the input method (the COM class,
@@ -11,17 +10,7 @@ namespace Helm.Typing.Tip;
 /// </summary>
 internal static unsafe class Exports
 {
-    public static readonly Guid Clsid = KeyboardIds.Clsid;
-    public static readonly Guid Profile = KeyboardIds.Profile;
-    /// <summary>Helm Keyboard is an English (US) keyboard with a Vietnamese switch, on the US layout (digits stay digits).</summary>
-    public const ushort EnglishUs = KeyboardIds.EnglishUs;
-    private const uint UsLayout = KeyboardIds.EnglishUs;
-    private const string Name = "Helm Keyboard";
-
-    private static readonly StrategyBasedComWrappers Wrappers = new();
-
-    private static readonly Guid[] Categories =
-        [TsfIds.TipKeyboard, TsfIds.ImmersiveSupport, TsfIds.SysTraySupport, TsfIds.UiElementEnabled, TsfIds.DisplayAttributeProvider];
+    public static readonly StrategyBasedComWrappers Wrappers = new();
 
     public static int QueryInterface(object instance, in Guid iid, out nint ppv)
     {
@@ -40,7 +29,7 @@ internal static unsafe class Exports
     private static int DllGetClassObject(Guid* clsid, Guid* iid, nint* ppv)
     {
         *ppv = 0;
-        if (*clsid != Clsid) return TsfIds.CLASS_E_CLASSNOTAVAILABLE;
+        if (*clsid != ShellIds.Clsid) return ShellIds.CLASS_E_CLASSNOTAVAILABLE;
         try
         {
             var hr = QueryInterface(new ClassFactory(), *iid, out var factory);
@@ -50,13 +39,13 @@ internal static unsafe class Exports
         catch (Exception ex)
         {
             Log.Error("DllGetClassObject", ex);
-            return TsfIds.E_FAIL;
+            return ShellIds.E_FAIL;
         }
     }
 
     // The native runtime cannot be unloaded from a process.
     [UnmanagedCallersOnly(EntryPoint = "DllCanUnloadNow")]
-    private static int DllCanUnloadNow() => TsfIds.S_FALSE;
+    private static int DllCanUnloadNow() => ShellIds.S_FALSE;
 
     [UnmanagedCallersOnly(EntryPoint = "DllRegisterServer")]
     private static int DllRegisterServer()
@@ -64,28 +53,28 @@ internal static unsafe class Exports
         try
         {
             var path = ModulePath();
-            using (var key = Registry.LocalMachine.CreateSubKey($@"Software\Classes\CLSID\{{{Clsid}}}"))
+            using (var key = Registry.LocalMachine.CreateSubKey($@"Software\Classes\CLSID\{{{ShellIds.Clsid}}}"))
             {
-                key.SetValue(null, Name);
+                key.SetValue(null, ShellIds.Name);
                 using var server = key.CreateSubKey("InprocServer32");
                 server.SetValue(null, path);
                 server.SetValue("ThreadingModel", "Apartment");
             }
-            var profiles = Create<ITfInputProcessorProfileMgr>(TsfIds.InputProcessorProfiles);
-            fixed (char* name = Name)
+            var profiles = Create<ITfInputProcessorProfileMgr>(ShellIds.InputProcessorProfiles);
+            fixed (char* name = ShellIds.Name)
             fixed (char* icon = path)
             {
-                Check(profiles.RegisterProfile(Clsid, EnglishUs, Profile, name, (uint)Name.Length, icon, (uint)path.Length, 0, 0, UsLayout, 1, 0),
-                    "RegisterProfile");
+                Check(profiles.RegisterProfile(ShellIds.Clsid, ShellIds.EnglishUs, ShellIds.Profile, name, (uint)ShellIds.Name.Length, icon,
+                    (uint)path.Length, 0, 0, ShellIds.EnglishUs, 1, 0), "RegisterProfile");
             }
-            var categories = Create<ITfCategoryMgr>(TsfIds.CategoryMgr);
-            foreach (var category in Categories) Check(categories.RegisterCategory(Clsid, category, Clsid), "RegisterCategory");
-            return TsfIds.S_OK;
+            var categories = Create<ITfCategoryMgr>(ShellIds.CategoryMgr);
+            foreach (var category in ShellIds.Categories) Check(categories.RegisterCategory(ShellIds.Clsid, category, ShellIds.Clsid), "RegisterCategory");
+            return ShellIds.S_OK;
         }
         catch (Exception ex)
         {
             Log.Error("DllRegisterServer", ex);
-            return ex.HResult < 0 ? ex.HResult : TsfIds.E_FAIL;
+            return ex.HResult < 0 ? ex.HResult : ShellIds.E_FAIL;
         }
     }
 
@@ -94,20 +83,20 @@ internal static unsafe class Exports
     {
         try
         {
-            var categories = Create<ITfCategoryMgr>(TsfIds.CategoryMgr);
-            foreach (var category in Categories) categories.UnregisterCategory(Clsid, category, Clsid);
-            Create<ITfInputProcessorProfileMgr>(TsfIds.InputProcessorProfiles).UnregisterProfile(Clsid, EnglishUs, Profile, 0);
-            Registry.LocalMachine.DeleteSubKeyTree($@"Software\Classes\CLSID\{{{Clsid}}}", throwOnMissingSubKey: false);
-            return TsfIds.S_OK;
+            var categories = Create<ITfCategoryMgr>(ShellIds.CategoryMgr);
+            foreach (var category in ShellIds.Categories) categories.UnregisterCategory(ShellIds.Clsid, category, ShellIds.Clsid);
+            Create<ITfInputProcessorProfileMgr>(ShellIds.InputProcessorProfiles).UnregisterProfile(ShellIds.Clsid, ShellIds.EnglishUs, ShellIds.Profile, 0);
+            Registry.LocalMachine.DeleteSubKeyTree($@"Software\Classes\CLSID\{{{ShellIds.Clsid}}}", throwOnMissingSubKey: false);
+            return ShellIds.S_OK;
         }
         catch (Exception ex)
         {
             Log.Error("DllUnregisterServer", ex);
-            return ex.HResult < 0 ? ex.HResult : TsfIds.E_FAIL;
+            return ex.HResult < 0 ? ex.HResult : ShellIds.E_FAIL;
         }
     }
 
-    public static T Create<T>(Guid clsid)
+    private static T Create<T>(Guid clsid)
     {
         Check(Native.CoCreateInstance(clsid, 0, Native.CLSCTX_INPROC_SERVER, typeof(T).GUID, out var instance), $"CoCreateInstance {typeof(T).Name}");
         try
@@ -135,4 +124,26 @@ internal static unsafe class Exports
         var length = Native.GetModuleFileName(module, buffer, 1024);
         return new string(buffer, 0, (int)length);
     }
+}
+
+/// <summary>What COM asks for the input method's class: makes a <see cref="ShellService"/>.</summary>
+[GeneratedComClass]
+internal sealed partial class ClassFactory : IClassFactory
+{
+    public int CreateInstance(nint outer, in Guid riid, out nint ppv)
+    {
+        ppv = 0;
+        if (outer != 0) return ShellIds.CLASS_E_NOAGGREGATION;
+        try
+        {
+            return Exports.QueryInterface(new ShellService(), riid, out ppv);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("create instance", ex);
+            return ShellIds.E_FAIL;
+        }
+    }
+
+    public int LockServer(int fLock) => ShellIds.S_OK;
 }
