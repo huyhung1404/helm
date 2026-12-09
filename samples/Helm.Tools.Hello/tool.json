@@ -1,6 +1,0 @@
-{
-  "id": "hello",
-  "version": "0.1.0",
-  "windows": "Helm.Tools.Hello.csproj",
-  "android": "Helm.Tools.Hello.csproj"
-}
