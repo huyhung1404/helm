@@ -49,8 +49,10 @@ internal sealed unsafe partial class TextService
     /// </summary>
     private bool _composeOnly;
     /// <summary>
-    /// The focused text is an IMM32 control (transitory context; see <see cref="LearnKind"/>): the word is typed into it
-    /// as keys (Backspaces and Unicode characters, <see cref="TypeAsKeys"/>), so the app always has all of its text.
+    /// The focused text is an IMM32 control (transitory context; see <see cref="LearnKind"/>): it gets the word as a
+    /// composition, which it only takes into its text once finished. So any other key is held back until the word is
+    /// handed over (KeyRoute's CommitThenReplay), and so is a click (<see cref="CommitBeforeClick"/>): a Send button
+    /// clicked right after a word got the text without it (9/12).
     /// </summary>
     private bool _transitory;
     /// <summary>The focused text box's kind (an address bar or not) is known.</summary>
@@ -80,7 +82,7 @@ internal sealed unsafe partial class TextService
                 _vietnamese = ReadSwitch();
             }
             compartments?.GetCompartment(KeyboardIds.HelmSwitching, out _helmSwitching);
-            MouseWatch.Start();
+            MouseWatch.Start(CommitBeforeClick);
             _modeButton = new ModeButton(Flip);
             _modeButton.Show(_vietnamese);
             ((ITfLangBarItemMgr)threadMgr).AddItem(_modeButton);
@@ -158,12 +160,7 @@ internal sealed unsafe partial class TextService
             {
                 case KeyStep.Type:
                     if (!_kindKnown) Edit(context, ec => LearnKind(context, ec), sync: true);
-                    if (_transitory)
-                    {
-                        if (MouseWatch.TakeClick()) Forget();
-                        TypeAsKeys(() => _word.Type(letter));
-                    }
-                    else if (_composeOnly)
+                    if (_composeOnly)
                     {
                         var resumed = _word.IsEmpty ? Resume(context) : null;
                         _word.Type(letter);
@@ -176,17 +173,7 @@ internal sealed unsafe partial class TextService
                     eaten = 1;
                     break;
                 case KeyStep.Backspace:
-                    if (_transitory)
-                    {
-                        // After a click the word is not where the caret is: this Backspace is the app's.
-                        if (MouseWatch.TakeClick())
-                        {
-                            Forget();
-                            break;
-                        }
-                        TypeAsKeys(() => _word.Backspace());
-                    }
-                    else if (_composition is not null)
+                    if (_composition is not null)
                     {
                         _word.Backspace();
                         Show(context);
@@ -499,7 +486,8 @@ internal sealed unsafe partial class TextService
         // it never reaches the app, only a finished composition does. Typing into it silently loses every letter.
         if (context.GetStatus(out var status) >= 0 && (status.StaticFlags & TsfIds.TS_SS_TRANSITORY) != 0)
         {
-            if (Log.IsVerbose) Log.Info("transitory context (IMM32 app): typing as keys");
+            if (Log.IsVerbose) Log.Info("transitory context (IMM32 app): composing, every other key and a click hand the word over first");
+            _composeOnly = true;
             _transitory = true;
             return;
         }
@@ -596,26 +584,29 @@ internal sealed unsafe partial class TextService
     }
 
     /// <summary>
-    /// Changes the word (a letter typed, or Backspace) and types the difference into the app as keys: Backspaces over
-    /// what changed, then the new characters (<see cref="KeyEdit"/>).
+    /// Called by <see cref="MouseWatch"/> as a mouse button goes down, before the app sees it: hands an open word over
+    /// first. True when it did, so the click is held back and sent again after the word.
     /// </summary>
-    private void TypeAsKeys(Action change)
+    private bool CommitBeforeClick()
     {
-        var before = _word.Text;
-        change();
-        var edit = KeyEdit.Between(before, _word.Text, stepOver: !Native.IsDown(Native.VK_SHIFT));
-        if (Log.IsVerbose) Log.Info($"as keys: keep {edit.Keep}, {edit.Backspaces} back, '{edit.Text}'");
-        Native.SendEdit(edit.Keep, edit.Backspaces, edit.Text);
+        // Only IMM32 apps lose the word to a click; the others take the composition into their text as it is.
+        if (!_transitory || _composition is null || _compositionContext is not { } context) return false;
+        var text = _word.Text;
+        Forget();
+        var session = new EditSession(ec => SetText(context, ec, text, end: true));
+        var hr = context.RequestEditSession(_clientId, session, TsfIds.TF_ES_SYNC | TsfIds.TF_ES_READWRITE, out var result);
+        if (hr >= 0 && result != TsfIds.TF_E_SYNCHRONOUS)
+        {
+            if (Log.IsVerbose) Log.Info($"click: handed over '{text}' first");
+            return true;
+        }
+        context.RequestEditSession(_clientId, session, TsfIds.TF_ES_ASYNC | TsfIds.TF_ES_READWRITE, out _);
+        if (Log.IsVerbose) Log.Info($"click: '{text}' handed over later (0x{hr:X8} 0x{result:X8})");
+        return false;
     }
 
-    /// <summary>
-    /// A key Helm Keyboard sent itself (<see cref="Native.SendEdit"/>: Unicode keys, and arrows and Backspaces with scan code 0,
-    /// which a keyboard never sends), or another Unicode key: the app's, untouched. (The message's extra information
-    /// does not survive TSF's key handling, so it cannot tell them.)
-    /// </summary>
-    private static bool IsOwnKey(int virtualKey, nint lParam) =>
-        virtualKey == Native.VK_PACKET
-        || (virtualKey is Native.VK_BACK or Native.VK_LEFT or Native.VK_RIGHT && ((lParam >> 16) & 0xFF) == 0);
+    /// <summary>A Unicode key (VK_PACKET, sent by another tool): the app's, untouched, and the word stays.</summary>
+    private static bool IsOwnKey(int virtualKey, nint lParam) => virtualKey == Native.VK_PACKET;
 
     private void Forget()
     {

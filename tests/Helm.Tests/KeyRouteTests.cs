@@ -14,6 +14,7 @@ public sealed class KeyRouteTests
         Assert.Equal(KeyStep.Commit, KeyRoute.Decide(TypedKey.Command, vietnamese: true, wordEmpty: false, composing: false));
     }
 
+    // 9/12: a space or a comma after a word is held back like Enter (handing it over with the word doubled spaces).
     [Theory]
     [InlineData(TypedKey.Command, true, false, true, KeyStep.CommitThenReplay)]
     [InlineData(TypedKey.Command, false, false, true, KeyStep.CommitThenReplay)]
@@ -34,29 +35,4 @@ public sealed class KeyRouteTests
     [InlineData(KeyStep.Backspace, true)]
     [InlineData(KeyStep.CommitThenReplay, true)]
     public void The_app_gets_the_key_only_when_it_is_passed(KeyStep step, bool eaten) => Assert.Equal(eaten, KeyRoute.Eats(step));
-
-    // 9/12: in an IMM32 app (Helm's own text boxes) a word is typed as keys, so the app always has the whole text; only
-    // the characters that change are replaced, so the rest of the word does not flicker.
-    [Theory]
-    [InlineData("", "v", 0, 0, "v")]
-    [InlineData("vie", "viê", 0, 1, "ê")]
-    [InlineData("lam", "làm", 1, 1, "à")]
-    [InlineData("viêt", "việt", 1, 1, "ệ")]
-    [InlineData("duong", "đuong", 4, 1, "đ")]
-    [InlineData("việt", "viêt", 1, 1, "ê")]
-    [InlineData("tôi", "tôi", 0, 0, "")]
-    [InlineData("viêt", "viê", 0, 1, "")]
-    [InlineData("aa", "â", 0, 2, "â")]
-    public void A_word_typed_as_keys_replaces_only_what_changed(string before, string after, int keep, int backspaces, string text)
-    {
-        var edit = KeyEdit.Between(before, after);
-        Assert.Equal(keep, edit.Keep);
-        Assert.Equal(backspaces, edit.Backspaces);
-        Assert.Equal(text, edit.Text);
-    }
-
-    // With Shift held an arrow would select: the end is typed again instead.
-    [Fact]
-    public void Without_arrows_the_end_is_typed_again() =>
-        Assert.Equal(new KeyEdit(0, 2, "àm"), KeyEdit.Between("lam", "làm", stepOver: false));
 }

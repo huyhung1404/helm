@@ -34,10 +34,11 @@ public enum KeyStep
 /// The decision Helm Keyboard's input method makes for a key going down, kept apart from TSF so tests run it.
 /// </summary>
 /// <remarks>
-/// Apps whose text TSF cannot edit and that keep only finished compositions (IMM32 apps: Avalonia, so Helm itself, and
-/// older Win32 controls) get every letter as typed keys instead of a composition (TypedWord), so their text is always
-/// complete: a click on a Send button can no longer send the text without the word being typed (9/12), and nothing is
-/// handed over with a key in one keystroke any more, which lost words on Enter (30/11) and doubled spaces.
+/// While a composition is open every key that is not a letter is held back, the word handed over, then the key sent
+/// again: nothing is handed over in the same keystroke as a key any more, which lost words on Enter in IMM32 apps
+/// (30/11) and doubled spaces. A click is held back the same way (the input method's MouseWatch), 9/12. Typing the
+/// word as keys instead (Backspace and retype, like keyboard-hook tools) was tried on 9/12: right, but the word
+/// flickered in Avalonia at every tone mark.
 /// </remarks>
 public static class KeyRoute
 {
@@ -57,30 +58,4 @@ public static class KeyRoute
 
     /// <summary>Whether the app does not get the key (its key-up is kept from the app too).</summary>
     public static bool Eats(KeyStep step) => step is not (KeyStep.Pass or KeyStep.Commit);
-}
-
-/// <summary>
-/// How a word typed as keys changes in the app, touching as little as it can so the word does not flicker: step left
-/// over the end that stays (<see cref="Keep"/>), delete the characters that changed, type the new ones, step right
-/// again. "lam" + f → "làm" is ←, Backspace, "à", →: the "m" never disappears.
-/// </summary>
-public readonly record struct KeyEdit(int Keep, int Backspaces, string Text)
-{
-    /// <param name="before">The word as the app has it.</param>
-    /// <param name="after">The word as it should be.</param>
-    /// <param name="stepOver">Arrows may be used (not while Shift is held: Shift+← would select).</param>
-    public static KeyEdit Between(string before, string after, bool stepOver = true)
-    {
-        var same = 0;
-        while (same < before.Length && same < after.Length && before[same] == after[same]) same++;
-        var keep = 0;
-        if (stepOver)
-        {
-            while (keep < before.Length - same && keep < after.Length - same
-                   && before[before.Length - 1 - keep] == after[after.Length - 1 - keep]) keep++;
-        }
-        return new KeyEdit(keep, before.Length - same - keep, after[same..(after.Length - keep)]);
-    }
-
-    public bool IsEmpty => Backspaces == 0 && Text.Length == 0;
 }

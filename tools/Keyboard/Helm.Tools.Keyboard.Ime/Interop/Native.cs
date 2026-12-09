@@ -88,45 +88,6 @@ internal static partial class Native
     };
 
     public const int VK_PACKET = 0xE7;
-    private const uint KEYEVENTF_UNICODE = 0x4;
-
-    /// <summary>Marks the keys Helm Keyboard sends itself ("HKBD"), so it lets them pass when they come back to it.</summary>
-    public const nint OwnKeys = 0x484B4244;
-
-    public const int VK_LEFT = 0x25;
-    public const int VK_RIGHT = 0x27;
-
-    /// <summary>
-    /// Replaces part of a word in the app with keys, in one go (they reach the app in order, after the keys before
-    /// them): ← <paramref name="keep"/> times, <paramref name="backspaces"/> Backspaces, <paramref name="text"/> as
-    /// Unicode keys, → <paramref name="keep"/> times. Arrows and Backspaces go with scan code 0, which a keyboard never
-    /// sends, so the input method knows them as its own (TextService.IsOwnKey).
-    /// </summary>
-    public static unsafe void SendEdit(int keep, int backspaces, string text)
-    {
-        var count = (keep * 2 + backspaces + text.Length) * 2;
-        if (count == 0) return;
-        var inputs = new KeyInput[count];
-        var i = 0;
-        void Tap(int virtualKey, uint flags)
-        {
-            inputs[i++] = Key(virtualKey, 0, flags, OwnKeys);
-            inputs[i++] = Key(virtualKey, 0, flags | KEYEVENTF_KEYUP, OwnKeys);
-        }
-        for (var k = 0; k < keep; k++) Tap(VK_LEFT, KEYEVENTF_EXTENDEDKEY);
-        for (var b = 0; b < backspaces; b++) Tap(VK_BACK, 0);
-        foreach (var c in text)
-        {
-            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE, OwnKeys);
-            inputs[i++] = Key(0, c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, OwnKeys);
-        }
-        for (var k = 0; k < keep; k++) Tap(VK_RIGHT, KEYEVENTF_EXTENDEDKEY);
-        fixed (KeyInput* first = inputs) SendInput((uint)count, first, sizeof(KeyInput));
-    }
-
-    /// <summary>The extra information of the message being handled (<see cref="OwnKeys"/> for Helm Keyboard's own keys).</summary>
-    [LibraryImport("user32.dll")]
-    public static partial nint GetMessageExtraInfo();
 
     public const int WH_MOUSE = 7;
 
@@ -142,6 +103,54 @@ internal static partial class Native
 
     [LibraryImport("kernel32.dll")]
     public static partial uint GetCurrentThreadId();
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MouseHookInfo
+    {
+        public int X, Y;            // screen coordinates
+        public nint Window;
+        public uint HitTest;
+        public nuint ExtraInfo;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, int message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ScreenToClient(nint window, ref MousePoint point);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MousePoint
+    {
+        public int X, Y;
+    }
+
+    /// <summary>
+    /// Posts a mouse button message again, as the window would have got it: client coordinates and the button and key
+    /// state for a click in the window, screen coordinates and the hit-test code for one on its frame.
+    /// </summary>
+    public static unsafe void PostAgain(int message, MouseHookInfo* info)
+    {
+        var frame = message < 0x0200;
+        if (frame)
+        {
+            PostMessage(info->Window, message, (nint)info->HitTest, Pack(info->X, info->Y));
+            return;
+        }
+        var point = new MousePoint { X = info->X, Y = info->Y };
+        ScreenToClient(info->Window, ref point);
+        var keys = 0;
+        if (IsDown(0x01)) keys |= 0x0001; // MK_LBUTTON
+        if (IsDown(0x02)) keys |= 0x0002; // MK_RBUTTON
+        if (IsDown(VK_SHIFT)) keys |= 0x0004;
+        if (IsDown(VK_CONTROL)) keys |= 0x0008;
+        if (IsDown(0x04)) keys |= 0x0010; // MK_MBUTTON
+        PostMessage(info->Window, message, keys, Pack(point.X, point.Y));
+    }
+
+    private static nint Pack(int x, int y) => (nint)(((y & 0xFFFF) << 16) | (x & 0xFFFF));
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
