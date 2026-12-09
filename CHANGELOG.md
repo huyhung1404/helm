@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.109.0] - 2026-12-09
 
 ### Added
 - Tool SDK 1.3, for tool packages such as Review: a folder of the tool's own on this device, large synced files,
