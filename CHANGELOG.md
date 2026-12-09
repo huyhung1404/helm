@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 
 ## [Unreleased]
 
+### Added
+- Tool SDK 1.3, for tool packages such as Review: a folder of the tool's own on this device, large synced files,
+  bringing the tool's tab to the front, windows of its own on a PC, and pages from a folder in a web view (WebView2 on
+  a PC, Android's WebView; no network unless the tool asks).
+
 ### Changed
 - A removed tool keeps its row in General → Tools only while it can be installed again; once the tools list no longer
   offers it, it leaves the list. Its row shows its real name, not its id.
