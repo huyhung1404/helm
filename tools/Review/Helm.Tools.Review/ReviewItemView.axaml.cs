@@ -43,6 +43,8 @@ public partial class ReviewItemView : UserControl
         ToTabButton.IsVisible = inWindow;
         AskIcon.Symbol = item.IsAnswered ? Symbol.CheckmarkCircle : Symbol.ChatHelp;
         item.CloseAsked += AskClose;
+        item.SaveAsked += AskSaveBig;
+        item.DeleteAsked += AskDeleteSaved;
         BuildTabs();
         // A sheet belongs to this view: it goes when the view goes.
         DetachedFromVisualTree += (_, _) => _sheet?.Close();
@@ -230,26 +232,39 @@ public partial class ReviewItemView : UserControl
     private Control Report(ItemModel item)
     {
         var report = MarkdownView.Build(item.Blocks, item.Page.TextSize, name => item.Files.Picture(item.Id, name),
-            name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null);
-        if (item.Item.Notes.Count == 0) return Frame(report);
-        // What Helm could not bring in, above the report (never mixed into Claude's text).
-        var notes = new Border
+            name => item.Pictures.FirstOrDefault(p => p.Name == name) is { } picture ? () => OpenPicture(picture.Index) : null,
+            missing: item.IsDownloading ? "Đang tải {0}…" : null);
+        var cards = new StackPanel();
+        // A saved item from another device: its files are on their way (the report reads already).
+        if (item.IsDownloading)
         {
-            Classes = { "glass" },
-            Padding = new Thickness(16, 12),
-            Margin = new Thickness(0, 0, 0, 16),
-            Child = new Grid
-            {
-                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                Children =
-                {
-                    Themed(new SymbolIcon { Symbol = Symbol.Warning, FontSize = 18, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top }, ForegroundProperty, "HelmDanger"),
-                    Column(1, new TextBlock { Text = string.Join(Environment.NewLine, item.Item.Notes), TextWrapping = TextWrapping.Wrap, Classes = { "secondary" } }),
-                },
-            },
-        };
-        return Frame(new StackPanel { Children = { notes, report } });
+            var icon = Themed(new SymbolIcon { Symbol = Symbol.CloudArrowDown, FontSize = 18, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top },
+                ForegroundProperty, "HelmEyebrow");
+            Motion.SetPulse(icon, true);
+            var count = item.MissingFiles;
+            cards.Children.Add(Card(icon, $"Đang tải {count} file của bản này từ máy khác… Báo cáo đọc được ngay, ảnh hiện khi tải xong."));
+        }
+        // What Helm could not bring in, above the report (never mixed into Claude's text).
+        if (item.Item.Notes.Count > 0)
+            cards.Children.Add(Card(
+                Themed(new SymbolIcon { Symbol = Symbol.Warning, FontSize = 18, Margin = new Thickness(0, 1, 10, 0), VerticalAlignment = VerticalAlignment.Top }, ForegroundProperty, "HelmDanger"),
+                string.Join(Environment.NewLine, item.Item.Notes)));
+        if (cards.Children.Count == 0) return Frame(report);
+        cards.Children.Add(report);
+        return Frame(cards);
     }
+
+    private static Border Card(Control icon, string text) => new()
+    {
+        Classes = { "glass" },
+        Padding = new Thickness(16, 12),
+        Margin = new Thickness(0, 0, 0, 16),
+        Child = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            Children = { icon, Column(1, new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Classes = { "secondary" } }) },
+        },
+    };
 
     private Control PictureWall(ItemModel item)
     {
@@ -377,6 +392,86 @@ public partial class ReviewItemView : UserControl
     }
 
     // ---- closing a temporary item ----
+
+    // ---- a saved item: its menu, deleting it everywhere; saving a big one ----
+
+    private void Saved_Click(object? sender, RoutedEventArgs e)
+    {
+        var delete = new MenuItem
+        {
+            Header = "Xoá khỏi mọi máy",
+            Icon = Themed(new SymbolIcon { Symbol = Symbol.Delete, FontSize = 16 }, ForegroundProperty, "HelmDanger"),
+        };
+        delete.Bind(ForegroundProperty, delete.GetResourceObservable("HelmDanger"));
+        delete.Click += (_, _) => _item.DeleteSavedCommand.Execute(null);
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, Items = { delete } };
+        menu.ShowAt(SavedButton);
+    }
+
+    /// <summary>"Xoá khỏi mọi máy" (Gallery stage: the question).</summary>
+    public void AskDeleteSaved()
+    {
+        var item = _item;
+        _sheet?.Close();
+        var cancel = new Button { Classes = { "ghost" }, Content = "Huỷ", MinWidth = 80 };
+        var delete = new Button { Classes = { "pill" }, Content = "Xoá", MinWidth = 96 };
+        SheetHandle? handle = null;
+        cancel.Click += (_, _) => handle?.Close();
+        delete.Click += (_, _) =>
+        {
+            handle?.Close();
+            item.Page.Delete(item.Id);
+        };
+        handle = Sheet.Show(this, Question("Xoá bản đã lưu này?",
+            $"\"{item.Title}\" ({ReviewViewModel.Size(item.Item.Size)}) sẽ bị xoá khỏi mọi máy đã đồng bộ, cả báo cáo, câu trả lời và các file. Không lấy lại được.",
+            null, cancel, delete), 420);
+        _sheet = handle;
+    }
+
+    /// <summary>Lưu on an item over 50 MB (Gallery stage: the question).</summary>
+    public void AskSaveBig()
+    {
+        var item = _item;
+        _sheet?.Close();
+        var cancel = new Button { Classes = { "ghost" }, Content = "Huỷ", MinWidth = 80 };
+        var save = new Button { Classes = { "pill" }, Content = "Lưu", MinWidth = 96 };
+        SheetHandle? handle = null;
+        cancel.Click += (_, _) => handle?.Close();
+        save.Click += (_, _) =>
+        {
+            handle?.Close();
+            item.SaveAnyway();
+        };
+        handle = Sheet.Show(this, Question($"Lưu bản {ReviewViewModel.Size(item.Item.Size)} này?",
+            "Bản đã lưu được tải lên và đồng bộ sang các máy khác, tính vào dung lượng đồng bộ. Bản này lớn: có thể mất một lúc và chiếm nhiều chỗ.",
+            null, cancel, save), 420);
+        _sheet = handle;
+    }
+
+    private static StackPanel Question(string title, string message, Control? extra, params Button[] buttons)
+    {
+        var body = new StackPanel
+        {
+            Spacing = 16,
+            Children =
+            {
+                new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap },
+                        new TextBlock { Text = message, Classes = { "secondary" }, FontSize = 14, TextWrapping = TextWrapping.Wrap },
+                    },
+                },
+            },
+        };
+        if (extra is not null) body.Children.Add(extra);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var button in buttons) row.Children.Add(button);
+        body.Children.Add(row);
+        return body;
+    }
 
     private void AskClose()
     {

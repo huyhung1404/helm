@@ -39,6 +39,15 @@ public enum ReviewDemoStage
     /// <summary>Review's settings sheet.</summary>
     Settings,
 
+    /// <summary>"Xoá khỏi mọi máy" on a saved item: the question.</summary>
+    DeleteSaved,
+
+    /// <summary>A saved item from another device, its files still on their way.</summary>
+    Downloading,
+
+    /// <summary>Lưu on an item over 50 MB: the question.</summary>
+    SaveBig,
+
     Empty,
 }
 
@@ -62,6 +71,37 @@ public static class ReviewDemo
                 break;
             case ReviewDemoStage.Picked:
                 model.Check("log", range: true);
+                break;
+            case ReviewDemoStage.DeleteSaved:
+                model.Open("wallet");
+                break;
+            case ReviewDemoStage.Downloading:
+                // Saved on the home PC; here only its record has come so far (its files are not in DemoFiles).
+                book.Put(new ReviewItem
+                {
+                    Id = "remote",
+                    Title = "#1786 tủ lạnh, lần 3 (lưu ở PC nhà)",
+                    Project = "QDC_Android",
+                    ShownAt = now.AddHours(-1),
+                    TouchedAt = now.AddHours(-1),
+                    Saved = true,
+                    Files = [new("lv24_b_fridge.png", 388_000), new("lv20_b_fridge.png", 401_000), new("todo.txt", 2_100)],
+                    Body = "Lv24: tủ trên mép cao nhất của cụm băng. Ảnh: lv24_b_fridge.png\n\nLv20: đặt tủ trên quầy gỗ bên phải. Ảnh: lv20_b_fridge.png",
+                });
+                model.Open("remote");
+                model.SetDownloading("remote", true);
+                break;
+            case ReviewDemoStage.SaveBig:
+                book.Show(new ReviewItem
+                {
+                    Id = "big",
+                    Title = "Quay màn hình Lv33: shipper đi qua tủ",
+                    Project = "QDC_Android",
+                    ShownAt = now.AddMinutes(-2),
+                    Files = [new("lv33_shipper.mp4", 126_000_000), new("lv33_end.png", 512_000)],
+                    Body = "Video cả lượt chơi Lv33, shipper đi qua chỗ tủ lạnh. Ảnh cuối lượt: lv33_end.png",
+                });
+                model.Open("big");
                 break;
         }
         return model;
@@ -95,6 +135,12 @@ public static class ReviewDemo
                 break;
             case ReviewDemoStage.Questions or ReviewDemoStage.Answered:
                 Later(i => i.OpenQuestions());
+                break;
+            case ReviewDemoStage.DeleteSaved:
+                Later(i => i.AskDeleteSaved());
+                break;
+            case ReviewDemoStage.SaveBig:
+                Later(i => i.AskSaveBig());
                 break;
             case ReviewDemoStage.Settings:
                 view.AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(view.OpenSettings, Avalonia.Threading.DispatcherPriority.Background);

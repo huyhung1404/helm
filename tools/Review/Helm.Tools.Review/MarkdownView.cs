@@ -18,8 +18,11 @@ public static class MarkdownView
     /// <param name="picture">A picture of the item by its file name (null: not in the item).</param>
     /// <param name="open">What tapping a picture does (null: nothing).</param>
     /// <param name="size">The body text size (Cài đặt → Cỡ chữ); headings and code follow it.</param>
-    public static Control Build(IReadOnlyList<MdBlock> blocks, double size, Func<string, Bitmap?> picture, Func<string, Action?> open)
+    /// <param name="missing">What a picture not there yet says ({0}: its file); default: it is not in the item.</param>
+    public static Control Build(IReadOnlyList<MdBlock> blocks, double size, Func<string, Bitmap?> picture, Func<string, Action?> open,
+        string? missing = null)
     {
+        Missing = missing ?? "Không có ảnh {0} trong bản này";
         var panel = new StackPanel { Spacing = 10 };
         MdBlock? previous = null;
         foreach (var block in blocks)
@@ -32,6 +35,8 @@ public static class MarkdownView
         }
         return panel;
     }
+
+    [ThreadStatic] private static string? Missing;
 
     private static Control Block(MdBlock block, double size, Func<string, Bitmap?> picture, Func<string, Action?> open) => block switch
     {
@@ -129,7 +134,7 @@ public static class MarkdownView
             {
                 Classes = { "badge" },
                 Padding = new Thickness(12, 10),
-                Child = new TextBlock { Text = $"Không có ảnh {md.File} trong bản này", Classes = { "muted" } },
+                Child = new TextBlock { Text = string.Format(Missing ?? "Không có ảnh {0} trong bản này", md.File), Classes = { "muted" } },
             }
             : new Border
             {

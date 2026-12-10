@@ -41,12 +41,15 @@
                         <TextBlock Classes="label" Text="Lưu" Foreground="{DynamicResource HelmPillForeground}" />
                     </StackPanel>
                 </Button>
-                <Border Classes="badge" IsVisible="{Binding IsSaved}" VerticalAlignment="Center" Height="40" CornerRadius="10" Padding="12,0">
+                <!-- Saved: what it is, and (its menu) the one thing to do with it: delete it from every device -->
+                <Button x:Name="SavedButton" Classes="chip" IsVisible="{Binding IsSaved}" Padding="12,0" Click="Saved_Click"
+                        ToolTip.Tip="Đã lưu, đồng bộ sang các máy khác" AutomationProperties.Name="Đã lưu">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <ic:SymbolIcon Symbol="CloudCheckmark" FontSize="16" Foreground="{DynamicResource HelmEyebrow}" />
                         <TextBlock Classes="label" Text="Đã lưu" Foreground="{DynamicResource HelmEyebrow}" />
+                        <ic:SymbolIcon Symbol="ChevronDown" FontSize="12" Foreground="{DynamicResource HelmEyebrow}" />
                     </StackPanel>
-                </Border>
+                </Button>
                 <Button x:Name="PopOutButton" Classes="chip" Command="{Binding PopOutCommand}"
                         ToolTip.Tip="Mở trong cửa sổ riêng" AutomationProperties.Name="Mở trong cửa sổ riêng">
                     <ic:SymbolIcon Symbol="WindowNew" FontSize="16" />

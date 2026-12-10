@@ -33,8 +33,13 @@ public sealed class ReviewSync : IDisposable
     private readonly SemaphoreSlim _pushing = new(1, 1);
     private bool _applying;
 
-    public ReviewSync(IToolData data, IToolBlobs blobs, ReviewBook book, ReviewDisk disk, IToolShell shell, ILogger? log = null)
+    private readonly Action<string, bool>? _downloadingChanged;
+
+    /// <param name="downloading">An item's files start (true) or stop (false) downloading: the page says so.</param>
+    public ReviewSync(IToolData data, IToolBlobs blobs, ReviewBook book, ReviewDisk disk, IToolShell shell, ILogger? log = null,
+        Action<string, bool>? downloading = null)
     {
+        _downloadingChanged = downloading;
         _blobs = blobs;
         _book = book;
         _disk = disk;
@@ -91,6 +96,7 @@ public sealed class ReviewSync : IDisposable
         }
         if (missing.Count == 0) return;
         _downloading.Add(id);
+        _downloadingChanged?.Invoke(id, true);
         _ = DownloadAsync(id, missing);
     }
 
@@ -156,6 +162,7 @@ public sealed class ReviewSync : IDisposable
             _shell.Post(() =>
             {
                 _downloading.Remove(id);
+                _downloadingChanged?.Invoke(id, false);
                 _book.Refresh();
             });
         }

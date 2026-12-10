@@ -124,6 +124,20 @@ public sealed partial class ReviewViewModel : ObservableObject
     /// <summary>An item was opened (a saved item from another device fetches its files then).</summary>
     public event Action<string>? Opened;
 
+    /// <summary>Lưu on an item bigger than this asks first (it is uploaded and counts against the sync quota).</summary>
+    public const long SaveAskAbove = 50L * 1024 * 1024;
+
+    private readonly HashSet<string> _downloading = [];
+
+    /// <summary>The files of a saved item from another device are being fetched (true) or have arrived (false).</summary>
+    public void SetDownloading(string id, bool on)
+    {
+        if (on ? _downloading.Add(id) : _downloading.Remove(id))
+            if (Current is { } open && open.Id == id) Current = new ItemModel(open.Item, this, open.Tab);
+    }
+
+    internal bool IsDownloading(string id) => _downloading.Contains(id);
+
     /// <summary>A new item came in (the inbox): it opens where Hùng chose, in front.</summary>
     public void Arrived(string id)
     {
@@ -523,8 +537,30 @@ public sealed partial class ItemModel : ObservableObject
     /// <summary>Đóng on a temporary item: its view asks what to do (Lưu / Xoá / Huỷ).</summary>
     public event Action? CloseAsked;
 
+    /// <summary>Lưu on a big item: its view asks first (the size, the sync quota).</summary>
+    public event Action? SaveAsked;
+
+    /// <summary>"Xoá khỏi mọi máy" on a saved item: its view asks first.</summary>
+    public event Action? DeleteAsked;
+
     [RelayCommand]
-    private void Save() => _page.Save(Id);
+    private void Save()
+    {
+        if (Item.Size > ReviewViewModel.SaveAskAbove) SaveAsked?.Invoke();
+        else _page.Save(Id);
+    }
+
+    /// <summary>Lưu after the question about the size.</summary>
+    public void SaveAnyway() => _page.Save(Id);
+
+    [RelayCommand]
+    private void DeleteSaved() => DeleteAsked?.Invoke();
+
+    /// <summary>The files of this saved item are on their way from another device.</summary>
+    public bool IsDownloading => _page.IsDownloading(Id);
+
+    /// <summary>A saved item's files still to come from another device: how many.</summary>
+    public int MissingFiles => Item.Files.Count(f => !File.Exists(Path.Combine(_page.Files.FolderOf(Id), f.Name)));
 
     [RelayCommand]
     private void Close() => _page.Close(this, () => CloseAsked?.Invoke());

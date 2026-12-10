@@ -98,7 +98,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
         // Saved items sync (P1.5) where Helm has a blob store; a phone or test without one keeps them on the device.
         if (blobs is not null)
         {
-            Sync = new ReviewSync(context.Data, blobs, Book, Disk, _shell, log);
+            Sync = new ReviewSync(context.Data, blobs, Book, Disk, _shell, log, Model.SetDownloading);
             Model.Opened += Sync.Opened;
         }
         holder.Service = this;
