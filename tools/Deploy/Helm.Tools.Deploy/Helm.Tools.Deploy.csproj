@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Deploy, a tool package (docs/deploy.md): releases Helm and tools in batches approved with one 9-dot pattern
+       (Helm.Sdk's IReleaseGate, SDK 1.4), the floating progress bar, and the versions. A PC only. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.Deploy</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.Deploy.Core\Helm.Tools.Deploy.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+  </ItemGroup>
+
+</Project>

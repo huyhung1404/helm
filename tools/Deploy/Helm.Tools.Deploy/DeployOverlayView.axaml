@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:d="using:Helm.Tools.Deploy"
+             x:Class="Helm.Tools.Deploy.DeployOverlayView"
+             x:DataType="d:DeployOverlayModel">
+
+    <!-- The floating progress bar of a batch, in a small topmost window that never takes the focus. Open: every item
+         with its step and bar. Collapsed: a ring with the percentage and one line. Moves by dragging the card, or by
+         the ⋯ menu (a corner of the screen) for those who do not drag. -->
+    <UserControl.Styles>
+        <Style Selector="ic|SymbolIcon.state">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.done">
+            <Setter Property="Foreground" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.danger">
+            <Setter Property="Foreground" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.caution">
+            <Setter Property="Foreground" Value="{DynamicResource HelmCaution}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.waiting">
+            <Setter Property="Foreground" Value="{DynamicResource HelmSecondaryText}" />
+        </Style>
+        <Style Selector="Button.mini">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <!-- OPEN -->
+        <Border x:Name="OpenCard" Classes="sheet" CornerRadius="18" Width="380" Padding="14,12,14,14" IsVisible="{Binding IsOpen}"
+                core:Motion.EnterOnShow="True" BoxShadow="{DynamicResource HelmHeroShadow}">
+            <StackPanel Spacing="10" DataContext="{Binding Batch}" x:DataType="d:BatchModel">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel Width="40" Height="40" Margin="0,0,10,0">
+                        <d:MeterRing Fraction="{Binding Fraction}" Tone="{Binding Tone}" />
+                        <TextBlock Text="{Binding Percent}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Text="DEPLOY" FontSize="11" />
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                        <Button x:Name="MoreButton" Classes="chip mini" ToolTip.Tip="Move to a corner, open Deploy" AutomationProperties.Name="More">
+                            <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="14" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="Open Deploy" Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).OpenPageCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="Move to top left" Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).MoveToCommand}" CommandParameter="{x:Static d:OverlayCorner.TopLeft}" />
+                                    <MenuItem Header="Move to top right" Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).MoveToCommand}" CommandParameter="{x:Static d:OverlayCorner.TopRight}" />
+                                    <MenuItem Header="Move to bottom left" Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).MoveToCommand}" CommandParameter="{x:Static d:OverlayCorner.BottomLeft}" />
+                                    <MenuItem Header="Move to bottom right" Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).MoveToCommand}" CommandParameter="{x:Static d:OverlayCorner.BottomRight}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Classes="chip mini" ToolTip.Tip="Collapse" AutomationProperties.Name="Collapse"
+                                Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).ToggleCommand}">
+                            <ic:SymbolIcon Symbol="ArrowMinimize" FontSize="14" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="d:ItemRow">
+                            <Border Background="{DynamicResource HelmGlassHover}" CornerRadius="10" Padding="10,8">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Panel Width="18" Height="18" Margin="0,1,8,0" VerticalAlignment="Top">
+                                        <ic:SymbolIcon Classes="state" Classes.done="{Binding IsDone}" Classes.danger="{Binding IsDanger}"
+                                                       Classes.caution="{Binding IsCaution}" Classes.waiting="{Binding IsWaiting}"
+                                                       Symbol="{Binding Icon}" core:Motion.Spin="{Binding IsSpinning}" />
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding StepLine}" TextTrimming="CharacterEllipsis" />
+                                        <d:MeterBar Fraction="{Binding Fraction}" Tone="{Binding Tone}" Height="3" />
+                                        <TextBlock FontSize="11.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap"
+                                                   Classes.late="{Binding IsDanger}" Classes.muted="{Binding !IsDanger}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding StageText}" FontSize="11.5" FontWeight="SemiBold" Margin="8,1,0,0"
+                                               VerticalAlignment="Top" Classes.late="{Binding IsDanger}" Classes.muted="{Binding IsWaiting}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- COLLAPSED -->
+        <Border x:Name="CollapsedCard" Classes="sheet" CornerRadius="26" Padding="7,7,8,7" IsVisible="{Binding IsCollapsed}" HorizontalAlignment="Left"
+                core:Motion.EnterOnShow="True" BoxShadow="{DynamicResource HelmHeroShadow}">
+            <Grid ColumnDefinitions="Auto,*,Auto" DataContext="{Binding Batch}" x:DataType="d:BatchModel">
+                <Panel Width="38" Height="38" Margin="0,0,10,0">
+                    <d:MeterRing Fraction="{Binding Fraction}" Tone="{Binding Tone}" />
+                    <TextBlock Text="{Binding Percent}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Panel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" MaxWidth="230">
+                    <TextBlock Text="{Binding Headline}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted" FontSize="11.5" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="2" Classes="chip mini" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Expand" AutomationProperties.Name="Expand"
+                        Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).ToggleCommand}">
+                    <ic:SymbolIcon Symbol="ArrowMaximize" FontSize="14" />
+                </Button>
+            </Grid>
+        </Border>
+    </Panel>
+</UserControl>

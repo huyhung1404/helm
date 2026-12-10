@@ -1,0 +1,323 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:d="using:Helm.Tools.Deploy"
+             x:Class="Helm.Tools.Deploy.DeployView"
+             x:DataType="d:DeployViewModel">
+
+    <!-- Deploy: the running batch (or the next one to start), the versions out, the log. Terms and titles in English,
+         descriptions in Vietnamese. One adaptive view: below 720 px the view gets "narrow". -->
+    <UserControl.Styles>
+        <Style Selector="ic|SymbolIcon.state">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.done">
+            <Setter Property="Foreground" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.danger">
+            <Setter Property="Foreground" Value="{DynamicResource HelmDanger}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.caution">
+            <Setter Property="Foreground" Value="{DynamicResource HelmCaution}" />
+        </Style>
+        <Style Selector="ic|SymbolIcon.state.waiting">
+            <Setter Property="Foreground" Value="{DynamicResource HelmSecondaryText}" />
+        </Style>
+        <Style Selector="Border.tile">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,28,0,4" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow StackPanel#Page">
+            <Setter Property="Margin" Value="16,18,16,28" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow TextBlock.label">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <core:Backdrop />
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Page" Margin="40,28,40,40">
+
+                <!-- Counts, and which view -->
+                <Grid x:Name="TopBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
+                               TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <Border x:Name="Tabs" Grid.Column="1" Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <RadioButton x:Name="BatchTab" Classes="seg" GroupName="DeployTab" IsChecked="True" Content="Batch" IsCheckedChanged="Tab_Changed" />
+                            <RadioButton x:Name="VersionsTab" Classes="seg" GroupName="DeployTab" Content="Versions" IsCheckedChanged="Tab_Changed" />
+                            <RadioButton x:Name="HistoryTab" Classes="seg" GroupName="DeployTab" Content="History" IsCheckedChanged="Tab_Changed" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ================= BATCH ================= -->
+                <StackPanel IsVisible="{Binding IsBatchTab}" core:Motion.EnterOnShow="True">
+
+                    <!-- The running batch -->
+                    <StackPanel IsVisible="{Binding HasRunning}">
+                        <TextBlock Classes="display" Text="Running" Margin="0,22,0,6" />
+                        <Border Classes="glass" Padding="18,16" DataContext="{Binding Running}" x:DataType="d:BatchModel">
+                            <StackPanel Spacing="14">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Panel Width="52" Height="52" Margin="0,0,14,0">
+                                        <d:MeterRing Fraction="{Binding Fraction}" Tone="{Binding Tone}" Thickness="4.5" />
+                                        <TextBlock Text="{Binding Percent}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap">
+                                            <Run Text="{Binding Summary}" /><Run Text=" · " /><Run Text="{Binding Started}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button Classes="ghost" ToolTip.Tip="Hiện thanh tiến độ nổi trên màn hình" AutomationProperties.Name="Show overlay"
+                                                Command="{Binding $parent[UserControl].((d:DeployViewModel)DataContext).ShowOverlayCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <ic:SymbolIcon Symbol="WindowNew" FontSize="16" />
+                                                <TextBlock Classes="label" Text="Show overlay" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="ghost" ToolTip.Tip="Dừng lô: huỷ các run chưa xong, không duyệt gì thêm" AutomationProperties.Name="Stop batch">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <ic:SymbolIcon Symbol="RecordStop" FontSize="16" Foreground="{DynamicResource HelmDanger}" />
+                                                <TextBlock Classes="label" Text="Stop" Foreground="{DynamicResource HelmDanger}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="10" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="d:ItemRow">
+                                            <Border Background="{DynamicResource HelmGlassHover}" CornerRadius="10" Padding="12,10">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <Panel Width="22" Height="22" Margin="0,1,12,0" VerticalAlignment="Top">
+                                                        <ic:SymbolIcon Classes="state" Classes.done="{Binding IsDone}" Classes.danger="{Binding IsDanger}"
+                                                                       Classes.caution="{Binding IsCaution}" Classes.waiting="{Binding IsWaiting}"
+                                                                       Symbol="{Binding Icon}" core:Motion.Spin="{Binding IsSpinning}" />
+                                                    </Panel>
+                                                    <StackPanel Grid.Column="1" Spacing="5">
+                                                        <Grid ColumnDefinitions="Auto,Auto,*">
+                                                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <Border Grid.Column="1" Classes="tag" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding KindText}" />
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Classes="muted" FontSize="12.5" Text="{Binding StepLine}" TextWrapping="Wrap" />
+                                                        <d:MeterBar Fraction="{Binding Fraction}" Tone="{Binding Tone}" Margin="0,2,0,0" />
+                                                        <TextBlock FontSize="12.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap"
+                                                                   Classes.late="{Binding IsDanger}" Classes.muted="{Binding !IsDanger}" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding StageText}" FontSize="12.5" FontWeight="SemiBold" Margin="12,2,0,0"
+                                                               VerticalAlignment="Top" Classes.late="{Binding IsDanger}" Classes.muted="{Binding IsWaiting}" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- The next batch -->
+                    <TextBlock Classes="display" Text="Next batch" Margin="0,28,0,4" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,14"
+                               Text="Chọn những gì phát hành cùng nhau. Vẽ hình một lần: Helm tự duyệt từng mục khi run của nó chờ duyệt." />
+
+                    <ItemsControl ItemsSource="{Binding Candidates}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="d:CandidateRow">
+                                <Border Classes="glass lift" Padding="14,12">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,0,6,0"
+                                                  AutomationProperties.Name="{Binding Title}" />
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                                                    <Run Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Versions}" FontSize="13" Foreground="{DynamicResource HelmSecondaryText}" />
+                                                </TextBlock>
+                                                <Border Grid.Column="1" Classes="tag" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding KindText}" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Classes="muted" FontSize="12.5" Text="{Binding ChangesLine}" TextWrapping="Wrap" />
+                                            <CheckBox IsVisible="{Binding IsTool}" IsChecked="{Binding Stable}" Content="Also stable"
+                                                      ToolTip.Tip="Lên stable ngay trong lần chạy này (một lần build, một lần duyệt)" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Checks before it starts -->
+                    <Border Classes="glass" Padding="18,14" Margin="0,16,0,0">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="head" Text="Checks" />
+                            <ItemsControl ItemsSource="{Binding Checks}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="8" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="d:CheckRow">
+                                        <Grid ColumnDefinitions="Auto,130,*">
+                                            <ic:SymbolIcon Classes="state" Classes.done="{Binding Ok}" Classes.danger="{Binding Blocks}" Classes.caution="{Binding Warns}"
+                                                           Symbol="{Binding Icon}" FontSize="17" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Top" />
+                                            <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Button Classes="pill" Margin="0,16,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="44"
+                            Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ic:SymbolIcon Symbol="Fingerprint" FontSize="18" />
+                            <TextBlock Text="{Binding StartText}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Classes="muted" FontSize="12.5" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               IsVisible="{Binding HasRunning}" Text="Một lô đang chạy: lô tiếp theo bắt đầu được khi lô này xong." />
+                </StackPanel>
+
+                <!-- ================= VERSIONS ================= -->
+                <StackPanel IsVisible="{Binding IsVersionsTab}" core:Motion.EnterOnShow="True">
+                    <TextBlock Classes="display" Text="Versions" Margin="0,22,0,4" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,16"
+                               Text="Bản đang phát hành của Helm và từng tool. Bản Helm không sửa được sau khi phát hành; bản tool rút lại được." />
+
+                    <Border Classes="glass" Padding="18,14">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="tile" Background="#0077F2" Margin="0,0,12,0">
+                                    <ic:SymbolIcon Symbol="Rocket" FontSize="20" Foreground="White" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Helm" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Classes="muted" FontSize="12.5" Text="Windows, Android · GitHub Releases" />
+                                </StackPanel>
+                                <Border Grid.Column="2" Classes="tag" VerticalAlignment="Center">
+                                    <TextBlock>
+                                        <Run Text="Latest " /><Run Text="{Binding LatestHelm}" />
+                                    </TextBlock>
+                                </Border>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Releases}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="d:ReleaseRow">
+                                        <Grid ColumnDefinitions="90,100,*" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Version}" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Date}" />
+                                            <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Classes="section" Text="Tools" />
+                    <ItemsControl ItemsSource="{Binding Tools}" Margin="0,8,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="d:ToolRow">
+                                <Border Classes="glass" Padding="14,12">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                        <Border Classes="tile" Background="{Binding Color}" Margin="0,0,12,0" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding Initial}" FontSize="18" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="5">
+                                            <WrapPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                <Border Classes="tag" IsVisible="{Binding HasStable}" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding Stable}" />
+                                                </Border>
+                                                <Border Classes="tag" IsVisible="{Binding HasPreview}" BorderBrush="{DynamicResource HelmEyebrow}">
+                                                    <TextBlock Text="{Binding Preview}" Foreground="{DynamicResource HelmEyebrow}" />
+                                                </Border>
+                                            </WrapPanel>
+                                            <TextBlock Classes="muted" FontSize="12.5" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Older}" IsVisible="{Binding HasOlder}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                                            <Button Classes="ghost" Height="36" IsVisible="{Binding CanPromote}" ToolTip.Tip="Đưa bản preview lên stable (vào lô tiếp theo)">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <ic:SymbolIcon Symbol="ArrowUp" FontSize="15" />
+                                                    <TextBlock Classes="label" Text="Promote" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="chip" ToolTip.Tip="More: release, yank a version, open on GitHub" AutomationProperties.Name="More">
+                                                <ic:SymbolIcon Symbol="MoreHorizontal" FontSize="16" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- ================= HISTORY ================= -->
+                <StackPanel IsVisible="{Binding IsHistoryTab}" core:Motion.EnterOnShow="True">
+                    <TextBlock Classes="display" Text="History" Margin="0,22,0,4" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,16"
+                               Text="Mọi lô đã chạy trên máy này: duyệt lúc nào, mất bao lâu, kết quả. Chỉ lưu ở máy này." />
+                    <ItemsControl ItemsSource="{Binding History}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="10" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="d:HistoryRow">
+                                <Border Classes="glass" Padding="14,12">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <ic:SymbolIcon Classes="state" Classes.done="{Binding Ok}" Classes.danger="{Binding !Ok}" Symbol="{Binding Icon}"
+                                                       Margin="0,1,12,0" VerticalAlignment="Top" />
+                                        <StackPanel Grid.Column="1" Spacing="3">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="1" Classes="muted" FontSize="12.5" Text="{Binding When}" Margin="10,2,0,0" />
+                                            </Grid>
+                                            <TextBlock Classes="muted" FontSize="12.5" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

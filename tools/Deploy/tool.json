@@ -1,0 +1,5 @@
+{
+  "id": "deploy",
+  "version": "0.1.0",
+  "windows": "Helm.Tools.Deploy/Helm.Tools.Deploy.csproj"
+}
