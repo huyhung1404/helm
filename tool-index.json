@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-10T06:52:04.7031867+00:00",
+  "updated": "2026-12-10T07:32:52.8247761+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -25,38 +25,38 @@
     "review": {
       "android": {
         "preview": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.1-android.zip",
-          "sha256": "sha256:6d38a2f660f695e9b0aec3be88f8a0bf22e739f5f80575f16a9c282ac8a217a6",
-          "sdk": "1.3",
-          "commit": "3718903145c79580e94e8d73f266c0169af42ab4",
-          "builtAt": "2026-12-09T14:25:41.4504084+00:00"
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.2-android.zip",
+          "sha256": "sha256:337c28e71bce028e64289e3b1fd33bdfe867a508ebdcc078abbde82c42cceed2",
+          "sdk": "1.4",
+          "commit": "569e8e6f9809af29a212b3d1aa88d897953aefca",
+          "builtAt": "2026-12-10T07:32:47.9780801+00:00"
         },
         "stable": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.1-android.zip",
-          "sha256": "sha256:6d38a2f660f695e9b0aec3be88f8a0bf22e739f5f80575f16a9c282ac8a217a6",
-          "sdk": "1.3",
-          "commit": "3718903145c79580e94e8d73f266c0169af42ab4",
-          "builtAt": "2026-12-09T14:25:41.4504084+00:00"
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.2-android.zip",
+          "sha256": "sha256:337c28e71bce028e64289e3b1fd33bdfe867a508ebdcc078abbde82c42cceed2",
+          "sdk": "1.4",
+          "commit": "569e8e6f9809af29a212b3d1aa88d897953aefca",
+          "builtAt": "2026-12-10T07:32:47.9780801+00:00"
         }
       },
       "windows": {
         "preview": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.1-windows.zip",
-          "sha256": "sha256:962e944311daec303759f3721c2134460cc67e1a00082973593652c2bb8ff56c",
-          "sdk": "1.3",
-          "commit": "3718903145c79580e94e8d73f266c0169af42ab4",
-          "builtAt": "2026-12-09T14:25:40.8211991+00:00"
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.2-windows.zip",
+          "sha256": "sha256:d0bf0f1f87a97883091cb44273a770851340525314ac29e0e1c9addefefb24a4",
+          "sdk": "1.4",
+          "commit": "569e8e6f9809af29a212b3d1aa88d897953aefca",
+          "builtAt": "2026-12-10T07:32:47.433042+00:00"
         },
         "stable": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.1-windows.zip",
-          "sha256": "sha256:962e944311daec303759f3721c2134460cc67e1a00082973593652c2bb8ff56c",
-          "sdk": "1.3",
-          "commit": "3718903145c79580e94e8d73f266c0169af42ab4",
-          "builtAt": "2026-12-09T14:25:40.8211991+00:00"
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/review-0.1.2-windows.zip",
+          "sha256": "sha256:d0bf0f1f87a97883091cb44273a770851340525314ac29e0e1c9addefefb24a4",
+          "sdk": "1.4",
+          "commit": "569e8e6f9809af29a212b3d1aa88d897953aefca",
+          "builtAt": "2026-12-10T07:32:47.433042+00:00"
         }
       }
     },
