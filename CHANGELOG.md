@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.111.0] - 2026-12-10
 
 ### Added
 - General → Releases (a PC): a GitHub token that approves releases, sealed on this PC under a 9-dot pattern
@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
   Helm with one pattern per batch (docs/deploy.md).
 - Tool SDK 1.4: `IReleaseGate` for the Deploy tool. A batch shows what changed in its workflows, then takes the
   pattern, and approves only the runs it names. In developer mode it only reaches a test repository.
+- Developer mode over MCP (a PC): AI agents can list the tools (`tools_list`) and turn developer mode on, rebuild and
+  turn it off for a tool (`tool_dev_on`, `tool_dev_rebuild`, `tool_dev_off`). Helm asks before turning it on, every
+  time, and shows the folder.
 
 ## [0.110.0] - 2026-12-09
 

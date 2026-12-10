@@ -241,12 +241,12 @@ public sealed class ReviewWindowTests
         // A look at it by eye: REVIEW_SHOT=<folder> saves the frame.
         if (Environment.GetEnvironmentVariable("REVIEW_SHOT") is { Length: > 0 } folder)
         {
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}.png"));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             // …and with the questions scrolled to their end (the note box, Gửi).
             foreach (var scroll in item.GetVisualDescendants().OfType<AskSheetView>().SelectMany(s => s.GetVisualAncestors().OfType<ScrollViewer>().Take(1)))
                 scroll.ScrollToEnd();
             window.UpdateLayout();
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}-end.png"));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, $"review-window-{width}-end.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
         window.Close();
     }

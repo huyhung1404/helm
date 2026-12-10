@@ -40,7 +40,7 @@ internal static class ReleasePart
 
     private static Control Sandbox(ReleaseGates gates, ContentControl _)
     {
-        var box = new TextBox { Classes = { "glass" }, Watermark = "owner/name", Text = gates.Sandbox?.Repository ?? "" };
+        var box = new TextBox { Classes = { "glass" }, PlaceholderText = "owner/name", Text = gates.Sandbox?.Repository ?? "" };
         Avalonia.Automation.AutomationProperties.SetName(box, "Test repository");
         var message = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var save = new Button { Classes = { "ghost" }, Content = "Use this repository", HorizontalContentAlignment = HorizontalAlignment.Center };

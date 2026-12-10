@@ -38,7 +38,7 @@
             <!-- Setup: the token -->
             <StackPanel Spacing="8" IsVisible="{Binding IsSetup}">
                 <TextBlock Classes="eyebrow" Text="TOKEN" />
-                <TextBox x:Name="TokenBox" Classes="glass" PasswordChar="•" Text="{Binding Token}" Watermark="github_pat_… (fine-grained, chỉ repo này)"
+                <TextBox x:Name="TokenBox" Classes="glass" PasswordChar="•" Text="{Binding Token}" PlaceholderText="github_pat_… (fine-grained, chỉ repo này)"
                          AutomationProperties.Name="Token" />
                 <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                            Text="GitHub → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: chỉ repo trên. Quyền: Actions đọc và ghi, Deployments đọc và ghi (Metadata tự có). KHÔNG cấp Contents. Hết hạn: 90 ngày." />

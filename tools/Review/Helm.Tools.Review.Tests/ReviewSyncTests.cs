@@ -113,7 +113,7 @@ public sealed class ReviewSyncTests : IDisposable
         Item(a, "temp", ("a.txt", "x"));
         a.Book.Answer("temp", "Có");
         a.Book.Delete("temp");
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Null(_cloud.Get("temp"));
         Assert.Null(b.Book.Get("temp"));
         Assert.Equal(0, _blobs.Puts);

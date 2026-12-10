@@ -13,6 +13,7 @@ public enum ReleaseKind
 }
 
 /// <summary>One line of a batch: exactly what may be approved for it.</summary>
+/// <param name="Kind">Helm, a tool version, or a promotion.</param>
 /// <param name="Key">Unique in the batch ("helm", "flow", "flow:stable").</param>
 /// <param name="Title">What Hùng reads ("Helm v0.111.0", "Flow 0.2.0 · preview").</param>
 /// <param name="Tag">The tag the run builds; null for <see cref="ReleaseKind.ToolPromote"/>.</param>
@@ -23,8 +24,12 @@ public sealed record ReleaseLine(string Key, ReleaseKind Kind, string Title, str
     IReadOnlyDictionary<string, string>? Inputs = null);
 
 /// <summary>A GitHub Actions run as a batch reads it.</summary>
+/// <param name="Id">The run's id.</param>
 /// <param name="Status">queued, in_progress, waiting, completed…</param>
 /// <param name="Conclusion">success, failure, cancelled…; null until completed.</param>
+/// <param name="Url">The run's page on GitHub.</param>
+/// <param name="CreatedAt">When the run was made.</param>
+/// <param name="StartedAt">When it started running; null while queued.</param>
 public sealed record ReleaseRun(long Id, string Status, string? Conclusion, string Url, DateTimeOffset CreatedAt, DateTimeOffset? StartedAt);
 
 /// <summary>One step of a run's job.</summary>
