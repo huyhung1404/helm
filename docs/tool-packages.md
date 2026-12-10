@@ -471,6 +471,13 @@ The platform lends windows and web views through `IToolPlatform` (implemented by
 real WebView2 page from a tool in developer mode (comes with Review P1); Android was not built on this PC (no
 workload): CI builds it. Note: CI has no API-compat check of `Helm.Sdk` yet (§1 says it should).
 
+## SDK 1.4 (2026-12-10, `feat/deploy`): releasing from Helm
+
+`Helm.Sdk.Releasing.IReleaseGate` (+ `IReleaseBatch`, `ReleaseLine`, `ReleaseRun`, `ReleaseStep`,
+`ReleaseApprovalResult`) is in the services of the tool with id `deploy` only, lent by the platform through
+`IToolPlatform.Releases` (a PC). In developer mode it is the test repository's gate. Design, threat model and tests:
+docs/deploy.md.
+
 ## Developer mode over MCP (2026-12-10)
 
 `ToolDevMcpTools` (registered where developer mode exists, a PC): `tools_list` (read: each tool's version, developer

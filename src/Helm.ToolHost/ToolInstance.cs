@@ -127,6 +127,13 @@ public sealed class ToolInstance : IDisposable
         services.AddSingleton<Sdk.Shell.IToolNavigation>(new ToolNavigation(Info.Id, shell));
         services.AddSingleton<Sdk.Shell.IToolWindows>(_windows);
         services.AddSingleton<Sdk.Shell.IToolWebView>(new ToolWebView(platformParts?.WebView));
+        // SDK 1.4: releasing, for the Deploy tool only; a build from source (developer mode) only reaches the test repository.
+        if (Info.Id == ToolReleaseGate.ToolId && platformParts?.Releases is { } releases)
+        {
+            var development = IsDevelopment;
+            services.AddSingleton<Sdk.Releasing.IReleaseGate>(new ToolReleaseGate(
+                development ? releases.Sandbox : () => releases.Real, development, releases.OpenSettings));
+        }
         _tool.ConfigureServices(services, _context);
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }

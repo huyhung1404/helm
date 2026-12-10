@@ -23,6 +23,8 @@ internal static class PackagedTools
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         services.AddSingleton<WindowsToolShell>();
         services.AddSingleton<ToolWindowHost>();
+        // Releasing from Helm (General → Phát hành; SDK 1.4 IReleaseGate for the Deploy tool).
+        services.AddSingleton<Helm.Shell.Windows.Deploy.ReleaseGates>();
         services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
         // Home and General show a packaged tool with its own icon (the built-in ones have theirs in Helm.ToolIcons).
         services.AddSingleton<Helm.Home.IToolIcons>(sp => new PackageAwareToolIcons(sp));
@@ -98,6 +100,16 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell, 
     }
 
     public void OpenTool(string id) => services.GetRequiredService<IShellNavigation>().ShowTool(id);
+
+    public ToolReleaseGates? Releases
+    {
+        get
+        {
+            var gates = services.GetRequiredService<Helm.Shell.Windows.Deploy.ReleaseGates>();
+            return new ToolReleaseGates(gates.Real, () => gates.Sandbox,
+                () => Post(() => services.GetRequiredService<Helm.Shell.Home.IHomeLinks>().OpenGeneral("release")));
+        }
+    }
 }
 
 /// <summary>General's tool packages parts: the packages in General → Tools, their updates in General → Updates.</summary>

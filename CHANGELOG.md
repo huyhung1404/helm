@@ -3,6 +3,15 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- General → Phát hành (a PC): a GitHub token that approves releases, sealed on this PC under a 9-dot pattern
+  (fine-grained, this repository only; five wrong patterns wipe it). Groundwork for releasing Helm and tools from
+  Helm with one pattern per batch (docs/deploy.md).
+- Tool SDK 1.4: `IReleaseGate` for the Deploy tool. A batch shows what changed in its workflows, then takes the
+  pattern, and approves only the runs it names. In developer mode it only reaches a test repository.
+
 ## [0.110.0] - 2026-12-09
 
 ### Fixed

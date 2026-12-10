@@ -16,6 +16,9 @@ public interface IToolPlatform
 
     /// <summary>Makes a web view for a page; null when the device cannot show one.</summary>
     Func<ToolWebPage, Control>? WebView { get; }
+
+    /// <summary>Releasing from Helm (SDK 1.4, the Deploy tool only); null on a device that does not release.</summary>
+    ToolReleaseGates? Releases => null;
 }
 
 /// <summary>The platform's side of <see cref="IToolWindows"/>.</summary>

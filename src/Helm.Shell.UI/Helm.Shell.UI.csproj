@@ -21,4 +21,8 @@
     <AvaloniaResource Include="..\Helm.App\Assets\helm.png" Link="Assets\helm.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Ui.Tests" />
+  </ItemGroup>
+
 </Project>
