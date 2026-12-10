@@ -10,7 +10,7 @@ namespace Helm.Shell.Windows.Deploy;
 
 /// <summary>
 /// This PC's release gates: Helm's repository, and a test repository for the Deploy tool in developer mode (set in
-/// General → Phát hành; none until set). Their files are under settings/deploy (DPAPI, not synced).
+/// General → Releases; none until set). Their files are under settings/deploy (DPAPI, not synced).
 /// </summary>
 public sealed class ReleaseGates
 {

@@ -95,7 +95,7 @@ public sealed class DeployViewTests
         var (screen, view) = DeployDemo.Build(DeployStage.Batch);
         var window = Show(screen);
         var texts = view.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-        Assert.Contains("Duyệt lô 3 mục?", texts);
+        Assert.Contains("Approve batch · 3 items", texts);
         Assert.Contains("Helm v0.111.0", texts);
         Assert.Contains("Flow 0.2.0 · preview", texts);
         Assert.Contains("Workflow đã đổi từ lần duyệt trước. Đọc kỹ trước khi vẽ:", texts);

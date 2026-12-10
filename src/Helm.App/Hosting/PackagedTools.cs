@@ -23,7 +23,7 @@ internal static class PackagedTools
         var logger = new SerilogLoggerFactory(Serilog.Log.Logger).CreateLogger("Helm.ToolHost");
         services.AddSingleton<WindowsToolShell>();
         services.AddSingleton<ToolWindowHost>();
-        // Releasing from Helm (General → Phát hành; SDK 1.4 IReleaseGate for the Deploy tool).
+        // Releasing from Helm (General → Releases; SDK 1.4 IReleaseGate for the Deploy tool).
         services.AddSingleton<Helm.Shell.Windows.Deploy.ReleaseGates>();
         services.AddSingleton<Helm.General.IGeneralPackagesPart, GeneralPackagesPart>();
         // Home and General show a packaged tool with its own icon (the built-in ones have theirs in Helm.ToolIcons).

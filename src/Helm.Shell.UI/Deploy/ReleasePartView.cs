@@ -4,7 +4,7 @@ using Helm.Core.Ui;
 namespace Helm.Deploy.Ui;
 
 /// <summary>
-/// General → Phát hành: what the part is for, then one token card per gate (the real repository; the test repository
+/// General → Releases: what the part is for, then one token card per gate (the real repository; the test repository
 /// for a Deploy tool in developer mode).
 /// </summary>
 public sealed class ReleasePartView : UserControl

@@ -6,7 +6,7 @@ using Helm.General;
 namespace Helm.Shell.Windows.Deploy;
 
 /// <summary>
-/// General → Phát hành on Windows: the real repository's token card, then the test repository (a field to name it, and
+/// General → Releases on Windows: the real repository's token card, then the test repository (a field to name it, and
 /// its own token card once named) for the Deploy tool in developer mode.
 /// </summary>
 internal static class ReleasePart
@@ -33,17 +33,17 @@ internal static class ReleasePart
         };
     }
 
-    private static string Summary(ReleaseGates gates) => gates.Real.IsConfigured ? "Đã đặt token" : "Chưa đặt token";
+    private static string Summary(ReleaseGates gates) => gates.Real.IsConfigured ? "Token set" : "No token";
 
     private static void Fill(ContentControl host, ReleaseGates gates) =>
         host.Content = gates.Sandbox is { } sandbox ? new ReleaseSetupView(new ReleaseSetupModel(sandbox), gates.Guard) : null;
 
     private static Control Sandbox(ReleaseGates gates, ContentControl _)
     {
-        var box = new TextBox { Classes = { "glass" }, Watermark = "owner/repo-thu", Text = gates.Sandbox?.Repository ?? "" };
-        Avalonia.Automation.AutomationProperties.SetName(box, "Repo thử");
+        var box = new TextBox { Classes = { "glass" }, Watermark = "owner/name", Text = gates.Sandbox?.Repository ?? "" };
+        Avalonia.Automation.AutomationProperties.SetName(box, "Test repository");
         var message = new TextBlock { Classes = { "muted" }, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-        var save = new Button { Classes = { "ghost" }, Content = "Dùng repo này", HorizontalContentAlignment = HorizontalAlignment.Center };
+        var save = new Button { Classes = { "ghost" }, Content = "Use this repository", HorizontalContentAlignment = HorizontalAlignment.Center };
         save.Click += (_, _) =>
         {
             var problem = gates.SetSandbox(box.Text ?? "");
@@ -62,7 +62,7 @@ internal static class ReleasePart
                 Spacing = 10,
                 Children =
                 {
-                    new TextBlock { Classes = { "head" }, Text = "Repo thử cho chế độ dev" },
+                    new TextBlock { Classes = { "head" }, Text = "Test repository" },
                     new TextBlock
                     {
                         Classes = { "muted" }, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap,

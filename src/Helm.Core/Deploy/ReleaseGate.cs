@@ -99,9 +99,9 @@ public sealed class ReleaseGate(ReleaseTokenStore store, WorkflowApprovals appro
             case UnlockOutcome.Waiting:
                 return new ReleasePromptAnswer(opened.Outcome, $"Sai nhiều lần: đợi tới {opened.WaitUntil!.Value.ToLocalTime():HH:mm:ss}. Còn {opened.TriesLeft} lần.");
             case UnlockOutcome.Wiped:
-                return new ReleasePromptAnswer(opened.Outcome, "Sai 5 lần: token đã bị xoá. Dán lại token trong General → Phát hành.");
+                return new ReleasePromptAnswer(opened.Outcome, "Sai 5 lần: token đã bị xoá. Dán lại token trong General → Releases.");
             case UnlockOutcome.Missing:
-                return new ReleasePromptAnswer(opened.Outcome, "Chưa có token. Đặt trong General → Phát hành.");
+                return new ReleasePromptAnswer(opened.Outcome, "Chưa có token. Đặt trong General → Releases.");
         }
         var client = new GitHubActionsClient(http(), Repository, opened.Token);
         try

@@ -6,7 +6,7 @@
              x:Class="Helm.Deploy.Ui.ReleaseSetupView"
              x:DataType="d:ReleaseSetupModel">
 
-    <!-- One gate's token (General → Phát hành): set up, details, change the pattern, forget. -->
+    <!-- One gate's token (General → Releases): set up, details, change the pattern, forget. -->
     <Border Classes="glass" Padding="18,16">
         <StackPanel Spacing="12">
             <Grid ColumnDefinitions="*,Auto">
@@ -15,7 +15,7 @@
                     <TextBlock Classes="muted" FontSize="12" Text="{Binding Repository}" />
                 </StackPanel>
                 <Border Grid.Column="1" Classes="tag" VerticalAlignment="Top" IsVisible="{Binding IsReady}">
-                    <TextBlock Text="Đã khoá bằng hình" />
+                    <TextBlock Text="Locked" ToolTip.Tip="Token đã khoá bằng hình 9 chấm" />
                 </Border>
             </Grid>
 
@@ -23,13 +23,13 @@
             <StackPanel Spacing="12" IsVisible="{Binding IsReady}">
                 <TextBlock Classes="muted" Text="{Binding Details}" TextWrapping="Wrap" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Đổi hình"
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change pattern"
                             Command="{Binding StartChangeCommand}" />
                     <Button Grid.Column="1" Classes="ghost danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Command="{Binding ForgetCommand}" ToolTip.Tip="Xoá token khỏi máy này">
                         <Panel>
-                            <TextBlock Text="Xoá token" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmForget}" />
-                            <TextBlock Text="Bấm lần nữa để xoá" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmForget}" />
+                            <TextBlock Text="Remove token" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmForget}" />
+                            <TextBlock Text="Press again to remove" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmForget}" />
                         </Panel>
                     </Button>
                 </Grid>
@@ -48,7 +48,7 @@
             <StackPanel Spacing="8" IsVisible="{Binding ShowsGrid}">
                 <TextBlock Text="{Binding Step}" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
                 <core:PatternLock x:Name="Pattern" Width="220" Height="220" HorizontalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
-                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Huỷ đổi hình"
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel"
                         Command="{Binding CancelCommand}" IsVisible="{Binding IsChange}" />
             </StackPanel>
 

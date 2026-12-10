@@ -4,7 +4,7 @@ using Helm.Sdk.Releasing;
 namespace Helm.ToolHost;
 
 /// <summary>The platform's release gates (a PC): the real repository's and developer mode's test repository's.</summary>
-/// <param name="Sandbox">Null until a test repository is set (General → Phát hành).</param>
+/// <param name="Sandbox">Null until a test repository is set (General → Releases).</param>
 public sealed record ToolReleaseGates(ReleaseGate Real, Func<ReleaseGate?> Sandbox, Action OpenSettings);
 
 /// <summary>

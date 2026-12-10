@@ -15,7 +15,7 @@ public enum ReleaseSetupStage
 }
 
 /// <summary>
-/// General → Phát hành for one gate (the real repository, or the test repository of developer mode): set the token up
+/// General → Releases for one gate (the real repository, or the test repository of developer mode): set the token up
 /// behind a pattern, see when it expires, change the pattern, forget the token.
 /// </summary>
 public sealed partial class ReleaseSetupModel : ObservableObject
@@ -36,7 +36,7 @@ public sealed partial class ReleaseSetupModel : ObservableObject
 
     public bool Sandbox => _gate.Sandbox;
 
-    public string Heading => Sandbox ? "Repo thử (chế độ dev)" : "Token phát hành";
+    public string Heading => Sandbox ? "Test repository token" : "Release token";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsReady), nameof(IsChange), nameof(ShowsGrid))]

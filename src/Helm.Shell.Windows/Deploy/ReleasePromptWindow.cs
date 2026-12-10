@@ -31,7 +31,7 @@ internal sealed class ReleasePromptWindow
         _view = new ReleaseApprovalView(new ReleaseApprovalModel(request), guard) { Margin = new Thickness(ShadowSpace) };
         _window = new Window
         {
-            Title = request.Sandbox ? "Duyệt lô (repo thử)" : "Duyệt lô phát hành",
+            Title = request.Sandbox ? "Approve batch (test repository)" : "Approve release batch",
             Width = CardWidth + 2 * ShadowSpace,
             SizeToContent = SizeToContent.Height,
             CanResize = false,

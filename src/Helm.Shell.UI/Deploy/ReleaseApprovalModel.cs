@@ -12,7 +12,7 @@ public sealed class ReleaseApprovalLine(ReleasePromptLine line)
     {
         ReleaseItemKind.Helm => "Helm",
         ReleaseItemKind.ToolPublish => "Tool",
-        _ => "Lên stable",
+        _ => "Promote",
     };
 
     public string Detail => line.Item.Tag is { } tag
@@ -37,9 +37,9 @@ public sealed partial class ReleaseApprovalModel(ReleasePromptRequest request) :
 
     public IReadOnlyList<ReleaseApprovalLine> Lines { get; } = request.Lines.Select(l => new ReleaseApprovalLine(l)).ToList();
 
-    public string Eyebrow => (Request.Sandbox ? "PHÁT HÀNH · REPO THỬ · " : "PHÁT HÀNH · ") + Request.Plan.Repository.ToUpperInvariant();
+    public string Eyebrow => (Request.Sandbox ? "RELEASE · TEST REPO · " : "RELEASE · ") + Request.Plan.Repository.ToUpperInvariant();
 
-    public string Title => Request.Plan.Items.Count == 1 ? $"Duyệt {Request.Plan.Items[0].Title}?" : $"Duyệt lô {Request.Plan.Items.Count} mục?";
+    public string Title => Request.Plan.Items.Count == 1 ? $"Approve {Request.Plan.Items[0].Title}?" : $"Approve batch · {Request.Plan.Items.Count} items";
 
     public bool Sandbox => Request.Sandbox;
 

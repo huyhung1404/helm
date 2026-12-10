@@ -13,7 +13,7 @@ a reviewer. Helm's `release.yml` waits at its start; `tool-release.yml` waits af
 | Pattern rules, sealed token, Actions client, batch session, workflow diff | `src/Helm.Core/Deploy/` | P0 ✅ |
 | `PatternLock` (the 9-dot grid, drawn by itself, no automation peer) | `src/Helm.Ui/Ui/PatternLock.cs` | P0 ✅ |
 | Injected-mouse guard (`IHandInputGuard`, Windows: LLMHF_INJECTED) | `Helm.Ui/Ui/HandInputGuard.cs`, `Helm.Ui.Windows/InjectedMouseGuard.cs` | P0 ✅ |
-| Batch prompt, General → Phát hành | `src/Helm.Shell.UI/Deploy/`, `src/Helm.Shell.Windows/Deploy/` | P0 ✅ |
+| Batch prompt, General → Releases | `src/Helm.Shell.UI/Deploy/`, `src/Helm.Shell.Windows/Deploy/` | P0 ✅ |
 | SDK 1.4 `IReleaseGate` / `IReleaseBatch` (tool `deploy` only) | `src/Helm.Sdk/Releasing/`, `src/Helm.ToolHost/ToolReleaseGate.cs` | P0 ✅ |
 | Deploy tool: batches, floating progress bar (move, shrink to a ring), checks before and after | `tools/Deploy/` | P1 |
 | Versions page: Helm releases, tools preview/stable, promote, yank (`tool-yank.yml`), log | `tools/Deploy/` | P2 |
@@ -63,7 +63,7 @@ through WM_POINTER and is not checked this way.
 ## Developer mode
 
 A Deploy tool running in developer mode (a build from source) gets the gate of the **test repository**, never the
-real one (`ToolInstance`: `development ? Sandbox : Real`). Set it up in General → Phát hành → "Repo thử": a
+real one (`ToolInstance`: `development ? Sandbox : Real`). Set it up in General → Releases → "Test repository": a
 repository of Hùng's with an environment `release` that requires him as reviewer, plus its own token. It can never be
 Helm's own repository.
 
@@ -71,10 +71,10 @@ Helm's own repository.
 
 1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: only
    huyhung1404/helm. Permissions: Actions **Read and write**, Deployments **Read and write**. Expiry: 90 days.
-2. Helm → General → Phát hành: paste the token, draw a new pattern, then draw it again. Helm checks the token with
+2. Helm → General → Releases: paste the token, draw a new pattern, then draw it again. Helm checks the token with
    GitHub before sealing it.
 3. (For developing Deploy) create a test repository with a `release` environment that requires you as reviewer, a
-   copy of the three workflows, and a token for that repository only. Then set it under "Repo thử".
+   copy of the three workflows, and a token for that repository only. Then set it under "Test repository".
 
 ## Tests
 

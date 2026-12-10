@@ -185,11 +185,11 @@ public sealed partial class GeneralViewModel : ObservableObject
     /// <summary>The release part's content (a PC: the token behind the 9-dot pattern), or null where Helm does not release.</summary>
     public object? ReleaseContent { get; private set; }
 
-    /// <summary>Adds "Phát hành" (releases), before Help, showing <paramref name="content"/>.</summary>
+    /// <summary>Adds "Releases", before Help, showing <paramref name="content"/>.</summary>
     public void AttachRelease(object content)
     {
         ReleaseContent = content;
-        if (Sections.All(s => s.Id != "release")) Sections.Insert(Sections.Count - 1, new GeneralSection("release", "Phát hành", Symbol.Rocket));
+        if (Sections.All(s => s.Id != "release")) Sections.Insert(Sections.Count - 1, new GeneralSection("release", "Releases", Symbol.Rocket));
         OnPropertyChanged(nameof(ReleaseContent));
     }
 

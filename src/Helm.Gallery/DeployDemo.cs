@@ -14,14 +14,14 @@ internal enum DeployStage
     Batch,
     /// <summary>One item, its workflow approved before and unchanged.</summary>
     Single,
-    /// <summary>General → Phát hành with no token yet.</summary>
+    /// <summary>General → Releases with no token yet.</summary>
     Setup,
-    /// <summary>General → Phát hành with a token sealed.</summary>
+    /// <summary>General → Releases with a token sealed.</summary>
     Ready,
 }
 
 /// <summary>
-/// Releasing from Helm: the batch prompt (the real view ReleasePromptWindow shows) and General → Phát hành, with fake
+/// Releasing from Helm: the batch prompt (the real view ReleasePromptWindow shows) and General → Releases, with fake
 /// data and no network. The pattern that opens the demo batch: <see cref="Pattern"/> (a Z turned on its side).
 /// </summary>
 internal static class DeployDemo
@@ -69,7 +69,7 @@ internal static class DeployDemo
         return new ReleasePromptRequest(plan, lines, sandbox: false, (dots, _) => Task.FromResult(answer(dots)));
     }
 
-    /// <summary>General → Phát hành over the backdrop.</summary>
+    /// <summary>General → Releases over the backdrop.</summary>
     private static Control Setup(DeployStage stage)
     {
         var dir = Path.Combine(Path.GetTempPath(), "helm-gallery-deploy", stage.ToString());

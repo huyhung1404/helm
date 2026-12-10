@@ -54,7 +54,7 @@ public interface IReleaseGate
     /// <summary>This device can show the pattern prompt (a PC).</summary>
     bool IsSupported { get; }
 
-    /// <summary>A token is set up (General → Phát hành).</summary>
+    /// <summary>A token is set up (General → Releases).</summary>
     bool IsConfigured { get; }
 
     /// <summary>"owner/name" the batches go to.</summary>
@@ -63,7 +63,7 @@ public interface IReleaseGate
     /// <summary>The test repository (Deploy in developer mode).</summary>
     bool IsSandbox { get; }
 
-    /// <summary>Opens General → Phát hành.</summary>
+    /// <summary>Opens General → Releases.</summary>
     void OpenSettings();
 
     /// <summary>Shows the batch and waits for the pattern: the open batch, or null when cancelled or not set up.</summary>
