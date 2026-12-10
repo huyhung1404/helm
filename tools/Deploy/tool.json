@@ -1,6 +1,7 @@
 {
   "id": "deploy",
   "version": "0.1.0",
+  "channel": "stable",
   "platforms": ["windows"],
   "windows": "Helm.Tools.Deploy/Helm.Tools.Deploy.csproj",
   "tests": "Helm.Tools.Deploy.Tests/Helm.Tools.Deploy.Tests.csproj"
