@@ -51,6 +51,19 @@ public sealed class ReviewBook(Func<DateTimeOffset> now, IReviewItemSink? sink =
         Changed?.Invoke();
     }
 
+    /// <summary>An item as another device saved it: added, or put in place of this device's copy (no history merge).</summary>
+    public void Put(ReviewItem item)
+    {
+        var at = _items.FindIndex(i => i.Id == item.Id);
+        if (at >= 0) _items[at] = item;
+        else _items.Add(item);
+        sink?.Save(item);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Something outside the items changed (their files arrived): views redraw.</summary>
+    public void Refresh() => Changed?.Invoke();
+
     public void Touch(string id) => Update(id, i => i with { TouchedAt = now() }, notify: false);
 
     /// <summary>Hùng's replies to the item's questions, sent together, and his note for Claude (optional).</summary>

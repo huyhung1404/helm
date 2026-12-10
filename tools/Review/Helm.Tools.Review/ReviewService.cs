@@ -49,7 +49,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
     private DateTimeOffset _lastSweep;
 
     public ReviewService(IToolContext context, IToolStorage storage, IToolNavigation navigation, IToolWindows windows, IToolWebView web,
-        ReviewHolder holder, ILogger<ReviewService>? log = null, ReviewInboxRoot? inboxRoot = null)
+        ReviewHolder holder, ILogger<ReviewService>? log = null, ReviewInboxRoot? inboxRoot = null, IToolBlobs? blobs = null)
     {
         _shell = context.Shell;
         _windows = windows;
@@ -95,6 +95,12 @@ public sealed class ReviewService : IToolBackground, IDisposable
         Model.Answered += OnAnswered;
         navigation.Requested += id => Model.Open(id);
         Model.IsAwaited = item => item.Source is { } source && _awaited.TryGetValue(source, out var count) && count > 0;
+        // Saved items sync (P1.5) where Helm has a blob store; a phone or test without one keeps them on the device.
+        if (blobs is not null)
+        {
+            Sync = new ReviewSync(context.Data, blobs, Book, Disk, _shell, log);
+            Model.Opened += Sync.Opened;
+        }
         holder.Service = this;
     }
 
@@ -135,8 +141,12 @@ public sealed class ReviewService : IToolBackground, IDisposable
         Inboxes.FirstOrDefault(i => item.Inbox is { } root && string.Equals(Path.GetFullPath(i.Root), Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
         ?? Inbox;
 
+    /// <summary>Saved items between devices; null without a blob store.</summary>
+    public ReviewSync? Sync { get; }
+
     public Task StartAsync(CancellationToken ct)
     {
+        if (Sync is { } sync) _shell.Post(sync.Start);
         foreach (var inbox in Inboxes)
         {
             Directory.CreateDirectory(inbox.Root);
@@ -165,7 +175,11 @@ public sealed class ReviewService : IToolBackground, IDisposable
         return Task.CompletedTask;
     }
 
-    public void Dispose() => StopAsync();
+    public void Dispose()
+    {
+        StopAsync();
+        Sync?.Dispose();
+    }
 
     /// <summary>A .ready appeared: scan shortly (the writer may still be closing its files).</summary>
     private void Soon(string? name)
@@ -261,11 +275,16 @@ public sealed class ReviewService : IToolBackground, IDisposable
     /// <summary>Writes the book's changes to disk; a deleted item takes its answer file with it.</summary>
     private sealed class Sink(ReviewService service) : IReviewItemSink
     {
-        public void Save(ReviewItem item) => service.Disk.Save(item);
+        public void Save(ReviewItem item)
+        {
+            service.Disk.Save(item);
+            service.Sync?.Saved(item);
+        }
 
         public void Delete(ReviewItem item)
         {
             service.Disk.Delete(item);
+            service.Sync?.Deleted(item);
             service.InboxOf(item).DeleteAnswer(item);
         }
     }

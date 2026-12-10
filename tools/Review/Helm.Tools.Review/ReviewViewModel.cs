@@ -118,7 +118,11 @@ public sealed partial class ReviewViewModel : ObservableObject
         }
         foreach (var card in Temp.Concat(Saved)) card.IsSelected = card.Id == id;
         Current = new ItemModel(item, this);
+        Opened?.Invoke(id);
     }
+
+    /// <summary>An item was opened (a saved item from another device fetches its files then).</summary>
+    public event Action<string>? Opened;
 
     /// <summary>A new item came in (the inbox): it opens where Hùng chose, in front.</summary>
     public void Arrived(string id)

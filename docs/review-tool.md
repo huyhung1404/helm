@@ -287,7 +287,7 @@ A package may not ship native code, has no folder of its own and cannot sync fil
 |---|---|
 | **P0** | SDK 1.3 (the five additions), core release. **Built 2026-12-09** (docs/tool-packages.md, "SDK 1.3"); not released |
 | **P1** | **Built 2026-12-09** (see below). Review 0.1 (PC): inbox watcher + import (front matter, link checks, move), store, 7-day sweep, answer file, `review_wait`/`review_list`, the tab (report, pictures, viewer, HTML, text files, answer bar, Lưu/Đóng, Mở thư mục), Gallery, tests, the `helm-review` skill (draft on Skill Hub) |
-| **P1.5** | Saved items sync between PCs (`review.saved` + blobs), files downloaded on open |
+| **P1.5** | **Built 2026-12-10** (see below). Saved items sync between PCs (`review.saved` + blobs), files downloaded on open |
 | **P2** | A comment on a picture or a spot in it (goes back to Claude with the answer); two pictures side by side (before/after); plan approval step by step (✓/✗/note per step); more kinds: GIF/video, diff, CSV as a table |
 | **P3** | Phone: saved items readable on the phone; later, answering an open item from the phone (Claude continues on the PC) |
 
@@ -346,4 +346,20 @@ A developer build reads both inboxes (Hùng, 2026-12-10): `inbox` (real sessions
 would take but cannot while the developer build runs in its place) and `inbox-dev` (tests). Items keep the inbox they
 came from (`ReviewItem.Inbox`), so each answer file goes back beside its own folder. Their items live in the developer
 build's test data.
+
+## P1.5 as built (2026-12-10, develop)
+
+`ReviewSync` (tool project): a saved item is a record of `review.saved` (`SavedReview`: the item without device-local
+fields, and its files as `SavedReviewFile(path, size, ToolBlob)`), LastWriterWins, deletions guarded,
+`BlobReferences` = the files' blobs, so the record goes only after its files are uploaded and a blob no record names
+is collected. Pushed when an item becomes saved or a saved item changes (answers, a new round); a file already
+uploaded with the same path and size keeps its blob. Records from another device are put into the book (`Put`); their
+files download the first time the item is opened (`ReviewViewModel.Opened`), into the item's folder only (a path that
+leaves it is refused). A saved item deleted on one device leaves every device. Items saved before sync go out at start.
+Temporary items never sync. Only where Helm has a blob store (`IToolBlobs` registered); a developer build syncs nothing
+(its data is the fork).
+
+Not yet: a way to delete a saved item (Đóng only closes it: needs a UI, Gallery first); "Đang tải…" while files of a
+saved item from another device download (today the picture says it is missing until it arrives); the size question
+over 50 MB on Lưu; tried between two real PCs (needs a release: developer mode never syncs).
 
