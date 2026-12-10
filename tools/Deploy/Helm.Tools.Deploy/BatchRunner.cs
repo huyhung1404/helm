@@ -1,0 +1,398 @@
+using Helm.Sdk;
+using Helm.Sdk.Releasing;
+using Helm.Sdk.Shell;
+
+namespace Helm.Tools.Deploy;
+
+/// <summary>One item of the running batch and where it is.</summary>
+internal sealed class RunningItem(Candidate candidate, ReleaseLine line, string workflow)
+{
+    public Candidate Candidate { get; } = candidate;
+    public ReleaseLine Line { get; } = line;
+    public string Workflow { get; } = workflow;
+    public ItemPhase Phase { get; set; } = ItemPhase.Preparing;
+    public long? RunId { get; set; }
+    public RunView? Run { get; set; }
+    public IReadOnlyList<StepView> Steps { get; set; } = [];
+    public string? Note { get; set; }
+    public bool IsOver => Phase is ItemPhase.Done or ItemPhase.Failed or ItemPhase.Cancelled or ItemPhase.Refused;
+}
+
+/// <summary>
+/// Runs one batch at a time: the release commit (versions, CHANGELOG, tool.json), the pattern (Helm's prompt through
+/// <see cref="IReleaseGate"/>), tags and push, then follows each item's run and lets the batch approve it when it waits.
+/// A tool waits for Helm when both are in the batch. While the batch is open its token reads the runs (every 8 s);
+/// after it closed (all approved) public reads take over, every 90 s. Lives as long as the tool is on.
+/// </summary>
+public sealed class BatchRunner : IToolBackground
+{
+    private readonly TimeSpan Poll;
+    private readonly TimeSpan PublicPoll;
+
+    private readonly IReleaseGate _gate;
+    private readonly IToolShell _shell;
+    private readonly DeployStore _store;
+    private readonly PublicGitHub _github;
+    private CancellationTokenSource? _cts;
+    private IReleaseBatch? _batch;
+    private List<RunningItem> _items = [];
+    private DateTimeOffset _started;
+    private string _title = "";
+    private int _finishing;
+
+    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github) : this(gate, shell, store, github, null)
+    {
+    }
+
+    /// <param name="poll">How often runs are read while the batch is open (tests: a few ms); public reads wait 11 times as long.</param>
+    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github, TimeSpan? poll)
+    {
+        Poll = poll ?? TimeSpan.FromSeconds(8);
+        PublicPoll = poll is { } p ? p * 11 : TimeSpan.FromSeconds(90);
+        _gate = gate;
+        _shell = shell;
+        _store = store;
+        _github = github;
+    }
+
+    /// <summary>The batch shown on the page and in the overlay; null when none ran since the tool started.</summary>
+    public BatchModel? Current { get; private set; }
+
+    public bool IsRunning => _cts is not null;
+
+    /// <summary>Something changed (UI thread).</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>A batch just started: the page shows the overlay.</summary>
+    public event EventHandler? Started;
+
+    public Task StartAsync(CancellationToken ct) => Task.CompletedTask;
+
+    public Task StopAsync()
+    {
+        Stop(cancelRuns: false);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Starts a batch of <paramref name="picked"/>; what went wrong (Vietnamese), or null once it runs (or was cancelled: "").</summary>
+    public async Task<string?> StartAsync(IGit git, IReadOnlyList<CandidateRow> picked, CancellationToken ct = default)
+    {
+        if (IsRunning) return "Một lô đang chạy.";
+        if (picked.Count == 0) return "Chưa chọn gì.";
+        var repo = await new RepoReader(git).ReadAsync(fetch: true, ct).ConfigureAwait(false);
+        var helmPicked = picked.Any(p => p.Candidate.Kind == ItemKind.Helm);
+        var blocking = ReleasePlanner.Checks(repo, _gate.Repository, CiState.Green, _gate.IsConfigured, helmPicked).FirstOrDefault(c => c is { Ok: false, Blocking: true });
+        if (blocking is not null) return $"{blocking.Name}: {blocking.Detail}";
+
+        // 1. The release commit: every version in one commit.
+        var changed = new List<string>();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        foreach (var row in picked)
+        {
+            var c = row.Candidate;
+            if (c.Kind == ItemKind.Helm)
+            {
+                var props = Path.Combine(repo.Folder, ReleaseFiles.PropsFile);
+                var log = Path.Combine(repo.Folder, ReleaseFiles.ChangelogFile);
+                await File.WriteAllTextAsync(props, ReleaseFiles.SetHelmVersion(await File.ReadAllTextAsync(props, ct), c.To), ct);
+                var closed = ReleaseFiles.CloseUnreleased(await File.ReadAllTextAsync(log, ct), c.To, today);
+                if (closed is null) return "CHANGELOG không có mục [Unreleased].";
+                await File.WriteAllTextAsync(log, closed, ct);
+                changed.AddRange([ReleaseFiles.PropsFile, ReleaseFiles.ChangelogFile]);
+            }
+            else if (c.Kind == ItemKind.Tool && repo.Tools.FirstOrDefault(t => t.Id == c.Key) is { } tool)
+            {
+                var file = Path.Combine(repo.Folder, tool.ToolJsonPath.Replace('/', Path.DirectorySeparatorChar));
+                await File.WriteAllTextAsync(file, ReleaseFiles.SetToolVersion(await File.ReadAllTextAsync(file, ct), c.To, row.Stable), ct);
+                changed.Add(tool.ToolJsonPath);
+            }
+        }
+        var committed = false;
+        if (changed.Count > 0)
+        {
+            var add = await git.RunAsync(ct, ["add", "--", .. changed]).ConfigureAwait(false);
+            var status = await git.RunAsync(ct, "diff", "--cached", "--quiet").ConfigureAwait(false);
+            if (!add.Ok) return "git add: " + add.Said;
+            if (status.ExitCode == 1)
+            {
+                var message = "chore: release " + string.Join(", ", picked.Where(p => p.Candidate.Kind != ItemKind.Promote).Select(p => Title(p.Candidate, p.Stable)));
+                var commit = await git.RunAsync(ct, "commit", "-m", message).ConfigureAwait(false);
+                if (!commit.Ok) return "git commit: " + commit.Said;
+                committed = true;
+            }
+        }
+        var sha = (await git.RunAsync(ct, "rev-parse", "HEAD").ConfigureAwait(false)).Text;
+
+        // 2. The lines Helm shows and approves.
+        var items = new List<RunningItem>();
+        foreach (var row in picked)
+        {
+            var c = row.Candidate;
+            var (kind, workflow, tag) = c.Kind switch
+            {
+                ItemKind.Helm => (ReleaseKind.Helm, "release.yml", "v" + c.To),
+                ItemKind.Tool => (ReleaseKind.ToolPublish, "tool-release.yml", $"tool/{c.Key}/v{c.To}"),
+                _ => (ReleaseKind.ToolPromote, "tool-promote.yml", (string?)null),
+            };
+            var text = await git.RunAsync(ct, "cat-file", "blob", $"{sha}:.github/workflows/{workflow}").ConfigureAwait(false);
+            if (!text.Ok) return await Undo($"Không đọc được .github/workflows/{workflow}: {text.Said}");
+            var id = c.Key.Split(':')[0];
+            var inputs = kind == ReleaseKind.ToolPromote ? new Dictionary<string, string> { ["id"] = id, ["version"] = c.To.Split(' ')[0] } : null;
+            items.Add(new RunningItem(c, new ReleaseLine(c.Key, kind, Title(c, row.Stable), tag, sha, text.Output, inputs), workflow));
+        }
+
+        // 3. The pattern.
+        IReleaseBatch? batch;
+        try
+        {
+            batch = await _gate.BeginAsync(items.Select(i => i.Line).ToList(), ct).ConfigureAwait(false);
+        }
+        catch (ArgumentException e)
+        {
+            return await Undo(e.Message);
+        }
+        if (batch is null) return await Undo("");
+
+        // 4. Tags and push: main, develop and the tags in one push.
+        var tags = items.Where(i => i.Line.Tag is not null).ToList();
+        foreach (var item in tags)
+        {
+            var tagged = await git.RunAsync(ct, "tag", "-a", item.Line.Tag!, "-m", item.Line.Title, sha).ConfigureAwait(false);
+            if (!tagged.Ok)
+            {
+                batch.Close();
+                return $"git tag {item.Line.Tag}: {tagged.Said}";
+            }
+        }
+        if (committed || tags.Count > 0)
+        {
+            string[] push = ["push", "origin", "HEAD:main", "HEAD:develop", .. tags.Select(t => t.Line.Tag!)];
+            var pushed = await git.RunAsync(ct, push).ConfigureAwait(false);
+            if (!pushed.Ok)
+            {
+                batch.Close();
+                return $"Đã tạo commit và tag trên máy nhưng push lỗi: {pushed.Said}. Tự push: git {string.Join(' ', push)}";
+            }
+        }
+
+        _batch = batch;
+        _items = items;
+        _started = DateTimeOffset.Now;
+        _title = items.Count == 1 ? items[0].Line.Title : $"Batch · {items.Count} items";
+        _finishing = 0;
+        _cts = new CancellationTokenSource();
+        foreach (var item in items) item.Phase = ItemPhase.Running;
+        Publish();
+        _shell.Post(() => Started?.Invoke(this, EventArgs.Empty));
+        _ = FollowAsync(_cts.Token);
+        return null;
+
+        async Task<string> Undo(string why)
+        {
+            // Back to before the batch: the release commit leaves, the files go back (the tree was clean).
+            if (committed) await git.RunAsync(CancellationToken.None, "reset", "--keep", "HEAD~1").ConfigureAwait(false);
+            else if (changed.Count > 0) await git.RunAsync(CancellationToken.None, ["checkout", "--", .. changed]).ConfigureAwait(false);
+            return why;
+        }
+    }
+
+    /// <summary>Stops the batch: no more approvals; runs still going are cancelled while the batch can.</summary>
+    public void Stop(bool cancelRuns = true)
+    {
+        var batch = _batch;
+        if (batch is not null && cancelRuns && batch.IsOpen)
+        {
+            foreach (var item in _items.Where(i => !i.IsOver && i.RunId is not null))
+            {
+                _ = batch.CancelAsync(item.Line.Key, item.RunId!.Value);
+                item.Phase = ItemPhase.Cancelled;
+            }
+        }
+        foreach (var item in _items.Where(i => !i.IsOver)) item.Phase = ItemPhase.Cancelled;
+        batch?.Close();
+        _cts?.Cancel();
+        Finish();
+    }
+
+    private async Task FollowAsync(CancellationToken ct)
+    {
+        var times = _store.Times();
+        // Promotions start now (their workflow runs on main).
+        foreach (var item in _items.Where(i => i.Line.Kind == ReleaseKind.ToolPromote))
+        {
+            try
+            {
+                await _batch!.DispatchAsync(item.Line.Key, ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                item.Phase = ItemPhase.Failed;
+                item.Note = "Không chạy được tool-promote.yml: " + e.Message;
+            }
+        }
+        while (!ct.IsCancellationRequested && _items.Any(i => !i.IsOver))
+        {
+            var open = _batch?.IsOpen == true;
+            foreach (var item in _items.Where(i => !i.IsOver))
+            {
+                try
+                {
+                    await StepAsync(item, open, times, ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    // A read failed (network, rate limit): try again next round.
+                    item.Note = "Chưa đọc được trạng thái: " + e.Message;
+                }
+            }
+            Publish();
+            try
+            {
+                await Task.Delay(open || _batch?.IsOpen == true ? Poll : PublicPoll, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+        _store.Save(times);
+        Finish();
+    }
+
+    private async Task StepAsync(RunningItem item, bool open, StepTimes times, CancellationToken ct)
+    {
+        if (item.Phase == ItemPhase.Checking)
+        {
+            item.Note = await CheckAsync(item, ct).ConfigureAwait(false);
+            item.Phase = item.Note is null ? ItemPhase.Done : ItemPhase.Failed;
+            return;
+        }
+        if (open)
+        {
+            var batch = _batch!;
+            if (await batch.FindRunAsync(item.Line.Key, ct).ConfigureAwait(false) is not { } run) return;
+            item.RunId = run.Id;
+            item.Run = new RunView(run.Id, run.Status, run.Conclusion, run.Url);
+            item.Steps = (await batch.StepsAsync(run.Id, ct).ConfigureAwait(false))
+                .Select(s => new StepView(s.Job, s.Name, s.Status, s.Conclusion, s.StartedAt, s.CompletedAt)).ToList();
+            if (run.Status == "waiting" && !batch.IsApproved(item.Line.Key))
+            {
+                var helm = _items.FirstOrDefault(i => i.Line.Kind == ReleaseKind.Helm);
+                if (item.Line.Kind != ReleaseKind.Helm && helm is not null && helm.Phase != ItemPhase.Done)
+                {
+                    item.Phase = ItemPhase.HeldForHelm;
+                    return;
+                }
+                var answer = await batch.TryApproveAsync(item.Line.Key, run.Id, ct).ConfigureAwait(false);
+                switch (answer.State)
+                {
+                    case ReleaseApproval.Approved:
+                        item.Phase = ItemPhase.Approved;
+                        item.Note = null;
+                        break;
+                    case ReleaseApproval.Refused:
+                        item.Phase = ItemPhase.Refused;
+                        item.Note = "Helm không tự duyệt: " + answer.Reason;
+                        break;
+                    case ReleaseApproval.Closed:
+                        item.Phase = ItemPhase.Failed;
+                        item.Note = "Lô đã đóng trước khi mục này được duyệt: tạo lô mới.";
+                        break;
+                }
+                return;
+            }
+            if (batch.IsApproved(item.Line.Key)) item.Phase = ItemPhase.Approved;
+        }
+        else if (item.RunId is { } id)
+        {
+            var (run, steps) = await _github.RunAsync(id, ct).ConfigureAwait(false);
+            item.Run = run;
+            item.Steps = steps;
+        }
+        else
+        {
+            item.Phase = ItemPhase.Failed;
+            item.Note = "Lô đã đóng trước khi thấy run của mục này.";
+            return;
+        }
+
+        if (item.Run is { Status: "completed" } done)
+        {
+            if (done.Conclusion == "success")
+            {
+                times.Learn(item.Workflow, item.Steps);
+                item.Phase = ItemPhase.Checking;
+            }
+            else
+            {
+                item.Phase = done.Conclusion == "cancelled" ? ItemPhase.Cancelled : ItemPhase.Failed;
+                item.Note = done.Conclusion == "cancelled" ? null : $"Run kết thúc: {done.Conclusion}. Mở run để xem bước lỗi.";
+            }
+        }
+    }
+
+    /// <summary>After a successful run: the release is really out (null), or why not.</summary>
+    private async Task<string?> CheckAsync(RunningItem item, CancellationToken ct)
+    {
+        try
+        {
+            switch (item.Line.Kind)
+            {
+                case ReleaseKind.Helm:
+                    return await _github.CheckHelmReleaseAsync(item.Line.Tag!, ct).ConfigureAwait(false);
+                default:
+                    var id = item.Line.Key.Split(':')[0];
+                    var version = item.Candidate.To.Split(' ')[0];
+                    var tool = (await _github.ToolsAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Id == id);
+                    var wantStable = item.Line.Kind == ReleaseKind.ToolPromote || item.Line.Title.EndsWith("stable", StringComparison.Ordinal);
+                    if (tool?.Preview != version && item.Line.Kind == ReleaseKind.ToolPublish) return $"tool-index.json chưa có {id} {version} (preview).";
+                    if (wantStable && tool?.Stable != version) return $"tool-index.json chưa có {id} {version} (stable).";
+                    return null;
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            return "Chưa kiểm tra được bản phát hành: " + e.Message;
+        }
+    }
+
+    private void Publish()
+    {
+        var times = _store.Times();
+        var now = DateTimeOffset.Now;
+        var progress = new BatchProgress(_title, _started, _items.Select(i => ItemTracker.Describe(i.Line.Key, i.Line.Title,
+            i.Candidate.Kind, i.Workflow, i.Phase, i.Run, i.Steps, times, now, i.Note)).ToList());
+        _shell.Post(() =>
+        {
+            if (Current is null) Current = new BatchModel(progress);
+            else Current.Update(progress);
+            Changed?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void Finish()
+    {
+        // IsRunning turns false last, once the log and the notification are done.
+        if (_cts is null || Interlocked.Exchange(ref _finishing, 1) == 1) return;
+        Publish();
+        var ok = _items.All(i => i.Phase == ItemPhase.Done);
+        var detail = string.Join(" · ", _items.Select(i => $"{i.Line.Title}: {(i.Phase == ItemPhase.Done ? "xong" : i.Phase.ToString())}"));
+        _store.Add(new HistoryEntry(_started, _title == "" ? "Batch" : _title + " (" + string.Join(", ", _items.Select(i => i.Line.Title)) + ")", ok,
+            detail, DateTimeOffset.Now - _started));
+        _batch?.Close();
+        _shell.Notify(ok ? "Deploy: lô đã xong" : "Deploy: lô có mục chưa xong", detail);
+        _cts = null;
+        _shell.Post(() => Changed?.Invoke(this, EventArgs.Empty));
+    }
+
+    private static string Title(Candidate c, bool stable) => c.Kind switch
+    {
+        ItemKind.Helm => "Helm v" + c.To,
+        ItemKind.Tool => $"{c.Title} {c.To}" + (stable ? " · stable" : " · preview"),
+        _ => $"{c.Title} {c.To.Split(' ')[0]} → stable",
+    };
+}

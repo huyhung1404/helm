@@ -157,6 +157,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Deploy.Core", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Deploy", "tools\Deploy\Helm.Tools.Deploy\Helm.Tools.Deploy.csproj", "{74F74BDC-D7CC-4CB5-8C26-8AAC01B36F9E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Deploy.Tests", "tools\Deploy\Helm.Tools.Deploy.Tests\Helm.Tools.Deploy.Tests.csproj", "{F4035285-D595-4E52-98A8-3C620B36DAB1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -1007,6 +1009,18 @@ Global
 		{74F74BDC-D7CC-4CB5-8C26-8AAC01B36F9E}.Release|x64.Build.0 = Release|Any CPU
 		{74F74BDC-D7CC-4CB5-8C26-8AAC01B36F9E}.Release|x86.ActiveCfg = Release|Any CPU
 		{74F74BDC-D7CC-4CB5-8C26-8AAC01B36F9E}.Release|x86.Build.0 = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|x64.Build.0 = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Debug|x86.Build.0 = Debug|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|x64.ActiveCfg = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|x64.Build.0 = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|x86.ActiveCfg = Release|Any CPU
+		{F4035285-D595-4E52-98A8-3C620B36DAB1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1082,5 +1096,6 @@ Global
 		{FDB429F2-D9F9-FBD6-61E8-6C2473B0A6C6} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{1C154208-3A11-4F19-9582-25093A7FC38C} = {FDB429F2-D9F9-FBD6-61E8-6C2473B0A6C6}
 		{74F74BDC-D7CC-4CB5-8C26-8AAC01B36F9E} = {FDB429F2-D9F9-FBD6-61E8-6C2473B0A6C6}
+		{F4035285-D595-4E52-98A8-3C620B36DAB1} = {FDB429F2-D9F9-FBD6-61E8-6C2473B0A6C6}
 	EndGlobalSection
 EndGlobal

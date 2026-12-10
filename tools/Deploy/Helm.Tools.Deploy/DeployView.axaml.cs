@@ -1,3 +1,4 @@
+using Avalonia.Platform.Storage;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -15,6 +16,18 @@ public partial class DeployView : UserControl
     {
         DataContext = model;
         InitializeComponent();
+        model.ChooseFolderRequested += async (_, _) => await ChooseFolderAsync();
+        // The real page reads the repository and GitHub when it opens.
+        if (model.IsLive) AttachedToVisualTree += (_, _) => _ = model.RefreshAsync();
+    }
+
+    private async Task ChooseFolderAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var picked = await storage.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Thư mục repo Helm", AllowMultiple = false });
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+        Model.RepoFolder = path;
+        await Model.SaveFolderCommand.ExecuteAsync(null);
     }
 
     private DeployViewModel Model => (DeployViewModel)DataContext!;

@@ -1,0 +1,116 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+namespace Helm.Tools.Deploy;
+
+/// <summary>
+/// What Deploy reads from GitHub without a token (the repository is public; 60 calls an hour, so it reads little):
+/// CI of a commit, Helm's releases, the tools index, a run after its batch closed.
+/// </summary>
+public sealed class PublicGitHub(HttpClient http, string repository)
+{
+    public string Repository { get; } = repository;
+
+    private async Task<JsonDocument> GetAsync(string url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Helm-Deploy", "1.0"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw new HttpRequestException($"GitHub {(int)response.StatusCode} cho {url}", null, response.StatusCode);
+        return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The CI workflow's state on a commit.</summary>
+    public async Task<CiState> CiAsync(string sha, CancellationToken ct = default)
+    {
+        using var doc = await GetAsync($"https://api.github.com/repos/{Repository}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=5", ct).ConfigureAwait(false);
+        var runs = doc.RootElement.GetProperty("workflow_runs").EnumerateArray().ToList();
+        if (runs.Count == 0) return CiState.Unknown;
+        if (runs.Any(r => r.GetProperty("status").GetString() != "completed")) return CiState.Running;
+        return runs.All(r => r.GetProperty("conclusion").GetString() == "success") ? CiState.Green : CiState.Red;
+    }
+
+    public async Task<IReadOnlyList<HelmRelease>> ReleasesAsync(CancellationToken ct = default)
+    {
+        using var doc = await GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=8", ct).ConfigureAwait(false);
+        var list = new List<HelmRelease>();
+        var latestSeen = false;
+        foreach (var r in doc.RootElement.EnumerateArray())
+        {
+            if (r.GetProperty("draft").GetBoolean()) continue;
+            var tag = r.GetProperty("tag_name").GetString() ?? "";
+            if (!tag.StartsWith('v')) continue;
+            var pre = r.GetProperty("prerelease").GetBoolean();
+            var latest = !pre && !latestSeen;
+            latestSeen |= latest;
+            var date = r.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String ? p.GetDateTimeOffset() : DateTimeOffset.MinValue;
+            list.Add(new HelmRelease(tag[1..], date, latest, FirstBullet(r.TryGetProperty("body", out var b) ? b.GetString() : null)));
+        }
+        return list;
+    }
+
+    /// <summary>Each tool's Windows versions in the signed index (read, not verified: Helm verifies before installing).</summary>
+    public async Task<IReadOnlyList<PublishedTool>> ToolsAsync(CancellationToken ct = default)
+    {
+        using var doc = await GetAsync($"https://raw.githubusercontent.com/{Repository}/tool-packages/tool-index.json", ct).ConfigureAwait(false);
+        var list = new List<PublishedTool>();
+        foreach (var tool in doc.RootElement.GetProperty("tools").EnumerateObject())
+        {
+            if (!tool.Value.TryGetProperty("windows", out var windows)) continue;
+            string? Version(string channel) => windows.TryGetProperty(channel, out var e) ? e.GetProperty("version").GetString() : null;
+            list.Add(new PublishedTool(tool.Name, Version("stable"), Version("preview")));
+        }
+        return list;
+    }
+
+    /// <summary>Helm's release for the tag is published with its Windows setup and both APKs, each with a digest; else why not.</summary>
+    public async Task<string?> CheckHelmReleaseAsync(string tag, CancellationToken ct = default)
+    {
+        using var doc = await GetAsync($"https://api.github.com/repos/{Repository}/releases/tags/{tag}", ct).ConfigureAwait(false);
+        if (doc.RootElement.GetProperty("draft").GetBoolean()) return "Bản phát hành vẫn là nháp.";
+        var assets = doc.RootElement.GetProperty("assets").EnumerateArray()
+            .ToDictionary(a => a.GetProperty("name").GetString()!, a => a.TryGetProperty("digest", out var d) ? d.GetString() : null);
+        foreach (var name in new[] { "Helm-win-Setup.exe", "Helm-android.apk" })
+        {
+            if (!assets.TryGetValue(name, out var digest)) return $"Thiếu {name}.";
+            if (digest is null || !digest.StartsWith("sha256:", StringComparison.Ordinal)) return $"{name} không có mã băm SHA-256.";
+        }
+        return null;
+    }
+
+    /// <summary>A run and its steps without a token (after the batch closed).</summary>
+    public async Task<(RunView Run, IReadOnlyList<StepView> Steps)> RunAsync(long id, CancellationToken ct = default)
+    {
+        using var run = await GetAsync($"https://api.github.com/repos/{Repository}/actions/runs/{id}", ct).ConfigureAwait(false);
+        using var jobs = await GetAsync($"https://api.github.com/repos/{Repository}/actions/runs/{id}/jobs?per_page=50", ct).ConfigureAwait(false);
+        var r = run.RootElement;
+        var view = new RunView(id, r.GetProperty("status").GetString()!, r.GetProperty("conclusion").GetString(), r.GetProperty("html_url").GetString()!);
+        return (view, Steps(jobs.RootElement));
+    }
+
+    internal static IReadOnlyList<StepView> Steps(JsonElement jobs)
+    {
+        var list = new List<StepView>();
+        foreach (var j in jobs.GetProperty("jobs").EnumerateArray())
+        {
+            var job = j.GetProperty("name").GetString()!;
+            if (!j.TryGetProperty("steps", out var steps) || steps.ValueKind != JsonValueKind.Array) continue;
+            foreach (var s in steps.EnumerateArray())
+                list.Add(new StepView(job, s.GetProperty("name").GetString()!, s.GetProperty("status").GetString()!, s.GetProperty("conclusion").GetString(),
+                    Time(s, "started_at"), Time(s, "completed_at")));
+        }
+        return list;
+    }
+
+    private static DateTimeOffset? Time(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetDateTimeOffset() : null;
+
+    private static string FirstBullet(string? body)
+    {
+        var line = (body ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("- ", StringComparison.Ordinal));
+        if (line is null) return "";
+        var text = line[2..].Replace("`", "");
+        return text.Length > 90 ? text[..90] + "…" : text;
+    }
+}

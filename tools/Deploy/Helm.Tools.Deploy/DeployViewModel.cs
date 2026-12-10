@@ -106,12 +106,14 @@ public sealed partial class BatchModel : ObservableObject
 
     public string Started => $"Started {Progress.StartedAt.ToLocalTime():HH:mm}";
 
+    public bool IsOver => Progress.IsOver;
+
     public void Update(BatchProgress progress)
     {
         Progress = progress;
         Rows.Clear();
         foreach (var item in progress.Items) Rows.Add(new ItemRow(item));
-        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started) })
+        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started), nameof(IsOver) })
             OnPropertyChanged(name);
     }
 }
@@ -219,6 +221,41 @@ public enum DeployTab
     History,
 }
 
+/// <summary>What the page shows after a refresh.</summary>
+/// <param name="Problem">Why nothing can be released now (no repository folder…); null when fine.</param>
+public sealed record DeployData(IReadOnlyList<Candidate> Candidates, IReadOnlyList<PreCheck> Checks, IReadOnlyList<HelmRelease> Releases,
+    IReadOnlyList<ToolVersions> Tools, IReadOnlyList<HistoryEntry> History, string? Problem);
+
+/// <summary>The real Deploy behind the page (the Gallery has none: its data is made up).</summary>
+public interface IDeployBackend
+{
+    string Repository { get; }
+
+    bool Sandbox { get; }
+
+    bool TokenSet { get; }
+
+    string? RepoFolder { get; set; }
+
+    BatchModel? Running { get; }
+
+    bool IsRunning { get; }
+
+    /// <summary>The running batch changed (UI thread).</summary>
+    event EventHandler? Changed;
+
+    Task<DeployData> LoadAsync(CancellationToken ct = default);
+
+    /// <summary>Starts a batch; what went wrong, "" when cancelled, null when it runs.</summary>
+    Task<string?> StartAsync(IReadOnlyList<CandidateRow> picked);
+
+    void Stop();
+
+    void ShowOverlay();
+
+    void OpenTokenSettings();
+}
+
 /// <summary>The Deploy page: the running batch and the next one, the versions out, the log.</summary>
 public sealed partial class DeployViewModel : ObservableObject
 {
@@ -232,7 +269,127 @@ public sealed partial class DeployViewModel : ObservableObject
         Tools = new(tools.Select(t => new ToolRow(t)));
         History = new(history.Select(h => new HistoryRow(h)));
         TokenSet = tokenSet;
-        foreach (var c in Candidates) c.PropertyChanged += (_, _) => OnPropertyChanged(nameof(StartText));
+        foreach (var c in Candidates) c.PropertyChanged += (_, _) => OnCandidateChanged();
+    }
+
+    /// <summary>The real page: empty until <see cref="RefreshCommand"/> has run.</summary>
+    public DeployViewModel(IDeployBackend backend) : this(backend.Running, [], [], [], [], [], backend.TokenSet)
+    {
+        Backend = backend;
+        _repoFolder = backend.RepoFolder ?? "";
+        backend.Changed += (_, _) =>
+        {
+            Running = backend.Running;
+            OnPropertyChanged(nameof(CanStart));
+            OnPropertyChanged(nameof(IsRunningNow));
+        };
+    }
+
+    public IDeployBackend? Backend { get; }
+
+    public bool IsLive => Backend is not null;
+
+    /// <summary>The repository folder (the real page).</summary>
+    [ObservableProperty]
+    private string _repoFolder = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    private string _message = "";
+
+    [ObservableProperty]
+    private bool _messageIsProblem;
+
+    public bool HasMessage => Message.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStart))]
+    private bool _isBusy;
+
+    /// <summary>Asking "stop the batch?" (a second press stops).</summary>
+    [ObservableProperty]
+    private bool _confirmStop;
+
+    public bool IsRunningNow => Backend?.IsRunning ?? HasRunning;
+
+    public bool ShowTokenButton => IsLive && !(Backend?.TokenSet ?? true);
+
+    public string RepositoryLine => Backend is { } b ? (b.Sandbox ? $"{b.Repository} · test repository (developer mode)" : b.Repository) : "";
+
+    /// <summary>Asks the view for a folder picker.</summary>
+    public event EventHandler? ChooseFolderRequested;
+
+    private void OnCandidateChanged()
+    {
+        OnPropertyChanged(nameof(StartText));
+        OnPropertyChanged(nameof(CanStart));
+    }
+
+    [RelayCommand]
+    public async Task RefreshAsync()
+    {
+        if (Backend is null || IsBusy) return;
+        IsBusy = true;
+        Say("Đang đọc repo và GitHub…", false);
+        try
+        {
+            var data = await Backend.LoadAsync();
+            Replace(Candidates, data.Candidates.Select(c => new CandidateRow(c)));
+            foreach (var c in Candidates) c.PropertyChanged += (_, _) => OnCandidateChanged();
+            Replace(Checks, data.Checks.Select(c => new CheckRow(c)));
+            Replace(Releases, data.Releases.Select(r => new ReleaseRow(r)));
+            Replace(Tools, data.Tools.Select(t => new ToolRow(t)));
+            Replace(History, data.History.Select(h => new HistoryRow(h)));
+            Say(data.Problem ?? (data.Candidates.Count == 0 ? "Không có gì mới để phát hành." : ""), data.Problem is not null);
+        }
+        catch (Exception e)
+        {
+            Say("Không đọc được: " + e.Message, true);
+        }
+        finally
+        {
+            IsBusy = false;
+            foreach (var name in new[] { nameof(HasCandidates), nameof(Blocked), nameof(CanStart), nameof(StartText), nameof(CountsLine), nameof(LatestHelm), nameof(ShowTokenButton) })
+                OnPropertyChanged(name);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveFolderAsync()
+    {
+        if (Backend is null) return;
+        Backend.RepoFolder = RepoFolder.Trim();
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private void ChooseFolder() => ChooseFolderRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void Stop()
+    {
+        if (!ConfirmStop)
+        {
+            ConfirmStop = true;
+            return;
+        }
+        ConfirmStop = false;
+        Backend?.Stop();
+    }
+
+    [RelayCommand]
+    private void OpenTokenSettings() => Backend?.OpenTokenSettings();
+
+    private void Say(string text, bool problem)
+    {
+        Message = text;
+        MessageIsProblem = problem;
+    }
+
+    private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
+    {
+        target.Clear();
+        foreach (var i in items) target.Add(i);
     }
 
     [ObservableProperty]
@@ -267,7 +424,7 @@ public sealed partial class DeployViewModel : ObservableObject
 
     public bool Blocked => Checks.Any(c => c.Blocks);
 
-    public bool CanStart => TokenSet && !Blocked && !HasRunning && Candidates.Any(c => c.IsSelected);
+    public bool CanStart => (Backend?.TokenSet ?? TokenSet) && !Blocked && !IsBusy && !IsRunningNow && Candidates.Any(c => c.IsSelected);
 
     public string StartText
     {
@@ -301,10 +458,40 @@ public sealed partial class DeployViewModel : ObservableObject
     public event EventHandler? OverlayRequested;
 
     [RelayCommand]
-    private void Start() => StartRequested?.Invoke(this, EventArgs.Empty);
+    private async Task StartAsync()
+    {
+        StartRequested?.Invoke(this, EventArgs.Empty);
+        if (Backend is null) return;
+        IsBusy = true;
+        Say("Đang tạo commit release, rồi Helm hỏi hình…", false);
+        string? problem;
+        try
+        {
+            problem = await Backend.StartAsync(Candidates.Where(c => c.IsSelected).ToList());
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        if (problem is null)
+        {
+            Say("Lô đang chạy. Helm tự duyệt từng mục khi run của nó chờ duyệt.", false);
+            Running = Backend.Running;
+            OnPropertyChanged(nameof(IsRunningNow));
+            OnPropertyChanged(nameof(CanStart));
+        }
+        else
+        {
+            Say(problem.Length == 0 ? "Đã huỷ: không có gì được đẩy lên." : problem, problem.Length > 0);
+        }
+    }
 
     [RelayCommand]
-    private void ShowOverlay() => OverlayRequested?.Invoke(this, EventArgs.Empty);
+    private void ShowOverlay()
+    {
+        OverlayRequested?.Invoke(this, EventArgs.Empty);
+        Backend?.ShowOverlay();
+    }
 }
 
 public enum OverlayCorner
@@ -330,6 +517,11 @@ public sealed partial class DeployOverlayModel(BatchModel batch) : ObservableObj
     public event EventHandler<OverlayCorner>? MoveRequested;
 
     public event EventHandler? OpenPageRequested;
+
+    public event EventHandler? CloseRequested;
+
+    [RelayCommand]
+    private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void Toggle() => IsCollapsed = !IsCollapsed;

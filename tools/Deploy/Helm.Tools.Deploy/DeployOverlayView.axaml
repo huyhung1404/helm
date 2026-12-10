@@ -63,6 +63,10 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
+                        <Button Classes="chip mini" ToolTip.Tip="Close" AutomationProperties.Name="Close" IsVisible="{Binding IsOver}"
+                                Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).CloseCommand}">
+                            <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+                        </Button>
                         <Button Classes="chip mini" ToolTip.Tip="Collapse" AutomationProperties.Name="Collapse"
                                 Command="{Binding $parent[UserControl].((d:DeployOverlayModel)DataContext).ToggleCommand}">
                             <ic:SymbolIcon Symbol="ArrowMinimize" FontSize="14" />

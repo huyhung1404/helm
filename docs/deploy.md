@@ -15,7 +15,7 @@ a reviewer. Helm's `release.yml` waits at its start; `tool-release.yml` waits af
 | Injected-mouse guard (`IHandInputGuard`, Windows: LLMHF_INJECTED) | `Helm.Ui/Ui/HandInputGuard.cs`, `Helm.Ui.Windows/InjectedMouseGuard.cs` | P0 ✅ |
 | Batch prompt, General → Releases | `src/Helm.Shell.UI/Deploy/`, `src/Helm.Shell.Windows/Deploy/` | P0 ✅ |
 | SDK 1.4 `IReleaseGate` / `IReleaseBatch` (tool `deploy` only) | `src/Helm.Sdk/Releasing/`, `src/Helm.ToolHost/ToolReleaseGate.cs` | P0 ✅ |
-| Deploy tool: batches, floating progress bar (move, shrink to a ring), checks before and after | `tools/Deploy/` | P1 |
+| Deploy tool: batches, floating progress bar (move, shrink to a ring), checks before and after | `tools/Deploy/` | P1 ✅ (not yet run against GitHub) |
 | Versions page: Helm releases, tools preview/stable, promote, yank (`tool-yank.yml`), log | `tools/Deploy/` | P2 |
 | MCP: `deploy_status`, `deploy_versions`, `deploy_log`, `deploy_prepare` (never approves) | `tools/Deploy/` | P3 |
 
@@ -88,3 +88,47 @@ Gallery: Deploy · Batch prompt / One item / General · token setup / General ·
 
 **Not yet tested against GitHub** (P0 has no caller until P1's Deploy tool): approving with a real token on the test
 repository is the first P1 check.
+
+## P1 as built (2026-12-10, `feat/deploy`)
+
+`tools/Deploy` is a tool package (Windows, SDK 1.4). It needs no new Helm release.
+
+- **Repository folder** (setting, default `C:\Project\Helm`). Before anything else it runs `git fetch --tags origin`,
+  then reads with git: the branch, a clean tree, `origin/main` and `origin/develop`, the latest `v*` tag,
+  CHANGELOG's `[Unreleased]` bullets, and for each `tools/*/tool.json` its last `tool/<id>/v*` tag and the commits in
+  its folder since that tag (`RepoReader`).
+- **Candidates** (`ReleasePlanner`):
+  - Helm when `[Unreleased]` has bullets (next minor version);
+  - each Windows tool with commits since its tag (next patch, or `tool.json`'s version when it is newer or was never
+    released);
+  - each tool whose preview in `tool-index.json` is newer than its stable version (a promotion).
+- **Checks**: Repository (origin is the gate's repository), On main (and a clean tree), Up to date (HEAD =
+  origin/main = origin/develop), CI green on HEAD (public API), Changelog, Token. A failed check blocks the batch,
+  except CI still running or not found, which only warns.
+- **A batch** (`BatchRunner`):
+  1. Fetches and checks again.
+  2. Makes **one** release commit with every change: `Directory.Build.props`, `[Unreleased]` → `[x.y.z] - date`, and
+     each `tool.json` (version, plus `"channel": "stable"` when "Also stable" is ticked).
+  3. Asks Helm for the pattern (`IReleaseGate.BeginAsync`, which shows the workflow file at that commit).
+  4. Tags (annotated) and runs `git push origin HEAD:main HEAD:develop <tags>` with the user's git credentials. If the
+     pattern is cancelled, the commit is undone (`reset --keep`).
+  5. Starts promotions (`DispatchAsync`), then reads each run every 8 s through the batch and approves it when it
+     waits. **A tool is held until Helm is published** when both are in the batch.
+  6. Once the batch is closed (everything approved), it reads without a token every 90 s.
+  7. Checks the result: Helm's release is published with `Helm-win-Setup.exe` and `Helm-android.apk`, each with a
+     SHA-256 digest; the tool index lists the version.
+  8. Writes the log (`history.json`) and learns how long each step takes (`step-times.json`) to estimate the time
+     left and to flag a step as Slow when it takes more than twice as long as usual.
+- **Overlay** (`OverlayHost`): an Avalonia window of the tool. It is topmost, not activated when shown, and not in the
+  taskbar. It is placed at the bottom right the first time, then where it was left (and moved back if that monitor is
+  gone). It moves by dragging or with the ⋯ menu (a corner), opens and collapses with a double click, and shows Close
+  once the batch is over. It closes when the tool stops (`OverlayLifetime`).
+- **Tests** (`tools/Deploy/Helm.Tools.Deploy.Tests`, 14): release files, the planner and its checks, progress (time
+  left, Slow), reading this repository, and whole batches against a real git repository whose origin is a local bare
+  repository, with GitHub and the gate faked:
+  - commit, tags and push reach main and develop;
+  - the tool is approved only after Helm is done;
+  - every item ends Done, with a log entry and a notification;
+  - cancelling the pattern leaves the repository as it was;
+  - a stale main is refused before anything changes.
+- **Not yet done**: a run against GitHub (the test repository first), and MCP (P3).

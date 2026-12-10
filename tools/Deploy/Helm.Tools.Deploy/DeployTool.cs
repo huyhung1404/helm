@@ -1,4 +1,5 @@
 using Helm.Sdk;
+using Helm.Sdk.Releasing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Helm.Tools.Deploy;
@@ -15,10 +16,27 @@ public sealed class DeployTool : IHelmTool
             + "M7 12 L4 15.5 L4 18 L7 16.5 Z M17 12 L20 15.5 L20 18 L17 16.5 Z M9.5 17 L14.5 17 L12 22 Z",
         Color: "#F97316");
 
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+
     public void ConfigureServices(IServiceCollection services, IToolContext context)
     {
-        // P1 wires the real batches (IReleaseGate, git); the page shows the demo data until then.
-        services.AddTransient(_ => DeployDemo.Page(DeployDemoStage.Running));
+        var settings = context.Settings.Get<DeploySettings>("deploy");
+        services.AddSingleton(settings);
+        services.AddSingleton(sp => new DeployStore(sp.GetRequiredService<Helm.Sdk.Data.IToolStorage>().Directory));
+        // GitHub's public reads go to the gate's repository: the test repository in developer mode.
+        services.AddSingleton(sp => new PublicGitHub(Http, sp.GetRequiredService<IReleaseGate>().Repository));
+        services.AddToolBackground<BatchRunner>();
+        services.AddSingleton(sp => new OverlayHost(sp.GetRequiredService<BatchRunner>(), settings, () => context.Shell.OpenTool(Info.Id)));
+        services.AddToolBackground<OverlayLifetime>();
+        services.AddSingleton<IDeployBackend>(sp =>
+        {
+            var backend = new DeployBackend(sp.GetRequiredService<IReleaseGate>(), sp.GetRequiredService<BatchRunner>(), sp.GetRequiredService<PublicGitHub>(),
+                sp.GetRequiredService<DeployStore>(), settings, sp.GetRequiredService<OverlayHost>());
+            var runner = sp.GetRequiredService<BatchRunner>();
+            runner.Started += (_, _) => sp.GetRequiredService<OverlayHost>().Show();
+            return backend;
+        });
+        services.AddTransient(sp => new DeployViewModel(sp.GetRequiredService<IDeployBackend>()));
         services.AddToolPage<DeployView>();
     }
 }
