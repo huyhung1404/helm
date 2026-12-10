@@ -15,7 +15,8 @@ public sealed class ReviewSettings
 }
 
 /// <summary>Another inbox than the user's (tests).</summary>
-public sealed record ReviewInboxRoot(string Path);
+/// <param name="Dev">A developer build's second inbox (default: only <paramref name="Path"/>).</param>
+public sealed record ReviewInboxRoot(string Path, string? Dev = null);
 
 /// <summary>The running service, for the MCP tools (made by the tool's services when the tool starts).</summary>
 public sealed class ReviewHolder
@@ -28,7 +29,8 @@ public sealed class ReviewHolder
 /// inbox (a file watcher, and a scan every 30 s in case the watcher misses one), imports each finished folder off the UI
 /// thread, then shows it where Hùng chose (the Review tab, or a window of its own). His answers go back as
 /// &lt;item&gt;.answer.md beside the inbox folder. Temporary items untouched for 7 days are deleted at start and every
-/// six hours. In developer mode it uses its test data's folder and a separate inbox ("inbox-dev").
+/// six hours. In developer mode it keeps its items in its test data's folder and reads both the real inbox and
+/// "inbox-dev" (each answer goes back to the inbox its item came from).
 /// </summary>
 public sealed class ReviewService : IToolBackground, IDisposable
 {
@@ -41,7 +43,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
     private readonly IToolSettingsStore<ReviewSettings> _settings;
     private readonly ILogger? _log;
     private readonly SemaphoreSlim _scanning = new(1, 1);
-    private FileSystemWatcher? _watcher;
+    private readonly List<FileSystemWatcher> _watchers = [];
     private Timer? _scanTimer;
     private Timer? _soon;
     private DateTimeOffset _lastSweep;
@@ -55,9 +57,14 @@ public sealed class ReviewService : IToolBackground, IDisposable
         _log = log;
         _settings = context.Settings.Get<ReviewSettings>("review");
         Disk = new ReviewDisk(storage.Directory);
-        var inbox = inboxRoot?.Path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".helm", "review",
-            context.IsDevelopment ? "inbox-dev" : "inbox");
-        Inbox = new ReviewInbox(inbox, Disk, ElevatedFileAccess.Create(), () => DateTimeOffset.Now);
+        // A developer build reads the real inbox too (Hùng, 2026-12-10): while it runs in place of the installed Review,
+        // real sessions' reports must still show up somewhere. They land in the developer build's test data.
+        var review = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".helm", "review");
+        var access = ElevatedFileAccess.Create();
+        var roots = inboxRoot is not null ? (context.IsDevelopment && inboxRoot.Dev is { } dev ? [inboxRoot.Path, dev] : [inboxRoot.Path])
+            : context.IsDevelopment ? [Path.Combine(review, "inbox"), Path.Combine(review, "inbox-dev")]
+            : new[] { Path.Combine(review, "inbox") };
+        Inboxes = roots.Select(r => new ReviewInbox(r, Disk, access, () => DateTimeOffset.Now)).ToList();
         Book = new ReviewBook(() => DateTimeOffset.Now, new Sink(this));
         Book.Load(Disk.Load(p => _log?.LogWarning("Review item not read: {Problem}", p)));
         _lastSweep = DateTimeOffset.Now;
@@ -113,30 +120,44 @@ public sealed class ReviewService : IToolBackground, IDisposable
 
     public ReviewBook Book { get; }
     public ReviewDisk Disk { get; }
-    public ReviewInbox Inbox { get; }
+    /// <summary>The inboxes read: the real one; in developer mode also inbox-dev.</summary>
+    public IReadOnlyList<ReviewInbox> Inboxes { get; }
+
+    /// <summary>The real inbox (the one agents write to).</summary>
+    public ReviewInbox Inbox => Inboxes[0];
+
     public ReviewViewModel Model { get; }
 
     private static string WindowKey(string id) => "item-" + id;
 
+    /// <summary>The inbox an item came from: its answer goes back there.</summary>
+    private ReviewInbox InboxOf(ReviewItem item) =>
+        Inboxes.FirstOrDefault(i => item.Inbox is { } root && string.Equals(Path.GetFullPath(i.Root), Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase))
+        ?? Inbox;
+
     public Task StartAsync(CancellationToken ct)
     {
-        Directory.CreateDirectory(Inbox.Root);
-        _watcher = new FileSystemWatcher(Inbox.Root)
+        foreach (var inbox in Inboxes)
         {
-            IncludeSubdirectories = true,
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
-            EnableRaisingEvents = true,
-        };
-        _watcher.Created += (_, e) => Soon(e.Name);
-        _watcher.Renamed += (_, e) => Soon(e.Name);
+            Directory.CreateDirectory(inbox.Root);
+            var watcher = new FileSystemWatcher(inbox.Root)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
+                EnableRaisingEvents = true,
+            };
+            watcher.Created += (_, e) => Soon(e.Name);
+            watcher.Renamed += (_, e) => Soon(e.Name);
+            _watchers.Add(watcher);
+        }
         _scanTimer = new Timer(_ => _ = ScanAsync(), null, TimeSpan.FromSeconds(1), ScanEvery);
         return Task.CompletedTask;
     }
 
     public Task StopAsync()
     {
-        _watcher?.Dispose();
-        _watcher = null;
+        foreach (var watcher in _watchers) watcher.Dispose();
+        _watchers.Clear();
         _scanTimer?.Dispose();
         _scanTimer = null;
         _soon?.Dispose();
@@ -160,15 +181,15 @@ public sealed class ReviewService : IToolBackground, IDisposable
         if (!await _scanning.WaitAsync(0).ConfigureAwait(false)) return;
         try
         {
-            foreach (var folder in Inbox.ReadyFolders())
+            foreach (var (inbox, folder) in Inboxes.SelectMany(i => i.ReadyFolders().Select(f => (i, f))))
             {
-                var (source, _) = Inbox.SourceOf(folder);
+                var (source, _) = inbox.SourceOf(folder);
                 // The existing item of the same folder is looked up on the UI thread, where the book lives.
                 var existing = await OnUi(() => Book.FromSource(source)).ConfigureAwait(false);
                 ReviewImport import;
                 try
                 {
-                    import = Inbox.Import(folder, _ => existing);
+                    import = inbox.Import(folder, _ => existing);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -202,7 +223,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
     private void Arrived(ReviewItem item)
     {
         Book.Show(item);
-        Inbox.DeleteAnswer(item);
+        InboxOf(item).DeleteAnswer(item);
         Model.Arrived(item.Id);
     }
 
@@ -211,7 +232,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
         if (Book.Get(id) is not { } item) return;
         try
         {
-            Inbox.WriteAnswer(item);
+            InboxOf(item).WriteAnswer(item);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -245,7 +266,7 @@ public sealed class ReviewService : IToolBackground, IDisposable
         public void Delete(ReviewItem item)
         {
             service.Disk.Delete(item);
-            service.Inbox.DeleteAnswer(item);
+            service.InboxOf(item).DeleteAnswer(item);
         }
     }
 }

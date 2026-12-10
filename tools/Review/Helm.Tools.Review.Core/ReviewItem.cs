@@ -66,6 +66,9 @@ public sealed record ReviewItem
     /// <summary>The inbox folder it came from ("&lt;project&gt;/&lt;folder&gt;"): the same folder again is a new round of this item.</summary>
     public string? Source { get; init; }
 
+    /// <summary>The inbox folder it came from (a developer build reads two): its answer is written there.</summary>
+    public string? Inbox { get; init; }
+
     /// <summary>The last time Hùng opened or answered it; the 7-day sweep counts from here.</summary>
     public DateTimeOffset TouchedAt { get; init; }
 

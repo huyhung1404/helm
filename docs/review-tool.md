@@ -342,3 +342,8 @@ are still moved); in the text the path reads as the file's name; a fetched file 
 (it becomes `file-<name>`). The skill gains the trigger and a "files only" way: the message stays in the chat, its paths
 replaced by names, and an item with only the files goes to Review.
 
+A developer build reads both inboxes (Hùng, 2026-12-10): `inbox` (real sessions' reports, which the installed Review
+would take but cannot while the developer build runs in its place) and `inbox-dev` (tests). Items keep the inbox they
+came from (`ReviewItem.Inbox`), so each answer file goes back beside its own folder. Their items live in the developer
+build's test data.
+

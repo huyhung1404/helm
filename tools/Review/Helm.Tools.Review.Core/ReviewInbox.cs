@@ -112,7 +112,7 @@ public sealed class ReviewInbox(string root, ReviewDisk disk, IReviewFileAccess 
             .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
             .Select(f => new ReviewFile(f.Name, f.Length))
             .ToList();
-        var item = ReviewFolder.Read(id, project, now(), report, questions, files) with { Source = source, Notes = problems };
+        var item = ReviewFolder.Read(id, project, now(), report, questions, files) with { Source = source, Notes = problems, Inbox = Root };
         if (old is not null && string.IsNullOrWhiteSpace(item.Body)) item = item with { Body = old.Body };
         return new ReviewImport(item, problems);
     }

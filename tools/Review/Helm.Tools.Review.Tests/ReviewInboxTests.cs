@@ -300,6 +300,41 @@ public sealed class ReviewServiceTests : IDisposable
         Assert.Contains("QDC/fix", list);
     }
 
+    [AvaloniaFact]
+    public async Task A_developer_build_reads_the_real_inbox_too_and_answers_where_each_came_from()
+    {
+        var real = Path.Combine(_dir, "inbox");
+        var dev = Path.Combine(_dir, "inbox-dev");
+        var service = new ReviewService(new FakeContext(), new FakeStorage(Path.Combine(_dir, "store")), new FakeNavigation(), new FakeWindows(), new FakeWeb(),
+            new ReviewHolder(), inboxRoot: new ReviewInboxRoot(real, dev));
+        Assert.Equal(2, service.Inboxes.Count);
+
+        void Drop(string root, string name)
+        {
+            var folder = Path.Combine(root, "QDC", name);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "report.md"), $"---\ntitle: {name}\n---\nx");
+            File.WriteAllText(Path.Combine(folder, "questions.md"), "## Ok?\n- Có\n- Không\n");
+            File.WriteAllText(Path.Combine(folder, ".ready"), "");
+        }
+        Drop(real, "from-a-real-session");
+        Drop(dev, "from-a-test");
+        await service.ScanAsync();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["from-a-real-session", "from-a-test"], service.Book.Items.Select(i => i.Title).Order());
+        foreach (var title in new[] { "from-a-real-session", "from-a-test" })
+        {
+            service.Model.Open(service.Book.Items.Single(i => i.Title == title).Id);
+            var item = service.Model.Current!;
+            item.Questions[0].PickCommand.Execute(item.Questions[0].Choices[0]);
+            item.SendCommand.Execute(null);
+        }
+        Assert.True(File.Exists(Path.Combine(real, "QDC", "from-a-real-session.answer.md")));
+        Assert.True(File.Exists(Path.Combine(dev, "QDC", "from-a-test.answer.md")));
+        Assert.False(File.Exists(Path.Combine(real, "QDC", "from-a-test.answer.md")));
+    }
+
     private sealed class FakeContext : IToolContext
     {
         public ToolInfo Info { get; } = new ReviewTool().Info;
