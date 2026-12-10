@@ -31,8 +31,9 @@
   release. Built-in tools move to packages only when they are next worked on.
 - Something a tool needs that the SDK lacks goes into `Helm.Sdk` first, **add-only** (never change or remove a public
   member), in a core release.
-- Develop a tool in developer mode (General → Tools → Develop…: builds on save, reloads in place, works on a copy of
-  the tool's data that never syncs); never against real data.
+- Develop a tool in developer mode (General → Tools → Develop…, or over MCP `tool_dev_on(folder)` / `tool_dev_off(tool)`,
+  which Helm asks Anh for every time: builds on save, reloads in place, works on a copy of the tool's data that never
+  syncs); never against real data.
 - A package tool's folder has a `tool.json` (id, version, projects). Release it with the DEV band's Release… or a tag
   `tool/<id>/v<version>` (CI: `tool-release.yml`, approval in Actions, preview first; `tool-promote.yml` makes it
   stable). Packages and the index live on the branch `tool-packages` (CI writes it; releases are immutable). Never

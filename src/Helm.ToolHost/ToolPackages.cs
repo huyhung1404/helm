@@ -132,6 +132,8 @@ public static class ToolPackages
             services.AddSingleton(registry);
             services.AddSingleton(sp => new ToolDeveloper(registry, sp.GetRequiredService<ToolRuntime>(), sp.GetRequiredService<ToolForks>(),
                 sp.GetRequiredService<Updates.ToolUpdater>(), sp.GetRequiredService<ILoggerFactory>()));
+            // Developer mode over MCP: an agent turns it on for a source folder (the user is asked every time).
+            services.AddSingleton<IMcpToolProvider>(sp => new ToolDevMcpTools(sp.GetRequiredService<ToolDeveloper>(), catalog));
         }
         return catalog;
     }

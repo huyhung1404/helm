@@ -471,3 +471,11 @@ The platform lends windows and web views through `IToolPlatform` (implemented by
 real WebView2 page from a tool in developer mode (comes with Review P1); Android was not built on this PC (no
 workload): CI builds it. Note: CI has no API-compat check of `Helm.Sdk` yet (§1 says it should).
 
+## Developer mode over MCP (2026-12-10)
+
+`ToolDevMcpTools` (registered where developer mode exists, a PC): `tools_list` (read: each tool's version, developer
+build, source, state, errors), `tool_dev_on(folder)`, `tool_dev_rebuild(tool)`, `tool_dev_off(tool)`. Turning it on
+builds and runs a folder's code inside Helm with Helm's rights, so its consent request is High danger and elevated:
+asked every time, even with "ask before every change" off and Helm not elevated, and never allowed for the session; the
+prompt shows the folder. Tests: tests/Helm.Tests/Tools/ToolDevMcpToolsTests.cs.
+
