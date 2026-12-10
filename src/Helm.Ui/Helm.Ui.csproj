@@ -25,4 +25,8 @@
     <ProjectReference Include="..\Helm.Shell\Helm.Shell.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Ui.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -402,6 +402,9 @@
                         <!-- MCP (a PC): the platform's own view of AI agents using Helm's tools -->
                         <ContentControl Content="{Binding McpContent}" IsVisible="{Binding IsMcp}" core:Motion.EnterOnShow="True" />
 
+                        <!-- RELEASES (a PC): the token that approves a batch, sealed under the 9-dot pattern -->
+                        <ContentControl Content="{Binding ReleaseContent}" IsVisible="{Binding IsRelease}" core:Motion.EnterOnShow="True" />
+
                         <!-- HELP & TROUBLESHOOTING -->
                         <StackPanel Spacing="14" IsVisible="{Binding IsHelp}" core:Motion.EnterOnShow="True">
                             <!-- For checking smoothness: Avalonia flashes what each frame draws again (RenderDebug). -->

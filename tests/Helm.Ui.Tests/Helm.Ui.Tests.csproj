@@ -61,6 +61,7 @@
     <Compile Include="..\..\src\Helm.Gallery\VocabDemo.cs" Link="VocabDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\WalletDemo.cs" Link="WalletDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\McpConsentDemo.cs" Link="McpConsentDemo.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\DeployDemo.cs" Link="DeployDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\QuickCaptureDemo.cs" Link="QuickCaptureDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\ShellDemo.cs" Link="ShellDemo.cs" />
   </ItemGroup>

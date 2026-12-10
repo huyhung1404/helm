@@ -4,6 +4,7 @@ using Helm.General;
 using Helm.Home;
 using Helm.Shell.BugReports;
 using Helm.Shell.Tabs;
+using Helm.Shell.Windows.Deploy;
 using Helm.Shell.Windows.Mcp;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,7 @@ public sealed class WindowsShellPages(IServiceProvider services)
     {
         var model = services.GetRequiredService<GeneralComposer>().Model;
         McpPart.Attach(model, services.GetRequiredService<McpViewModel>());
+        ReleasePart.Attach(model, services.GetRequiredService<ReleaseGates>());
         return new GeneralView(model);
     }
 }

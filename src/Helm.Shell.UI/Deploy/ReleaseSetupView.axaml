@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:d="using:Helm.Deploy.Ui"
+             x:Class="Helm.Deploy.Ui.ReleaseSetupView"
+             x:DataType="d:ReleaseSetupModel">
+
+    <!-- One gate's token (General → Releases): set up, details, change the pattern, forget. -->
+    <Border Classes="glass" Padding="18,16">
+        <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="{Binding Heading}" />
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Repository}" />
+                </StackPanel>
+                <Border Grid.Column="1" Classes="tag" VerticalAlignment="Top" IsVisible="{Binding IsReady}">
+                    <TextBlock Text="Locked" ToolTip.Tip="Token đã khoá bằng hình 9 chấm" />
+                </Border>
+            </Grid>
+
+            <!-- Ready: details and actions -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsReady}">
+                <TextBlock Classes="muted" Text="{Binding Details}" TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change pattern"
+                            Command="{Binding StartChangeCommand}" />
+                    <Button Grid.Column="1" Classes="ghost danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding ForgetCommand}" ToolTip.Tip="Xoá token khỏi máy này">
+                        <Panel>
+                            <TextBlock Text="Remove token" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmForget}" />
+                            <TextBlock Text="Press again to remove" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmForget}" />
+                        </Panel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+
+            <!-- Setup: the token -->
+            <StackPanel Spacing="8" IsVisible="{Binding IsSetup}">
+                <TextBlock Classes="eyebrow" Text="TOKEN" />
+                <TextBox x:Name="TokenBox" Classes="glass" PasswordChar="•" Text="{Binding Token}" Watermark="github_pat_… (fine-grained, chỉ repo này)"
+                         AutomationProperties.Name="Token" />
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="GitHub → Settings → Developer settings → Fine-grained tokens → Generate. Repository access: chỉ repo trên. Quyền: Actions đọc và ghi, Deployments đọc và ghi (Metadata tự có). KHÔNG cấp Contents. Hết hạn: 90 ngày." />
+            </StackPanel>
+
+            <!-- Setup or change: the grid -->
+            <StackPanel Spacing="8" IsVisible="{Binding ShowsGrid}">
+                <TextBlock Text="{Binding Step}" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
+                <core:PatternLock x:Name="Pattern" Width="220" Height="220" HorizontalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel"
+                        Command="{Binding CancelCommand}" IsVisible="{Binding IsChange}" />
+            </StackPanel>
+
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Classes.late="{Binding MessageIsProblem}" Classes.muted="{Binding !MessageIsProblem}" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -9,7 +9,7 @@ public static class SdkVersion
     public const int Major = 1;
 
     /// <summary>Raised by one each time the SDK gains something.</summary>
-    public const int Minor = 3;
+    public const int Minor = 4;
 
     public static Version Current { get; } = new(Major, Minor);
 

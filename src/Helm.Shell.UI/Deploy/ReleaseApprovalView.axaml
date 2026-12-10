@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:d="using:Helm.Deploy.Ui"
+             x:Class="Helm.Deploy.Ui.ReleaseApprovalView"
+             x:DataType="d:ReleaseApprovalModel">
+
+    <!-- The one question of a batch ("lô"): what will be released, what changed in its workflows since Helm last
+         approved them, then the 9-dot grid. One correct pattern approves every item of the batch, each when its run
+         waits for a reviewer. Drawn by Helm itself (core), never by the tool that asked. -->
+    <UserControl.Styles>
+        <Style Selector="Border.item">
+            <Setter Property="Background" Value="{DynamicResource HelmGlass}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.item.changed">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmCaution}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Border.tag">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="Card" Classes="sheet" CornerRadius="20" ClipToBounds="True">
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="24,22,24,0">
+                <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource HelmGlassHover}" BorderBrush="{DynamicResource HelmGlassStroke}"
+                        BorderThickness="1" VerticalAlignment="Top" Margin="0,2,14,0">
+                    <ic:SymbolIcon Symbol="Rocket" FontSize="20" Foreground="{DynamicResource HelmEyebrow}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Classes="eyebrow" Text="{Binding Eyebrow}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button x:Name="CloseButton" Grid.Column="2" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top"
+                        AutomationProperties.Name="Cancel" ToolTip.Tip="Cancel (Esc)">
+                    <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+                </Button>
+            </Grid>
+
+            <!-- The grid and what it says -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="24,6,24,22" Spacing="10">
+                <Border Classes="infobar warning" Padding="12,10" CornerRadius="10" IsVisible="{Binding Sandbox}">
+                    <TextBlock Text="Chế độ dev: lô này chạy trên repo thử, không đụng bản phát hành thật." TextWrapping="Wrap" />
+                </Border>
+                <core:PatternLock x:Name="Pattern" HorizontalAlignment="Center" Width="230" Height="230"
+                                  HideTrail="{Binding #HideTrail.IsChecked}" />
+                <TextBlock x:Name="MessageText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MinHeight="20"
+                           Text="{Binding Message}" Classes.late="{Binding MessageIsProblem}" Classes.muted="{Binding !MessageIsProblem}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Text="Vẽ một lần: Helm tự duyệt từng mục khi run của nó chờ duyệt. Lô đóng khi xong, khi Anh dừng, hoặc sau 2 giờ." />
+                    <CheckBox x:Name="HideTrail" Grid.Column="1" Margin="12,0,0,0" Content="Hide trail" ToolTip.Tip="Chỉ chấm vừa chạm sáng lên, không hiện đường nối" />
+                </Grid>
+            </StackPanel>
+
+            <ScrollViewer Margin="0,12,0,0" Padding="24,0,24,8" MaxHeight="360" HorizontalScrollBarVisibility="Disabled" core:ScrollFade.Enabled="True">
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="d:ReleaseApprovalLine">
+                            <Border Classes="item" Classes.changed="{Binding WorkflowChanged}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <Border Grid.Column="1" Classes="tag" Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding Kind}" FontSize="12" Classes="muted" />
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                    <TextBlock FontSize="12" Text="{Binding WorkflowNote}" TextWrapping="Wrap"
+                                               Classes.late="{Binding WorkflowChanged}" Classes.muted="{Binding !WorkflowChanged}" />
+                                    <Border IsVisible="{Binding WorkflowChanged}" Background="{DynamicResource HelmGlassHover}" CornerRadius="8" Padding="8,6">
+                                        <SelectableTextBlock Text="{Binding Diff}" FontFamily="Cascadia Mono, Consolas, Courier New, monospace" FontSize="11.5"
+                                                             TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

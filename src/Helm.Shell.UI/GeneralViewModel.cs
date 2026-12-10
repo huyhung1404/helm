@@ -182,6 +182,17 @@ public sealed partial class GeneralViewModel : ObservableObject
         OnPropertyChanged(nameof(McpContent));
     }
 
+    /// <summary>The release part's content (a PC: the token behind the 9-dot pattern), or null where Helm does not release.</summary>
+    public object? ReleaseContent { get; private set; }
+
+    /// <summary>Adds "Releases", before Help, showing <paramref name="content"/>.</summary>
+    public void AttachRelease(object content)
+    {
+        ReleaseContent = content;
+        if (Sections.All(s => s.Id != "release")) Sections.Insert(Sections.Count - 1, new GeneralSection("release", "Releases", Symbol.Rocket));
+        OnPropertyChanged(nameof(ReleaseContent));
+    }
+
     /// <summary>
     /// Below the tools: the tool packages on this device (versions, problems, rollback), the platform's view from
     /// <see cref="IGeneralPackagesPart"/>; null when no tool is a package.
@@ -286,6 +297,8 @@ public sealed partial class GeneralViewModel : ObservableObject
 
     public bool IsMcp => Selected.Id == "mcp";
 
+    public bool IsRelease => Selected.Id == "release";
+
     public bool HasJobs => Jobs.Count > 0;
 
     public string SortLabel => GroupByCategory ? "By category" : "A–Z";
@@ -296,7 +309,7 @@ public sealed partial class GeneralViewModel : ObservableObject
     {
         if (oldValue is not null) oldValue.IsSelected = false;
         newValue.IsSelected = true;
-        foreach (var name in new[] { nameof(IsTools), nameof(IsSync), nameof(IsUpdates), nameof(IsAppearance), nameof(IsBackground), nameof(IsHelp), nameof(IsMcp) })
+        foreach (var name in new[] { nameof(IsTools), nameof(IsSync), nameof(IsUpdates), nameof(IsAppearance), nameof(IsBackground), nameof(IsHelp), nameof(IsMcp), nameof(IsRelease) })
             OnPropertyChanged(name);
     }
 
