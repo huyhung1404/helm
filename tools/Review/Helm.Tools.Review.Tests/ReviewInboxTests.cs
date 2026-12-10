@@ -187,6 +187,52 @@ public sealed class ReviewInboxTests : IDisposable
     }
 
     [Fact]
+    public void Documents_named_by_full_path_come_in_copied_as_tabs()
+    {
+        // An agent's own work files (a todo list in its scratchpad): copied, never taken away from it.
+        var scratch = Path.Combine(_dir, "claude", "McpShots", "scratchpad");
+        Directory.CreateDirectory(scratch);
+        var tags = Path.Combine(scratch, "tags.txt");
+        var todo = Path.Combine(scratch, "todo.txt");
+        File.WriteAllText(tags, "TC_IAP_01: IAP");
+        File.WriteAllText(todo, "1. TC_Race_01");
+        var folder = Item("QDC", "cases", $"""
+            Danh sách mã case theo từng loại và bảng gắn loại nằm ở:
+
+            {tags}
+            {todo}
+
+            Không phải file: report.md, UIUnmaskCutout.mat, C:\nowhere\gone.txt
+            """);
+
+        var import = Inbox().Import(folder, _ => null);
+
+        var item = import.Item!;
+        Assert.Equal(["tags.txt", "todo.txt"], item.Files.Select(f => f.Name));
+        Assert.All(item.Files, f => Assert.Equal(ReviewFileKind.Text, f.Kind));
+        Assert.True(File.Exists(tags));
+        Assert.True(File.Exists(todo));
+        Assert.Equal(["Không thấy file C:\\nowhere\\gone.txt."], import.Problems);
+        Assert.Equal("1. TC_Race_01", File.ReadAllText(Path.Combine(Disk.FolderOf(item.Id), "todo.txt")));
+
+        // In the report the paths read as the files' names.
+        var text = string.Concat(ReviewMarkdown.Parse(item.Body).OfType<MdParagraph>().SelectMany(p => p.Spans).Select(s => s.Text));
+        Assert.Contains("tags.txt todo.txt", text);
+        Assert.DoesNotContain(scratch, text);
+    }
+
+    [Fact]
+    public void A_fetched_file_never_replaces_the_report()
+    {
+        var other = Path.Combine(_dir, "elsewhere", "report.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "another report");
+        var item = Inbox().Import(Item("P", "i", $"Xem {other}"), _ => null).Item!;
+        Assert.Equal("file-report.md", Assert.Single(item.Files).Name);
+        Assert.Equal($"Xem {other}", item.Body);
+    }
+
+    [Fact]
     public void Temporary_folders_are_recognised()
     {
         Assert.True(ReviewInbox.IsTemporary(Path.Combine(Path.GetTempPath(), "a.png")));

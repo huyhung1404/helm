@@ -43,6 +43,20 @@ public static partial class ReviewMarkdown
     [GeneratedRegex(@"(?<![\w.])(?:[A-Za-z]:)?[^\s""'`()<>|*]*?[\w\-.]+\.(?:png|jpe?g|webp|gif|bmp)(?![\w])", RegexOptions.IgnoreCase)]
     private static partial Regex PicturePath();
 
+    /// <summary>
+    /// A document (text, log, table, page) named by its full path ("C:\...\todo.txt"): Helm brings it in as a tab of the
+    /// item. Only full paths: a bare "report.md" in a sentence is a word, not a file to fetch.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w.])[A-Za-z]:[\\/][^\s""'`()<>|*]*?[\w\-.]+\.(?:txt|log|md|json|csv|tsv|xml|ya?ml|diff|patch|html?)(?![\w])", RegexOptions.IgnoreCase)]
+    private static partial Regex DocumentPath();
+
+    /// <summary>Every document the text names by its full path, in order, once each.</summary>
+    public static IReadOnlyList<string> DocumentPaths(string text)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return DocumentPath().Matches(text).Select(m => m.Value).Where(seen.Add).ToList();
+    }
+
     /// <summary>A path's file name, whichever slash it uses (the item folder holds the copy under that name).</summary>
     public static string FileName(string path) => path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
 
@@ -70,7 +84,8 @@ public static partial class ReviewMarkdown
         var pending = new List<string>();
 
         // Pictures named in a line: the line keeps only their names; they are drawn after the block.
-        string Pictures(string line) => PicturePath().Replace(line, m =>
+        // A document named by its full path keeps only its name in the text (it is a tab of the item).
+        string Pictures(string line) => PicturePath().Replace(DocumentPath().Replace(line, m => FileName(m.Value)), m =>
         {
             var name = FileName(m.Value);
             if (shown.Add(name)) pending.Add(name);

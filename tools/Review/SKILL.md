@@ -1,6 +1,6 @@
 ---
 name: helm-review
-description: Shows Claude's results in Helm's Review tab instead of the chat. Use when a result has pictures, an HTML page, a long report, a plan to approve or a question for the user to decide. Triggers: "gửi lên Review", "xem trên Helm", "duyệt plan", "send to Review". Not for short plain answers.
+description: Shows Claude's results in Helm's Review tab instead of the chat. Use when a result has pictures, an HTML page, a long report, a plan to approve, a question for the user to decide, or names a file on this PC the user would have to open outside the chat (a path to a .txt, .log, .csv, .md…). Triggers: "gửi lên Review", "xem trên Helm", "duyệt plan", "send to Review". Not for short plain answers.
 ---
 
 # Helm Review
@@ -12,8 +12,18 @@ Source: `tools/Review/SKILL.md` in the Helm repo (changes with Review's reader, 
 On by itself, in every chat, when Helm's Review is installed on this PC (the folder `%USERPROFILE%/.helm/review/`
 exists; missing → report in the chat as usual).
 Goes to Review: a result with pictures, an HTML page, a long report, a plan to approve, a question the user must decide.
-Stays in the chat: short answers, plain progress notes, anything with no picture and nothing to decide.
+Also any reply that points the user at a file on this PC to open outside the chat (a full path to a .txt, .log, .csv,
+.tsv, .json, .md, .xml, .yaml, .diff or .html): the user should never have to copy a path into File Explorer.
+Stays in the chat: short answers, plain progress notes, anything with no picture, no file to open and nothing to decide.
 The user says "đừng gửi Review" / "tắt review" → the chat for the rest of this session, until "gửi lên Review".
+
+Two ways, pick one:
+- **Whole result** (pictures, a long report, decisions): everything goes to Review, the chat says only
+  `Đã đẩy lên Review.` (How, below).
+- **Files only**: the message reads well in the chat and only points at files (a summary with "the lists are in
+  C:\...\tags.txt and todo.txt"). Keep the whole message in the chat, its questions too, with each path replaced by the
+  file's name and "(trong Review)". Push an item with only the files: `report.md` = one line per file saying what it
+  holds, with the file's full path (Helm fetches it: it becomes a tab); no `questions.md`; `.ready`. Do not wait.
 
 ## How
 
@@ -45,7 +55,9 @@ The user says "đừng gửi Review" / "tắt review" → the chat for the rest 
    that may be left empty).
 
    Pictures: just write their paths in the sentence that talks about them. No markup, no copying, no moving: Helm
-   fetches them and draws them. Other files (a log, an existing .html) can be saved in the same folder.
+   fetches them and draws them. Documents the same way: their full path in the text (`C:\...\todo.txt`) and Helm copies
+   them in as tabs (pictures from a temporary folder are moved, documents are always copied: keep working with yours).
+   Other files can also be saved in the same folder.
 2. Write an empty `.ready` file in that folder, last.
 3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
 4. No `questions.md` → end the turn.

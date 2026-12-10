@@ -333,3 +333,12 @@ second round) / Saved / Close a temporary one / Empty. 8 tests (core + headless 
   items; Android (not built on this PC); the elevated path was not run elevated (the test Helm ran with
   `--no-elevate`). UI Automation does not see controls drawn after a native web view while the HTML tab is shown.
 
+## 0.1.2 (2026-12-10): files to open, not only pictures
+
+Hùng: a reply that names files he must open in File Explorer ("tags.txt, todo.txt in the scratchpad") is a reason for
+Review. The reader now brings in documents named by their **full path** (.txt .log .md .json .csv .tsv .xml .yaml
+.diff .patch .html) as tabs, always **copied** (the agent may still use its own file; pictures from temporary folders
+are still moved); in the text the path reads as the file's name; a fetched file never replaces report.md/questions.md
+(it becomes `file-<name>`). The skill gains the trigger and a "files only" way: the message stays in the chat, its paths
+replaced by names, and an item with only the files goes to Review.
+

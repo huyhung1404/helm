@@ -1,6 +1,6 @@
 {
   "id": "review",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "channel": "stable",
   "windows": "Helm.Tools.Review/Helm.Tools.Review.csproj",
   "android": "Helm.Tools.Review/Helm.Tools.Review.csproj",

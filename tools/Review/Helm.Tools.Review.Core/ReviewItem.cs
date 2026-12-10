@@ -21,7 +21,7 @@ public sealed record ReviewFile(string Name, long Size, string? Caption = null)
     {
         ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif" => ReviewFileKind.Picture,
         ".html" or ".htm" => ReviewFileKind.Html,
-        ".md" or ".txt" or ".log" or ".json" or ".csv" or ".xml" or ".yaml" or ".yml" or ".cs" or ".diff" => ReviewFileKind.Text,
+        ".md" or ".txt" or ".log" or ".json" or ".csv" or ".tsv" or ".xml" or ".yaml" or ".yml" or ".cs" or ".diff" or ".patch" => ReviewFileKind.Text,
         _ => ReviewFileKind.Other,
     };
 }

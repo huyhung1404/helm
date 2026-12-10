@@ -184,37 +184,50 @@ public sealed class ReviewInbox(string root, ReviewDisk disk, IReviewFileAccess 
         return null;
     }
 
-    /// <summary>Copies (or moves, from a temporary folder) the pictures the report names into the item folder.</summary>
+    /// <summary>
+    /// Brings in the files the report names: pictures (by path or by name beside one already found; moved out of a
+    /// temporary folder, copied otherwise) and documents named by their full path (always copied: the agent may still be
+    /// working with its own file, a todo list or a log).
+    /// </summary>
     private void Bring(string folder, string report, List<string> problems)
     {
         var seenFolders = new List<string>();
         var count = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count();
-        foreach (var named in ReviewMarkdown.PicturePaths(report))
+        var named = ReviewMarkdown.PicturePaths(report).Select(p => (Path: p, Picture: true))
+            .Concat(ReviewMarkdown.DocumentPaths(report).Select(p => (Path: p, Picture: false)));
+        foreach (var (path, picture) in named)
+            Bring(folder, path, picture, seenFolders, ref count, problems);
+    }
+
+    private void Bring(string folder, string named, bool picture, List<string> seenFolders, ref int count, List<string> problems)
+    {
+        var name = ReviewMarkdown.FileName(named);
+        // The item's own files keep their names: a fetched "report.md" would replace the report.
+        if (name is ReviewFolder.Report or ReviewFolder.Questions or ReviewDisk.ItemFile) name = "file-" + name;
+        if (name.Length == 0 || File.Exists(Path.Combine(folder, name))) return;
         {
-            var name = ReviewMarkdown.FileName(named);
-            if (name.Length == 0 || File.Exists(Path.Combine(folder, name))) continue;
             string? from = null;
             if (Path.IsPathFullyQualified(named)) from = Path.GetFullPath(named);
-            else if (!named.Contains('/') && !named.Contains('\\'))
+            else if (picture && !named.Contains('/') && !named.Contains('\\'))
                 from = seenFolders.Select(d => Path.Combine(d, name)).FirstOrDefault(File.Exists);
             if (from is null || !File.Exists(from))
             {
-                problems.Add($"Không thấy ảnh {named}.");
-                continue;
+                problems.Add(picture ? $"Không thấy ảnh {named}." : $"Không thấy file {named}.");
+                return;
             }
-            seenFolders.Add(Path.GetDirectoryName(from)!);
+            if (picture) seenFolders.Add(Path.GetDirectoryName(from)!);
             if (new FileInfo(from).Attributes.HasFlag(FileAttributes.ReparsePoint) || !access.CanRead(from))
             {
                 problems.Add($"Không được đọc {named}.");
-                continue;
+                return;
             }
             if (++count > MaxFiles || new FileInfo(from).Length > MaxBytes)
             {
                 problems.Add($"Bỏ {named}: quá giới hạn.");
-                continue;
+                return;
             }
             File.Copy(from, Path.Combine(folder, name));
-            if (_isTemporary(from) && access.CanDelete(from))
+            if (picture && _isTemporary(from) && access.CanDelete(from))
             {
                 try
                 {
