@@ -59,7 +59,8 @@ Two ways, pick one:
    them in as tabs (pictures from a temporary folder are moved, documents are always copied: keep working with yours).
    Other files can also be saved in the same folder.
 2. Write an empty `.ready` file in that folder, last.
-3. Say in the chat exactly: `Đã đẩy lên Review.` Nothing else.
+3. Whole result: say in the chat exactly `Đã đẩy lên Review.` Nothing else. (Files only: the message itself, as in
+   "When".)
 4. No `questions.md` → end the turn.
    With questions → wait for the answer: call Helm's MCP `review_wait(project, item = <folder>, timeout_s = 600)` again
    each time it says nothing yet, 30 minutes in all. The answer arrives → go on with it in the same turn.
