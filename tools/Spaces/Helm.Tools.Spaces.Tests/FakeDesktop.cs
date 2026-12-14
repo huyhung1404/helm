@@ -101,6 +101,20 @@ public sealed class FakeDesktop : IDesktop
         return true;
     }
 
+    /// <summary>Apps known to Windows' notification settings (by exe), and their stored setting.</summary>
+    public Dictionary<string, string> NotificationApps { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, int?> NotificationSettings { get; } = [];
+
+    public string? NotificationApp(WindowInfo window) => NotificationApps.GetValueOrDefault(window.Exe);
+
+    public int? NotificationSetting(string app) => NotificationSettings.GetValueOrDefault(app);
+
+    public void SetNotificationSetting(string app, int? value)
+    {
+        Log.Add($"notify {app}={value?.ToString() ?? "default"}");
+        NotificationSettings[app] = value;
+    }
+
     public void Close(nint handle)
     {
         Log.Add($"close {handle}");

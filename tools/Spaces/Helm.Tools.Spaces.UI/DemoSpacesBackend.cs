@@ -21,6 +21,8 @@ public sealed class DemoSpacesBackend : ISpacesBackend
 
     public string? Problem => null;
 
+    public bool MuteHidden { get; set; } = true;
+
     public int HiddenCount => _cards.Any(c => c.IsFocused) ? 9 : 0;
 
     public IReadOnlyList<SpaceCard> Cards() => _cards.OrderByDescending(c => c.IsFocused).ToList();

@@ -64,6 +64,15 @@ public partial class SpacesView : UserControl
         import.Click += async (_, _) => await ImportAsync();
         menu.Items.Add(export);
         menu.Items.Add(import);
+        menu.Items.Add(new Separator());
+        var mute = new MenuItem
+        {
+            Header = "Tắt thông báo của app đang bị ẩn",
+            ToggleType = MenuItemToggleType.CheckBox,
+            IsChecked = Model.Backend.MuteHidden,
+        };
+        mute.Click += (_, _) => Model.Backend.MuteHidden = !Model.Backend.MuteHidden;
+        menu.Items.Add(mute);
         menu.ShowAt(GearButton);
     }
 

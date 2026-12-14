@@ -58,6 +58,15 @@ public interface IDesktop
 
     /// <summary>Asks the window to close (as its close button would: the app may ask to save).</summary>
     void Close(nint handle);
+
+    /// <summary>The app's name in Windows' notification settings (its AppUserModelID); null when it has none there.</summary>
+    string? NotificationApp(WindowInfo window);
+
+    /// <summary>The app's "notifications on" setting as stored (null: never set, which means on; 0: off).</summary>
+    int? NotificationSetting(string app);
+
+    /// <summary>Stores the app's "notifications on" setting (null: removes it, back to Windows' default).</summary>
+    void SetNotificationSetting(string app, int? value);
 }
 
 /// <summary>The screens a layout was saved for, in words.</summary>
@@ -100,7 +109,13 @@ public sealed class SpacesLocalState
 
     /// <summary>Where each space's windows sat, per screen set: "&lt;screens&gt;|&lt;space&gt;".</summary>
     public Dictionary<string, SavedLayout> Layouts { get; set; } = [];
+
+    /// <summary>Apps whose notifications Spaces turned off, with the setting they had: put back after a crash too.</summary>
+    public List<MutedApp> Muted { get; set; } = [];
 }
+
+/// <param name="Before">The app's setting before Spaces turned it off (null: not set).</param>
+public sealed record MutedApp(string App, int? Before);
 
 /// <summary>A space's windows' places on one screen set: by rule id, or "h:&lt;handle&gt;" for a window kept only while open.</summary>
 public sealed class SavedLayout

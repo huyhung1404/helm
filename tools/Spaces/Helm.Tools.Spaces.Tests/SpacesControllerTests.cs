@@ -21,6 +21,9 @@ public sealed class SpacesControllerTests
         Hidden = [.. s.Hidden],
         Members = [.. s.Members],
         LastActive = new(s.LastActive),
+        Launches = new(s.Launches),
+        Layouts = new(s.Layouts),
+        Muted = [.. s.Muted],
     };
 
     private static WindowRule Code(string folder) => new(folder, AppKind.VsCode, "VS Code", folder, null);
@@ -347,4 +350,109 @@ public sealed class SpacesControllerTests
         Assert.NotNull(_desktop.Find(other));
         Assert.NotNull(c.LayoutSaved("a"));
     }
+
+    [Fact]
+    public void An_app_whose_windows_are_all_hidden_is_muted_until_one_shows()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, new WindowRule("s", AppKind.Other, "Slack", "x", null));
+        _desktop.NotificationApps["Slack.exe"] = "com.squirrel.slack.slack";
+        _desktop.NotificationApps["Code.exe"] = "Microsoft.VisualStudioCode";
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var slack = _desktop.Open("Slack.exe", "Slack");
+        var c = Start();
+        c.AddWindow("b", slack);
+
+        c.Focus("a");
+        Assert.Equal(0, _desktop.NotificationSettings["com.squirrel.slack.slack"]);
+        Assert.False(_desktop.NotificationSettings.ContainsKey("Microsoft.VisualStudioCode")); // on screen: left alone
+
+        c.Focus("b"); // Slack shows again: back as it was (never set)
+        Assert.Null(_desktop.NotificationSettings["com.squirrel.slack.slack"]);
+        c.Leave();
+        Assert.Null(_desktop.NotificationSettings["Microsoft.VisualStudioCode"]);
+    }
+
+    [Fact]
+    public void An_app_the_user_turned_off_is_left_off()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.NotificationApps["msedge.exe"] = "MSEdge";
+        _desktop.NotificationSettings["MSEdge"] = 0;
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        _desktop.Open("msedge.exe", "YouTube");
+        var c = Start();
+        c.Focus("a");
+        c.Leave();
+        Assert.Equal(0, _desktop.NotificationSettings["MSEdge"]);
+        Assert.DoesNotContain(_desktop.Log, l => l.StartsWith("notify MSEdge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void After_a_crash_muted_apps_are_turned_back_on()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.NotificationApps["msedge.exe"] = "MSEdge";
+        _desktop.NotificationSettings["MSEdge"] = 1;
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        _desktop.Open("msedge.exe", "YouTube");
+        var c = Start();
+        c.Focus("a");
+        Assert.Equal(0, _desktop.NotificationSettings["MSEdge"]);
+
+        Start(_saved); // Helm died while focused
+        Assert.Equal(1, _desktop.NotificationSettings["MSEdge"]);
+    }
+
+    [Fact]
+    public void Muting_can_be_turned_off()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.NotificationApps["msedge.exe"] = "MSEdge";
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        _desktop.Open("msedge.exe", "YouTube");
+        var c = Start();
+        c.Focus("a");
+        c.MuteHidden = false;
+        Assert.Null(_desktop.NotificationSettings["MSEdge"]);
+        Assert.Empty(c.MutedApps);
+    }
+
+    [Fact]
+    public void A_flash_counts_one_until_the_window_is_seen_and_a_title_gives_its_number()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, new WindowRule("s", AppKind.Other, "Slack", "x", null));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var slack = _desktop.Open("Slack.exe", "Slack");
+        var mail = _desktop.Open("msedge.exe", "(3) Inbox - Gmail");
+        var c = Start();
+        c.AddWindow("b", slack);
+        c.AddWindow("b", mail);
+        c.Focus("a");
+
+        c.WindowFlashed(slack);
+        c.WindowFlashed(slack); // flashing again is still one thing
+        var news = c.WindowsOf("b").ToDictionary(w => w.Handle);
+        Assert.Equal((1, NotificationSource.Flash), (news[slack].News, news[slack].Source));
+        Assert.Equal((3, NotificationSource.Title), (news[mail].News, news[mail].Source));
+
+        _desktop.Rename(slack, "Activity - Team - 12 new items - Slack");
+        c.WindowRenamed(slack);
+        Assert.Equal(12, c.WindowsOf("b").Single(w => w.Handle == slack).News);
+
+        _desktop.Rename(slack, "Slack");
+        c.WindowRenamed(slack);
+        c.WindowActivated(slack); // seen (this also switches to its space)
+        Assert.Equal(0, c.WindowsOf("b").Single(w => w.Handle == slack).News);
+    }
+
+    [Theory]
+    [InlineData("(3) Inbox - Gmail", 3)]
+    [InlineData("[12] Zalo", 12)]
+    [InlineData("Activity - iKame Global - 199 new items - Slack", 199)]
+    [InlineData("Messenger - 5 tin nhắn mới", 5)]
+    [InlineData("Release v0.112.0 - GitHub", 0)]
+    [InlineData("Unity 6000.0 - Bird", 0)]
+    public void A_title_s_number(string title, int count) => Assert.Equal(count, WindowNews.CountIn(title));
 }

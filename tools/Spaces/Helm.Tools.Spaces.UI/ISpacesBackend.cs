@@ -77,6 +77,9 @@ public interface ISpacesBackend
     /// <summary>Reads such a file: spaces with a name already here are left as they are. Returns a summary.</summary>
     Task<string> ImportAsync(Stream source);
 
+    /// <summary>Notifications of apps whose windows are all hidden are turned off while a space is in front.</summary>
+    bool MuteHidden { get; set; }
+
     /// <summary>The picture of a space (null: none, or not downloaded yet).</summary>
     IImage? AvatarOf(string spaceId);
 }

@@ -36,11 +36,14 @@ internal sealed class SpacesEngine : IDisposable
     private readonly List<nint> _hooks = [];
     private Thread? _thread;
     private nint _window;
+    private nint _shellWindow;
+    private uint _shellMessage;
     private WndProc? _wndProc;
     private WinEventProc? _winEventProc;
     private SpacesController? _controller;
     private Win32Desktop? _desktop;
     private (nint Handle, RECT Rect)? _drag;
+    private string? _class;
 
     public SpacesEngine(ISpaceDirectory directory, Func<SpacesLocalState> load, Action<SpacesLocalState> save, ILogger logger)
     {
@@ -104,6 +107,10 @@ internal sealed class SpacesEngine : IDisposable
             _controller.Changed += Publish;
             CreateWindow();
             RegisterHotkeys();
+            // Flashes come through the shell hook, which only top-level windows receive (never shown).
+            _shellWindow = CreateWindowEx(0, _class!, "Helm Spaces shell hook", 0, 0, 0, 0, 0, 0, 0, GetModuleHandle(0), 0);
+            _shellMessage = RegisterWindowMessage("SHELLHOOK");
+            if (_shellWindow != 0) RegisterShellHookWindow(_shellWindow);
             Hook(EVENT_SYSTEM_FOREGROUND);
             Hook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND);
             Hook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW);
@@ -128,7 +135,7 @@ internal sealed class SpacesEngine : IDisposable
     private void CreateWindow()
     {
         var instance = GetModuleHandle(0);
-        var cls = "Helm.Spaces." + Environment.ProcessId + "." + Environment.TickCount64;
+        var cls = _class = "Helm.Spaces." + Environment.ProcessId + "." + Environment.TickCount64;
         _wndProc = WindowProc;
         var wc = new WNDCLASSEX
         {
@@ -160,6 +167,11 @@ internal sealed class SpacesEngine : IDisposable
 
     private nint WindowProc(nint hwnd, uint msg, nint wParam, nint lParam)
     {
+        if (msg == _shellMessage && _shellMessage != 0)
+        {
+            if ((int)wParam == HSHELL_FLASH && lParam != 0) Safely(() => _controller!.WindowFlashed(lParam));
+            return 0;
+        }
         switch (msg)
         {
             case WM_HOTKEY:
@@ -169,14 +181,20 @@ internal sealed class SpacesEngine : IDisposable
             case WM_APP:
                 while (_queue.TryDequeue(out var action)) Safely(action);
                 return 0;
-            case WM_CLOSE:
+            case WM_CLOSE when hwnd == _window:
                 Safely(() => _controller?.Leave());
+                if (_shellWindow != 0)
+                {
+                    DeregisterShellHookWindow(_shellWindow);
+                    DestroyWindow(_shellWindow);
+                    _shellWindow = 0;
+                }
                 foreach (var h in _hooks) UnhookWinEvent(h);
                 _hooks.Clear();
                 for (var i = 0; i <= 9; i++) UnregisterHotKey(hwnd, HotkeyBase + i);
                 DestroyWindow(hwnd);
                 return 0;
-            case WM_DESTROY:
+            case WM_DESTROY when hwnd == _window:
                 _window = 0;
                 PostQuitMessage(0);
                 return 0;

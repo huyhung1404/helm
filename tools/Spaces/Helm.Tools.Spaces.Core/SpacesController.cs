@@ -12,8 +12,8 @@ public interface ISpaceDirectory
     void AddRule(string spaceId, WindowRule rule);
 }
 
-/// <summary>One open window of a space, for the page and the overlay.</summary>
-public sealed record SpaceWindow(nint Handle, WindowInfo Info, bool IsHidden);
+/// <summary>One open window of a space, for the page and the overlay, with what is new in it.</summary>
+public sealed record SpaceWindow(nint Handle, WindowInfo Info, bool IsHidden, int News = 0, NotificationSource Source = NotificationSource.None);
 
 /// <summary>
 /// Spaces' logic: which space each open window is in, and what focusing a space does to every window. Focusing a
@@ -30,6 +30,25 @@ public sealed class SpacesController
     private readonly int _ownProcess;
     private readonly Dictionary<nint, string> _members = [];
     private readonly Dictionary<nint, HiddenWindow> _hidden = [];
+
+    private readonly WindowNews _news = new();
+
+    /// <summary>
+    /// Turn off the notifications of an app whose every window is hidden (a toast would pull the eye to another
+    /// project), and back on as soon as one of its windows shows.
+    /// </summary>
+    public bool MuteHidden
+    {
+        get => _muteHidden;
+        set
+        {
+            _muteHidden = value;
+            UpdateMutes();
+            Save();
+        }
+    }
+
+    private bool _muteHidden = true;
 
     /// <summary>Spaces is moving windows: what Windows activates meanwhile is not the user's doing.</summary>
     private bool _busy;
@@ -67,6 +86,9 @@ public sealed class SpacesController
             if (open.TryGetValue(handle, out var w) && w.ProcessId == h.ProcessId) _desktop.AddTaskbarButton(handle);
         }
         _state.Hidden.Clear();
+        foreach (var m in _state.Muted) _desktop.SetNotificationSetting(m.App, m.Before);
+        _state.Muted.Clear();
+        foreach (var w in open.Values) _news.Titled(w.Handle, w.Title);
         foreach (var m in _state.Members)
         {
             var handle = (nint)m.Handle;
@@ -99,6 +121,7 @@ public sealed class SpacesController
         // An app just made "always shown" comes back at once.
         foreach (var handle in _hidden.Keys.ToList())
             if (_desktop.Get(handle) is { } w && _directory.IsShared(w.Exe)) Unhide(handle, restore: !_hidden[handle].WasMinimized);
+        UpdateMutes();
         Save();
         Changed?.Invoke();
     }
@@ -108,7 +131,11 @@ public sealed class SpacesController
 
     /// <summary>The open windows of a space, in z-order.</summary>
     public IReadOnlyList<SpaceWindow> WindowsOf(string spaceId) =>
-        _desktop.Windows().Where(w => InSpace(w, spaceId)).Select(w => new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle))).ToList();
+        _desktop.Windows().Where(w => InSpace(w, spaceId)).Select(w =>
+        {
+            var (news, source) = _news.Of(w.Handle);
+            return new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle), news, source);
+        }).ToList();
 
     /// <summary>Open windows in no space (Helm's own and shared apps left out).</summary>
     public IReadOnlyList<WindowInfo> LooseWindows() =>
@@ -191,6 +218,7 @@ public sealed class SpacesController
         if (front != 0) _desktop.Activate(front);
         // A space with nothing open: open its remembered windows again (they join and take their places as they show).
         if (mine.Count == 0) Reopen(spaceId);
+        UpdateMutes();
         Save();
     }
 
@@ -209,6 +237,7 @@ public sealed class SpacesController
         }
         Focused = null;
         _state.Focused = null;
+        UpdateMutes();
         Save();
         Changed?.Invoke();
     }
@@ -244,6 +273,7 @@ public sealed class SpacesController
 
     public void WindowGone(nint handle)
     {
+        _news.Gone(handle);
         var changed = _members.Remove(handle) | _hidden.Remove(handle);
         if (!changed) return;
         Save();
@@ -257,6 +287,7 @@ public sealed class SpacesController
     public void WindowActivated(nint handle)
     {
         if (_busy) return;
+        if (_news.Seen(handle)) Changed?.Invoke();
         if (SpaceOf(handle) is null && Focused is not null && Focused != WindowsSpace && _hidden.ContainsKey(handle))
         {
             _state.LastActive[WindowsSpace] = handle;
@@ -280,7 +311,9 @@ public sealed class SpacesController
     /// <summary>A window's title changed: a window in no space may now match a rule (VS Code opened a folder).</summary>
     public void WindowRenamed(nint handle)
     {
-        if (_members.ContainsKey(handle) || _desktop.Get(handle) is not { } w) return;
+        if (_desktop.Get(handle) is not { } w) return;
+        if (_news.Titled(handle, w.Title)) Changed?.Invoke();
+        if (_members.ContainsKey(handle)) return;
         Assign(w, byRuleOnly: true);
         if (!_members.ContainsKey(handle)) return;
         if (Focused is not null && _members[handle] != Focused && !_hidden.ContainsKey(handle)) Hide(w);
@@ -316,6 +349,46 @@ public sealed class SpacesController
             }
         }
     }
+
+    /// <summary>A window flashed its taskbar button (even with no button: Spaces took it away).</summary>
+    public void WindowFlashed(nint handle)
+    {
+        if (_news.Flashed(handle)) Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Turns off the notifications of every app whose windows are all hidden now, and back on those that have a
+    /// window on screen again (or every one when muting is off). An app the user turned off himself is left alone.
+    /// </summary>
+    private void UpdateMutes()
+    {
+        var windows = _desktop.Windows();
+        var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (_muteHidden && Focused is not null)
+        {
+            foreach (var app in windows.GroupBy(w => w.Exe, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!app.All(w => _hidden.ContainsKey(w.Handle))) continue;
+                if (_desktop.NotificationApp(app.First()) is { } key) keep.Add(key);
+            }
+        }
+        foreach (var m in _state.Muted.Where(m => !keep.Contains(m.App)).ToList())
+        {
+            _desktop.SetNotificationSetting(m.App, m.Before);
+            _state.Muted.Remove(m);
+        }
+        foreach (var key in keep.Where(k => !_state.Muted.Any(m => string.Equals(m.App, k, StringComparison.OrdinalIgnoreCase))))
+        {
+            var before = _desktop.NotificationSetting(key);
+            if (before == 0) continue; // already off by the user
+            _state.Muted.Add(new MutedApp(key, before));
+            Save(); // before turning it off: a crash right after still turns it back on
+            _desktop.SetNotificationSetting(key, 0);
+        }
+    }
+
+    /// <summary>Apps whose notifications are off because of Spaces.</summary>
+    public IReadOnlyList<string> MutedApps => _state.Muted.Select(m => m.App).ToList();
 
     /// <summary>Windows placed since the focus began (a window renamed later is not moved again).</summary>
     private readonly HashSet<nint> _placed = [];

@@ -8,7 +8,7 @@ namespace Helm.Tools.Spaces.Tests;
 /// button of the test shows for a moment. The desktop it gives Spaces sees only the test's windows and never activates
 /// anything, so no other window is touched and the keyboard stays where it is.
 /// </summary>
-public sealed class Win32DesktopTests
+public sealed class Win32DesktopTests(ITestOutputHelper output)
 {
     private static readonly bool On = Environment.GetEnvironmentVariable("HELM_SPACES_WIN32") == "1";
 
@@ -29,6 +29,9 @@ public sealed class Win32DesktopTests
         public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => null;
         public bool Launch(LaunchCommand command) => false;
         public void Close(nint handle) => real.Close(Check(handle));
+        public string? NotificationApp(WindowInfo window) => null;
+        public int? NotificationSetting(string app) => null;
+        public void SetNotificationSetting(string app, int? value) => throw new InvalidOperationException("tests never touch notification settings");
         private nint Check(nint handle) => mine.Contains(handle) ? handle : throw new InvalidOperationException("not a test window");
     }
 
@@ -108,6 +111,27 @@ public sealed class Win32DesktopTests
         thread.Start();
         var problem = await done.Task;
         Assert.True(problem is null, problem);
+    }
+
+    /// <summary>Read only: which notification app each open window maps to on this PC, and its stored setting.</summary>
+    [Fact]
+    public async Task This_pc_s_windows_map_to_notification_apps()
+    {
+        if (!On) return;
+        var lines = new List<string>();
+        var thread = new Thread(() =>
+        {
+            var desktop = new Win32Desktop();
+            foreach (var w in desktop.Windows().GroupBy(w => w.Exe).Select(g => g.First()))
+            {
+                var app = desktop.NotificationApp(w);
+                lines.Add($"{w.Exe} -> {app ?? "(none)"} = {(app is null ? "" : desktop.NotificationSetting(app)?.ToString() ?? "default")}");
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        await Task.Run(thread.Join, TestContext.Current.CancellationToken);
+        foreach (var l in lines) output.WriteLine(l);
     }
 
     private static WndProc? _proc;

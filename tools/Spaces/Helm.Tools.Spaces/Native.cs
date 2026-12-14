@@ -175,6 +175,44 @@ internal static class Native
         }
     }
 
+    [DllImport("user32")] public static extern bool RegisterShellHookWindow(nint hwnd);
+    [DllImport("user32")] public static extern bool DeregisterShellHookWindow(nint hwnd);
+    [DllImport("user32", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
+    public const int HSHELL_FLASH = 0x8006;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROPVARIANT { public ushort vt; public ushort r1, r2, r3; public nint p; public nint p2; }
+
+    [DllImport("shell32")] public static extern int SHGetPropertyStoreForWindow(nint hwnd, ref Guid iid, out IPropertyStore store);
+    [DllImport("ole32")] public static extern int PropVariantClear(ref PROPVARIANT value);
+
+    /// <summary>The window's AppUserModelID (what Windows' notification settings know the app by), or null.</summary>
+    public static string? AppIdOf(nint hwnd)
+    {
+        var iid = typeof(IPropertyStore).GUID;
+        if (SHGetPropertyStoreForWindow(hwnd, ref iid, out var store) != 0 || store is null) return null;
+        try
+        {
+            var key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+            if (store.GetValue(ref key, out var value) != 0) return null;
+            try
+            {
+                return value.vt == 31 /* VT_LPWSTR */ && value.p != 0 ? Marshal.PtrToStringUni(value.p) : null;
+            }
+            finally
+            {
+                PropVariantClear(ref value);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(store);
+        }
+    }
+
     public static string Text(nint hwnd)
     {
         var sb = new StringBuilder(512);
@@ -207,6 +245,16 @@ internal static class Native
             CloseHandle(process);
         }
     }
+}
+
+[ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+internal interface IPropertyStore
+{
+    [PreserveSig] int GetCount(out uint count);
+    [PreserveSig] int GetAt(uint index, out Native.PROPERTYKEY key);
+    [PreserveSig] int GetValue(ref Native.PROPERTYKEY key, out Native.PROPVARIANT value);
+    [PreserveSig] int SetValue(ref Native.PROPERTYKEY key, ref Native.PROPVARIANT value);
+    [PreserveSig] int Commit();
 }
 
 /// <summary>The taskbar's own list of buttons (Explorer's TaskbarList object). Used from an STA thread.</summary>

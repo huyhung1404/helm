@@ -57,6 +57,9 @@ public sealed class SpacesSettings
 
     public bool ShowOverlay { get; set; } = true;
 
+    /// <summary>Turn off the notifications of apps whose windows are all hidden while a space is in front.</summary>
+    public bool MuteHidden { get; set; } = true;
+
     public SpacesLocalState State { get; set; } = new();
 }
 

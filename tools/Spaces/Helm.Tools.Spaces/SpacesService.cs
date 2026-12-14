@@ -58,6 +58,7 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         engine.WindowDrag += (h, title) => _shell.Post(() => WindowDrag?.Invoke(h, title));
         _engine = engine;
         await engine.StartAsync();
+        engine.Post(c => c.MuteHidden = _settings.Current.MuteHidden);
         Problem = engine.RefusedHotkeys.Count == 0 ? null
             : $"Phím Ctrl+Alt+{string.Join(", Ctrl+Alt+", engine.RefusedHotkeys)} đang bị app khác giữ (Window Zones?): các space dùng phím đó chỉ mở được từ trang này.";
         _shell.Post(Raise);
@@ -81,12 +82,12 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
             {
                 var match = open.FirstOrDefault(w => !claimed.Contains(w.Handle) && WindowRules.Matches(rule, w.Info));
                 if (match is not null) claimed.Add(match.Handle);
-                windows.Add(new WindowNow(rule, match?.Info.Title, Handle: match?.Handle ?? 0));
+                windows.Add(new WindowNow(rule, match?.Info.Title, match?.News ?? 0, match?.Source ?? NotificationSource.None, Handle: match?.Handle ?? 0));
             }
             foreach (var w in open.Where(w => !claimed.Contains(w.Handle)))
             {
                 var rule = new WindowRule("h" + (long)w.Handle, WindowRules.KindOf(w.Info.Exe), WindowRules.AppName(w.Info.Exe), w.Info.Title, null);
-                windows.Add(new WindowNow(rule, w.Info.Title, Handle: w.Handle));
+                windows.Add(new WindowNow(rule, w.Info.Title, w.News, w.Source, Handle: w.Handle));
             }
             var state = _snapshot.Focused == space.Id ? SpaceState.Focused : open.Count > 0 ? SpaceState.Running : SpaceState.Closed;
             var (layout, reopenable) = _snapshot.Extras.GetValueOrDefault(space.Id);
@@ -101,7 +102,7 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     {
         var open = _snapshot.BySpace.GetValueOrDefault(SpacesController.WindowsSpace) ?? [];
         var windows = open.Select(w => new WindowNow(new WindowRule("h" + (long)w.Handle, WindowRules.KindOf(w.Info.Exe), WindowRules.AppName(w.Info.Exe), w.Info.Title, null),
-            w.Info.Title, Handle: w.Handle)).ToList();
+            w.Info.Title, w.News, w.Source, Handle: w.Handle)).ToList();
         return SpaceText.WindowsCard(_snapshot.Focused == SpacesController.WindowsSpace, windows);
     }
 
@@ -117,6 +118,16 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
 
     public IReadOnlyList<LooseWindow> Loose() =>
         _snapshot.Loose.Select(w => new LooseWindow(WindowRules.KindOf(w.Exe), WindowRules.AppName(w.Exe), w.Title, w.Handle, w.Exe)).ToList();
+
+    public bool MuteHidden
+    {
+        get => _settings.Current.MuteHidden;
+        set
+        {
+            _settings.Update(s => s.MuteHidden = value);
+            _engine?.Post(c => c.MuteHidden = value);
+        }
+    }
 
     public void Focus(string spaceId) => _engine?.Post(c => c.Focus(spaceId));
 

@@ -136,6 +136,31 @@ internal sealed class Win32Desktop : IDesktop
 
     public void Close(nint handle) => PostMessage(handle, WM_CLOSE, 0, 0);
 
+    private const string NotificationSettings = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
+
+    public string? NotificationApp(WindowInfo window)
+    {
+        if (AppIdOf(window.Handle) is { Length: > 0 } id) return id;
+        // No id on the window: the app's entry in the settings, by its exe's name ("slack" in com.squirrel.slack.slack).
+        var stem = Path.GetFileNameWithoutExtension(window.Exe);
+        if (stem.Length < 3) return null;
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(NotificationSettings);
+        return key?.GetSubKeyNames().FirstOrDefault(n => n.Contains(stem, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public int? NotificationSetting(string app)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(NotificationSettings + "\\" + app);
+        return key?.GetValue("Enabled") is int value ? value : null;
+    }
+
+    public void SetNotificationSetting(string app, int? value)
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(NotificationSettings + "\\" + app);
+        if (value is { } v) key.SetValue("Enabled", v, Microsoft.Win32.RegistryValueKind.DWord);
+        else key.DeleteValue("Enabled", throwOnMissingValue: false);
+    }
+
     /// <summary>Where the window is now (screen pixels), to put it back after a drag onto the overlay.</summary>
     public static RECT? Rect(nint handle) => GetWindowRect(handle, out var r) ? r : null;
 
