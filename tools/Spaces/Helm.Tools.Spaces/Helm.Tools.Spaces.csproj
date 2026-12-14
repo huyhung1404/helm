@@ -27,4 +27,9 @@
     <InternalsVisibleTo Include="Helm.Tools.Spaces.Tests" />
   </ItemGroup>
 
+  <!-- The browser extension ships inside the package; Spaces copies it to its own folder, where it is loaded once. -->
+  <ItemGroup>
+    <None Include="BrowserExtension\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

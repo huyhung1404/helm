@@ -11,6 +11,15 @@ namespace Helm.Tools.Spaces;
 /// (minimized, taskbar button taken away); a floating overlay at the screen edge lists the spaces with their news.
 /// Spaces and their pictures sync; which windows are open and hidden stays on each PC. A PC only.
 /// </summary>
+internal sealed class SpacesRemoval(ILoggerFactory? logs = null) : IToolRemoval
+{
+    public Task RemoveAsync(CancellationToken ct)
+    {
+        SpacesService.UninstallHooks((logs ?? NullLoggerFactory.Instance).CreateLogger("Helm.Tools.Spaces"));
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class SpacesTool : IHelmTool
 {
     // Two windows, one in front of the other, filled in a 24 box.
@@ -26,7 +35,10 @@ public sealed class SpacesTool : IHelmTool
         services.AddSingleton(settings);
         services.AddSingleton(_ => new SpacesStore(context.Data));
         services.AddSingleton(sp => new SpacesService(sp.GetRequiredService<SpacesStore>(), sp.GetRequiredService<IToolBlobs>(), context.Shell, settings,
-            (sp.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger("Helm.Tools.Spaces")));
+            (sp.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger("Helm.Tools.Spaces"),
+            sp.GetService<IToolFiles>()?.PathOf("BrowserExtension"), sp.GetService<IToolStorage>()?.Directory));
+        // Removing Spaces takes its hooks out of Claude's settings.
+        services.AddToolRemoval<SpacesRemoval>();
         services.AddSingleton<ISpacesBackend>(sp => sp.GetRequiredService<SpacesService>());
         services.AddSingleton(sp => new OverlayHost(sp.GetRequiredService<SpacesService>(), settings));
         services.AddToolBackground<SpacesBackground>();

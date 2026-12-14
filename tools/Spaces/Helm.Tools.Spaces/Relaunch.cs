@@ -13,6 +13,11 @@ internal static partial class Relaunch
     {
         switch (rule.Kind)
         {
+            case AppKind.Browser:
+            {
+                var exe = Native.ExePathOf(window.ProcessId);
+                return exe.Length > 0 ? new LaunchCommand(exe, "") : null;
+            }
             case AppKind.Explorer:
                 return Directory.Exists(rule.Match) ? new LaunchCommand("explorer.exe", Quote(rule.Match)) : null;
             case AppKind.VsCode:
@@ -30,6 +35,38 @@ internal static partial class Relaunch
             default:
                 return null;
         }
+    }
+
+    /// <summary>The folders a VS Code window works in: its folder, or the folders a .code-workspace lists.</summary>
+    public static IReadOnlyList<string> FoldersOf(LaunchCommand command)
+    {
+        var path = command.Arguments.Trim().Trim('"');
+        if (!path.EndsWith(".code-workspace", StringComparison.OrdinalIgnoreCase)) return path.Length > 0 ? [path] : [];
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            var baseDir = Path.GetDirectoryName(path)!;
+            return doc.RootElement.TryGetProperty("folders", out var folders) && folders.ValueKind == JsonValueKind.Array
+                ? folders.EnumerateArray()
+                    .Select(f => f.TryGetProperty("path", out var p) ? p.GetString() : null)
+                    .OfType<string>()
+                    .Select(p => Path.GetFullPath(Path.IsPathRooted(p) ? p : Path.Combine(baseDir, p)))
+                    .ToList()
+                : [];
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or ArgumentException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Edge's exe (where Windows registers it), for a browser window saved on another PC.</summary>
+    public static string? DefaultBrowser()
+    {
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe");
+        if (key?.GetValue(null) is string path && File.Exists(path)) return path;
+        var guess = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe");
+        return File.Exists(guess) ? guess : null;
     }
 
     private static string Quote(string path) => "\"" + path + "\"";

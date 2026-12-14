@@ -455,4 +455,103 @@ public sealed class SpacesControllerTests
     [InlineData("Release v0.112.0 - GitHub", 0)]
     [InlineData("Unity 6000.0 - Bird", 0)]
     public void A_title_s_number(string title, int count) => Assert.Equal(count, WindowNews.CountIn(title));
+
+    [Fact]
+    public void Claude_s_question_goes_on_the_vs_code_window_of_its_folder_and_finishing_clears_when_seen()
+    {
+        _dir.Add("a", 1);
+        _dir.Add("b", 2);
+        var qdc = _desktop.Open("Code.exe", "x - QDC_Android (Workspace) - Visual Studio Code");
+        var helm = _desktop.Open("Code.exe", "y - Helm - Visual Studio Code");
+        var c = Start();
+        c.AddWindow("a", qdc); // remembered: opens with C:\Desktop\QDC_Android.code-workspace
+        c.AddWindow("b", helm);
+        _desktop.Folders["QDC_Android (Workspace)"] = [@"C:\Project\QDC\QDC_Android", @"C:\Project\QDC\Shared"];
+
+        c.ClaudeEvent(@"C:\Project\QDC\Shared\Tools", "Claude đang hỏi: Chạy build?");
+        var w = c.WindowsOf("a").Single();
+        Assert.Equal((1, NotificationSource.Claude, "Claude đang hỏi: Chạy build?"), (w.News, w.Source, w.Note));
+
+        c.ClaudeEvent(@"C:\Project\Helm", WindowNews.DonePrefix + ": Demo chạy rồi");
+        Assert.Equal(1, c.WindowsOf("b").Single().News); // by folder name (no workspace file)
+
+        c.WindowActivated(helm); // seen: "done" clears
+        Assert.Equal(0, c.WindowsOf("b").Single().News);
+        c.WindowActivated(qdc); // a question stays until Claude moves on
+        Assert.Equal(1, c.WindowsOf("a").Single().News);
+        c.ClaudeEvent(@"C:\Project\QDC\QDC_Android", null);
+        Assert.Equal(0, c.WindowsOf("a").Single().News);
+    }
+
+    [Fact]
+    public void A_browser_window_in_a_space_keeps_its_tabs_and_opens_again_with_them()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var edge = _desktop.Open("msedge.exe", "Pull requests - Profile 1 - Microsoft Edge");
+        var c = Start();
+        c.AddWindow("a", edge);
+        var rule = _dir.List[0].Windows.Single(r => r.Kind == AppKind.Browser);
+
+        c.BrowserReport([
+            new BrowserWindow("YouTube", ["https://youtube.com"]),
+            new BrowserWindow("Pull requests", ["https://github.com/pulls", "https://zego.ai/issues"]),
+        ]);
+        Assert.Equal(["https://github.com/pulls", "https://zego.ai/issues"], _dir.Tabs[rule.Id]);
+
+        // Edge closed; the space opens again with nothing open: Code and the saved Edge window come back.
+        foreach (var w in _desktop.Windows().ToList())
+        {
+            _desktop.Close(w.Handle);
+            c.WindowGone(w.Handle);
+        }
+        c.Focus("a");
+        Assert.Contains(_desktop.Launched, l => l.Arguments == "--new-window https://github.com/pulls https://zego.ai/issues");
+        var reopened = _desktop.Open("msedge.exe", "Pull requests - Microsoft Edge");
+        c.WindowShown(reopened);
+        Assert.Equal("a", c.SpaceOf(reopened));
+        Assert.DoesNotContain(c.Reopenable("a"), r => r.Kind == AppKind.Browser);
+    }
+
+    [Fact]
+    public void A_window_an_app_of_a_space_opens_joins_that_space_not_the_one_in_front()
+    {
+        _dir.Add("fairy", 1, Code("fairy"));
+        _dir.Add("studio", 2, new WindowRule("s", AppKind.Other, "iKame Studio", "iKame Studio", null));
+        _desktop.Open("Code.exe", "x - fairy - Visual Studio Code", pid: 10);
+        var studio = _desktop.Open("iKame Studio.exe", "iKame Studio", pid: 20);
+        var c = Start();
+        c.AddWindow("studio", studio);
+        c.Focus("fairy");
+
+        // iKame Studio starts Unity (through a helper process) while Fairy is in front.
+        _desktop.Processes[31] = (20, "helper.exe");
+        _desktop.Processes[30] = (31, "Unity.exe");
+        var unity = _desktop.Open("Unity.exe", "Bird - Main - PC - Unity 6", pid: 30);
+        c.WindowShown(unity);
+        Assert.Equal("studio", c.SpaceOf(unity));
+        Assert.Contains(_dir.List.Single(s => s.Id == "studio").Windows, r => r.Kind == AppKind.Unity && r.Match == "Bird");
+    }
+
+    [Fact]
+    public void A_window_started_from_the_shell_joins_the_space_in_front()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var folder = _desktop.Open("explorer.exe", "Builds", pid: 5, cls: "CabinetWClass", path: @"C:\Builds");
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code", pid: 10);
+        var c = Start();
+        c.AddWindow("a", folder);
+        _desktop.Processes[5] = (4, "explorer.exe");
+        c.Focus("a");
+        c.Leave();
+        _dir.Add("b", 2, Code("B"));
+        _desktop.Open("Code.exe", "x - B - Visual Studio Code", pid: 11);
+        c.Focus("b");
+
+        // Started from the Start menu: explorer.exe is its parent, but that says nothing about the project.
+        _desktop.Processes[40] = (5, "notepad.exe");
+        var notes = _desktop.Open("notepad.exe", "todo", pid: 40);
+        c.WindowShown(notes);
+        Assert.Equal("b", c.SpaceOf(notes));
+    }
 }

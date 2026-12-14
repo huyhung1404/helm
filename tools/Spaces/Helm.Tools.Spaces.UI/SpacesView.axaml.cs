@@ -37,6 +37,19 @@ public partial class SpacesView : UserControl
         _sheet = sheet;
     }
 
+    /// <summary>✕ on a space: asks in a small menu, then closes every window of it (for good; they open again next time).</summary>
+    private void CloseAll_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SpaceCard card } button) return;
+        var open = card.Windows.Count(w => w.IsOpen);
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        var close = new MenuItem { Header = $"Đóng hẳn {open} cửa sổ của {card.Name}" };
+        close.Click += (_, _) => Model.Backend.CloseAll(card.Id);
+        menu.Items.Add(close);
+        menu.Items.Add(new MenuItem { Header = "Lần sau mở space, Helm mở lại chúng ở đúng chỗ. App có thể hỏi lưu.", IsEnabled = false });
+        menu.ShowAt(button);
+    }
+
     /// <summary>"Thêm vào…" on a loose window: a menu of the spaces.</summary>
     private void AddLoose_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {

@@ -29,6 +29,9 @@ public sealed class Win32DesktopTests(ITestOutputHelper output)
         public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => null;
         public bool Launch(LaunchCommand command) => false;
         public void Close(nint handle) => real.Close(Check(handle));
+        public IReadOnlyList<string> ProjectFolders(LaunchCommand command) => [];
+        public LaunchCommand? BrowserWindow(IReadOnlyList<string> urls) => null;
+        public (int Parent, string Exe)? ProcessInfo(int processId) => real.ProcessInfo(processId);
         public string? NotificationApp(WindowInfo window) => null;
         public int? NotificationSetting(string app) => null;
         public void SetNotificationSetting(string app, int? value) => throw new InvalidOperationException("tests never touch notification settings");

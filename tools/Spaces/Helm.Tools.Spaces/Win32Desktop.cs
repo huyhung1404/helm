@@ -136,6 +136,13 @@ internal sealed class Win32Desktop : IDesktop
 
     public void Close(nint handle) => PostMessage(handle, WM_CLOSE, 0, 0);
 
+    public IReadOnlyList<string> ProjectFolders(LaunchCommand command) => Relaunch.FoldersOf(command);
+
+    public (int Parent, string Exe)? ProcessInfo(int processId) => ProcessEntry(processId);
+
+    public LaunchCommand? BrowserWindow(IReadOnlyList<string> urls) =>
+        Relaunch.DefaultBrowser() is { } exe ? new LaunchCommand(exe, "--new-window " + string.Join(' ', urls.Select(u => "\"" + u.Replace("\"", "%22") + "\""))) : null;
+
     private const string NotificationSettings = @"Software\Microsoft\Windows\CurrentVersion\Notifications\Settings";
 
     public string? NotificationApp(WindowInfo window)

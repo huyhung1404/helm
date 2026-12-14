@@ -89,6 +89,18 @@ public interface ISpacesBackend
     /// <summary>The screen the overlay sits on: 0 the main one, 1… the others from left to right.</summary>
     int OverlayScreen { get; set; }
 
+    /// <summary>Claude Code tells Spaces when it asks something or finished (hooks in Claude's settings).</summary>
+    bool ClaudeHooks { get; set; }
+
+    /// <summary>The browser extension's folder (load it once with "Load unpacked"), or null.</summary>
+    string? ExtensionFolder { get; }
+
+    /// <summary>When the browser extension last told what the windows hold (null: never since Helm started).</summary>
+    DateTimeOffset? ExtensionSeen { get; }
+
+    /// <summary>Opens a folder in Explorer.</summary>
+    void OpenFolder(string folder);
+
     /// <summary>The picture of a space (null: none, or not downloaded yet).</summary>
     IImage? AvatarOf(string spaceId);
 }

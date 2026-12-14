@@ -15,6 +15,9 @@ public sealed class SpaceRecord
 
     public List<WindowRule> Windows { get; set; } = [];
 
+    /// <summary>The saved browser windows' tabs, by rule id (from the Helm browser extension).</summary>
+    public Dictionary<string, List<string>> Tabs { get; set; } = [];
+
     /// <summary>Where it sits in the list (when it was made).</summary>
     public long Order { get; set; }
 }
@@ -65,6 +68,12 @@ public sealed class SpacesSettings
 
     /// <summary>The screen the overlay sits on: 0 the main one, 1… the others from left to right.</summary>
     public int OverlayScreen { get; set; }
+
+    /// <summary>Claude Code's hooks tell Spaces when Claude asks something or finished (added to ~/.claude/settings.json).</summary>
+    public bool ClaudeHooks { get; set; } = true;
+
+    /// <summary>The secret Claude's hooks send (made once).</summary>
+    public string HookToken { get; set; } = "";
 
     public SpacesLocalState State { get; set; } = new();
 }
@@ -135,7 +144,23 @@ public sealed class SpacesStore : ISpaceDirectory
         if (!r.Windows.Any(w => w.Kind == rule.Kind && string.Equals(w.Match, rule.Match, StringComparison.OrdinalIgnoreCase))) r.Windows.Add(rule);
     });
 
-    public void RemoveRule(string spaceId, string ruleId) => Change(spaceId, r => r.Windows.RemoveAll(w => w.Id == ruleId));
+    public void RemoveRule(string spaceId, string ruleId) => Change(spaceId, r =>
+    {
+        r.Windows.RemoveAll(w => w.Id == ruleId);
+        r.Tabs.Remove(ruleId);
+    });
+
+    public IReadOnlyList<string> TabsOf(string spaceId, string ruleId) => Record(spaceId)?.Tabs.GetValueOrDefault(ruleId) ?? [];
+
+    /// <summary>Saves a browser window's tabs; its rule reads "6 tab · github.com" on the page.</summary>
+    public void SetTabs(string spaceId, string ruleId, IReadOnlyList<string> urls) => Change(spaceId, r =>
+    {
+        r.Tabs[ruleId] = [.. urls];
+        var i = r.Windows.FindIndex(w => w.Id == ruleId);
+        if (i < 0) return;
+        var host = urls.Select(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) ? uri.Host : null).FirstOrDefault(h => !string.IsNullOrEmpty(h));
+        r.Windows[i] = r.Windows[i] with { Match = $"{urls.Count} tab" + (host is null ? "" : " · " + host) };
+    });
 
     public void SetAvatar(string spaceId, ToolBlob? avatar) => Change(spaceId, r => r.Avatar = avatar);
 

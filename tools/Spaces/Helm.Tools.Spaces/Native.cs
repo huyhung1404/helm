@@ -213,6 +213,39 @@ internal static class Native
         }
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct PROCESSENTRY32W
+    {
+        public uint dwSize, cntUsage, th32ProcessID;
+        public nint th32DefaultHeapID;
+        public uint th32ModuleID, cntThreads, th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+    }
+
+    [DllImport("kernel32", SetLastError = true)] public static extern nint CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] public static extern bool Process32FirstW(nint snapshot, ref PROCESSENTRY32W entry);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] public static extern bool Process32NextW(nint snapshot, ref PROCESSENTRY32W entry);
+
+    /// <summary>A process's parent and exe file name, from a snapshot of the processes (null: gone).</summary>
+    public static (int Parent, string Exe)? ProcessEntry(int pid)
+    {
+        var snapshot = CreateToolhelp32Snapshot(0x2 /* TH32CS_SNAPPROCESS */, 0);
+        if (snapshot == -1 || snapshot == 0) return null;
+        try
+        {
+            var entry = new PROCESSENTRY32W { dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>() };
+            for (var ok = Process32FirstW(snapshot, ref entry); ok; ok = Process32NextW(snapshot, ref entry))
+                if (entry.th32ProcessID == pid) return ((int)entry.th32ParentProcessID, entry.szExeFile);
+            return null;
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
     public static string Text(nint hwnd)
     {
         var sb = new StringBuilder(512);

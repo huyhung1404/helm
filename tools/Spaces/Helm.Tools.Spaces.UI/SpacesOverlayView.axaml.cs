@@ -9,6 +9,11 @@ public partial class SpacesOverlayView : UserControl
     private PointerPressedEventArgs? _press;
     private bool _dragged;
 
+    private void Close_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DeckCard card } && DataContext is SpacesOverlayModel model) model.Close(card);
+    }
+
     /// <summary>The overlay is being dragged: its window moves with the pointer (up and down the screen edge).</summary>
     public event EventHandler<PointerPressedEventArgs>? DragRequested;
 
@@ -25,7 +30,10 @@ public partial class SpacesOverlayView : UserControl
         {
             if (e.InitialPressMouseButton != MouseButton.Left || _dragged) return;
             for (var c = e.Source as Control; c is not null; c = c.Parent as Control)
+            {
+                if (c is Button) return; // the ✕ has its own click
                 if (c is Canvas { Tag: DeckCard card }) { model.Activate(card); return; }
+            }
         }, handledEventsToo: true);
         Deck.AddHandler(PointerPressedEvent, (_, e) =>
         {

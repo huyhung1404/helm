@@ -10,10 +10,16 @@ public interface ISpaceDirectory
 
     /// <summary>Remembers a window of a space by a rule, so it is found again after a restart.</summary>
     void AddRule(string spaceId, WindowRule rule);
+
+    /// <summary>A saved browser window's tabs (synced: the same tabs open on every PC).</summary>
+    IReadOnlyList<string> TabsOf(string spaceId, string ruleId);
+
+    /// <summary>Saves a browser window's tabs, and the rule's label ("6 tab · github.com").</summary>
+    void SetTabs(string spaceId, string ruleId, IReadOnlyList<string> urls);
 }
 
 /// <summary>One open window of a space, for the page and the overlay, with what is new in it.</summary>
-public sealed record SpaceWindow(nint Handle, WindowInfo Info, bool IsHidden, int News = 0, NotificationSource Source = NotificationSource.None);
+public sealed record SpaceWindow(nint Handle, WindowInfo Info, bool IsHidden, int News = 0, NotificationSource Source = NotificationSource.None, string? Note = null);
 
 /// <summary>
 /// Spaces' logic: which space each open window is in, and what focusing a space does to every window. Focusing a
@@ -134,7 +140,7 @@ public sealed class SpacesController
         _desktop.Windows().Where(w => InSpace(w, spaceId)).Select(w =>
         {
             var (news, source) = _news.Of(w.Handle);
-            return new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle), news, source);
+            return new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle), news, source, _news.NoteOf(w.Handle));
         }).ToList();
 
     /// <summary>Open windows in no space (Helm's own and shared apps left out).</summary>
@@ -158,6 +164,7 @@ public sealed class SpacesController
             if (same is null) _directory.AddRule(spaceId, rule);
             Remember(same ?? rule, w);
         }
+        else RememberBrowser(spaceId, w);
         // A window put in a space that is not on screen goes away with it.
         if (Focused is not null && Focused != spaceId && !_hidden.ContainsKey(handle)) Hide(w);
         Save();
@@ -262,6 +269,16 @@ public sealed class SpacesController
     public void WindowShown(nint handle)
     {
         if (_desktop.Get(handle) is not { } w || _members.ContainsKey(handle) || _hidden.ContainsKey(handle)) return;
+        if (TakePendingBrowser(w)) return;
+        // Opened by an app of a space (iKame Studio starting Unity): it belongs there, whatever space is in front.
+        var byRule = _directory.Spaces.Any(s => s.Windows.Any(r => WindowRules.Matches(r, w)));
+        if (!byRule && w.ProcessId != _ownProcess && !_directory.IsShared(w.Exe) && OriginSpace(w) is { } origin)
+        {
+            Join(origin, w);
+            Save();
+            Changed?.Invoke();
+            return;
+        }
         Assign(w, byRuleOnly: Focused is null);
         if (_members.ContainsKey(handle))
         {
@@ -274,6 +291,7 @@ public sealed class SpacesController
     public void WindowGone(nint handle)
     {
         _news.Gone(handle);
+        _state.BrowserRules.Remove(handle);
         var changed = _members.Remove(handle) | _hidden.Remove(handle);
         if (!changed) return;
         Save();
@@ -339,15 +357,40 @@ public sealed class SpacesController
             _members[w.Handle] = byRule.Id;
             Remember(byRule.Windows.First(r => WindowRules.Matches(r, w)), w);
         }
-        else if (!byRuleOnly && Focused is not null && Focused != WindowsSpace)
+        else if (!byRuleOnly && Focused is not null && Focused != WindowsSpace) Join(Focused, w);
+    }
+
+    /// <summary>Puts a new window in a space, remembered by a rule when it can be found again.</summary>
+    private void Join(string spaceId, WindowInfo w)
+    {
+        _members[w.Handle] = spaceId;
+        if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule)
         {
-            _members[w.Handle] = Focused;
-            if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule)
-            {
-                _directory.AddRule(Focused, rule);
-                Remember(rule, w);
-            }
+            _directory.AddRule(spaceId, rule);
+            Remember(rule, w);
         }
+        else RememberBrowser(spaceId, w);
+    }
+
+    /// <summary>
+    /// The space of the app that opened a window: its own process or a parent (a few generations), when that process's
+    /// windows are all in one space. The shell (explorer.exe: the Start menu, a double click) and Helm are not origins.
+    /// </summary>
+    private string? OriginSpace(WindowInfo w)
+    {
+        var windows = _desktop.Windows();
+        var pid = w.ProcessId;
+        for (var depth = 0; depth < 6 && pid > 0; depth++)
+        {
+            if (_desktop.ProcessInfo(pid) is not { } info) return null;
+            if (pid == _ownProcess || info.Exe.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)) return null;
+            var spaces = windows.Where(o => o.ProcessId == pid && o.Handle != w.Handle).Select(o => SpaceOf(o.Handle)).Distinct().ToList();
+            if (spaces.Count == 1 && spaces[0] is { } space) return space;
+            if (spaces.Count > 1) return null; // the app has windows in several spaces (VS Code): its title will tell
+            if (info.Parent == pid) return null;
+            pid = info.Parent;
+        }
+        return null;
     }
 
     /// <summary>A window flashed its taskbar button (even with no button: Spaces took it away).</summary>
@@ -402,7 +445,9 @@ public sealed class SpacesController
 
     /// <summary>A window's key in a layout: its rule (found again after a restart) or its handle (only while open).</summary>
     private string KeyOf(string spaceId, WindowInfo w) =>
-        SpaceById(spaceId)?.Windows.FirstOrDefault(r => WindowRules.Matches(r, w)) is { } rule ? rule.Id : "h:" + (long)w.Handle;
+        SpaceById(spaceId)?.Windows.FirstOrDefault(r => WindowRules.Matches(r, w)) is { } rule ? rule.Id
+        : _state.BrowserRules.TryGetValue(w.Handle, out var browser) ? browser
+        : "h:" + (long)w.Handle;
 
     private string LayoutKey(string spaceId) => _desktop.Screens() + "|" + spaceId;
 
@@ -438,7 +483,11 @@ public sealed class SpacesController
     {
         if (SpaceById(spaceId) is not { } space) return [];
         var open = _desktop.Windows();
-        return space.Windows.Where(r => _state.Launches.ContainsKey(r.Id) && !open.Any(w => WindowRules.Matches(r, w))).ToList();
+        var openBrowsers = open.Select(w => _state.BrowserRules.GetValueOrDefault(w.Handle)).OfType<string>().ToHashSet();
+        return space.Windows.Where(r => r.Kind == AppKind.Browser
+                ? !openBrowsers.Contains(r.Id) && _directory.TabsOf(spaceId, r.Id).Count > 0
+                : _state.Launches.ContainsKey(r.Id) && !open.Any(w => WindowRules.Matches(r, w)))
+            .ToList();
     }
 
     /// <summary>Opens the space's remembered windows that are closed (as the user, never as administrator).</summary>
@@ -446,8 +495,112 @@ public sealed class SpacesController
     {
         var started = 0;
         foreach (var rule in Reopenable(spaceId))
-            if (_desktop.Launch(_state.Launches[rule.Id])) started++;
+        {
+            if (rule.Kind == AppKind.Browser)
+            {
+                var urls = _directory.TabsOf(spaceId, rule.Id);
+                var command = _state.Launches.TryGetValue(rule.Id, out var browser)
+                    ? browser with { Arguments = "--new-window " + string.Join(' ', urls.Select(u => "\"" + u.Replace("\"", "%22") + "\"")) }
+                    : _desktop.BrowserWindow(urls);
+                if (command is null || !_desktop.Launch(command)) continue;
+                // The next browser window that shows is this one.
+                _pendingBrowsers.Enqueue((rule.Id, spaceId, DateTimeOffset.Now + PendingBrowserFor));
+                started++;
+            }
+            else if (_desktop.Launch(_state.Launches[rule.Id])) started++;
+        }
         return started;
+    }
+
+    private static readonly TimeSpan PendingBrowserFor = TimeSpan.FromSeconds(20);
+    private readonly Queue<(string Rule, string Space, DateTimeOffset Until)> _pendingBrowsers = new();
+
+    /// <summary>A browser window just reopened by Spaces: it is that saved window of that space.</summary>
+    private bool TakePendingBrowser(WindowInfo w)
+    {
+        if (WindowRules.KindOf(w.Exe) != AppKind.Browser) return false;
+        while (_pendingBrowsers.TryDequeue(out var pending))
+        {
+            if (pending.Until < DateTimeOffset.Now || SpaceById(pending.Space) is null) continue;
+            _members[w.Handle] = pending.Space;
+            _state.BrowserRules[w.Handle] = pending.Rule;
+            if (Focused is { } focused && focused != pending.Space && !_hidden.ContainsKey(w.Handle)) Hide(w);
+            else if (Focused == pending.Space) PlaceFromLayout(pending.Space, w);
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>A browser window put in a space becomes a saved window of it (its tabs come from the Helm extension).</summary>
+    private void RememberBrowser(string spaceId, WindowInfo w)
+    {
+        if (WindowRules.KindOf(w.Exe) != AppKind.Browser || _state.BrowserRules.ContainsKey(w.Handle)) return;
+        var rule = new WindowRule(Guid.NewGuid().ToString("N")[..8], AppKind.Browser, WindowRules.AppName(w.Exe), "cửa sổ trình duyệt", null);
+        _directory.AddRule(spaceId, rule);
+        _state.BrowserRules[w.Handle] = rule.Id;
+        Remember(rule, w); // this PC's browser (Edge, Chrome…), to open the window again with it
+    }
+
+    private readonly Dictionary<string, string> _lastTabs = [];
+
+    /// <summary>
+    /// The Helm browser extension told what every browser window holds: the saved windows of the spaces take their
+    /// tabs. A window is known by the title of its tab in front (the start of the window's own title).
+    /// </summary>
+    public void BrowserReport(IReadOnlyList<BrowserWindow> windows)
+    {
+        foreach (var w in _desktop.Windows().Where(w => WindowRules.KindOf(w.Exe) == AppKind.Browser))
+        {
+            if (!_state.BrowserRules.TryGetValue(w.Handle, out var ruleId) || SpaceOf(w.Handle) is not { } space) continue;
+            var report = windows.Where(b => b.ActiveTitle.Length > 0 && w.Title.StartsWith(b.ActiveTitle, StringComparison.Ordinal))
+                .MaxBy(b => b.ActiveTitle.Length);
+            if (report is null || report.Urls.Count == 0) continue;
+            var joined = string.Join('\n', report.Urls);
+            if (_lastTabs.GetValueOrDefault(ruleId) == joined) continue;
+            _lastTabs[ruleId] = joined;
+            _directory.SetTabs(space, ruleId, report.Urls);
+        }
+    }
+
+    /// <summary>
+    /// Claude Code working in <paramref name="cwd"/> asks something or finished (<paramref name="note"/>), or works again
+    /// (null). The note goes on the VS Code window that has that folder open.
+    /// </summary>
+    public void ClaudeEvent(string cwd, string? note)
+    {
+        if (WindowForFolder(cwd) is not { } handle) return;
+        if (_news.Claude(handle, note)) Changed?.Invoke();
+    }
+
+    /// <summary>The VS Code window working in a folder: by the folders it opens, else by its title's folder name.</summary>
+    private nint? WindowForFolder(string cwd)
+    {
+        var folder = cwd.TrimEnd('\\', '/');
+        nint? best = null;
+        var bestLength = -1;
+        foreach (var w in _desktop.Windows().Where(w => WindowRules.KindOf(w.Exe) == AppKind.VsCode))
+        {
+            var space = SpaceOf(w.Handle);
+            var rule = space is null ? null : SpaceById(space)?.Windows.FirstOrDefault(r => WindowRules.Matches(r, w));
+            if (rule is not null && _state.Launches.GetValueOrDefault(rule.Id) is { } launch)
+                foreach (var root in _desktop.ProjectFolders(launch))
+                {
+                    var r = root.TrimEnd('\\', '/');
+                    var inside = folder.Equals(r, StringComparison.OrdinalIgnoreCase)
+                        || folder.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                        || folder.StartsWith(r + '/', StringComparison.OrdinalIgnoreCase);
+                    if (inside && r.Length > bestLength)
+                    {
+                        best = w.Handle;
+                        bestLength = r.Length;
+                    }
+                }
+            if (bestLength < 0 && WindowRules.KeyOf(w) is { } key && string.Equals(key, Path.GetFileName(folder), StringComparison.OrdinalIgnoreCase))
+                best = w.Handle;
+        }
+        return best;
     }
 
     /// <summary>Closes every window of the space (its layout saved first); apps may ask to save their work.</summary>

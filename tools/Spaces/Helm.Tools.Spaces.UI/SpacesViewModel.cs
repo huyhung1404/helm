@@ -151,6 +151,7 @@ public sealed class SpaceCard
     public int Notifications => Windows.Sum(w => w.Badge);
     public bool HasNotifications => Notifications > 0;
     public bool IsFocused => State == SpaceState.Focused;
+    public bool HasOpenWindows => Windows.Any(w => w.IsOpen) && !IsWindows;
     public bool IsWindows => Space.Id == SpacesController.WindowsSpace;
     public bool IsClosed => State == SpaceState.Closed;
     public bool CanFocus => State != SpaceState.Focused && (Windows.Any(w => w.IsOpen) || Reopenable > 0);

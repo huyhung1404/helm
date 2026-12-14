@@ -97,6 +97,7 @@ internal sealed class OverlayHost
         };
         model.FocusRequested += _service.Focus;
         model.LeaveRequested += _service.Leave;
+        model.CloseRequested += _service.CloseAll;
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SpacesOverlayModel.Mode)) Fit();

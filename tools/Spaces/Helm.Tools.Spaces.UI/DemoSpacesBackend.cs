@@ -40,6 +40,14 @@ public sealed class DemoSpacesBackend : ISpacesBackend
 
     public int OverlayScreen { get; set; }
 
+    public bool ClaudeHooks { get; set; } = true;
+
+    public string? ExtensionFolder => @"C:\Users\you\AppData\Local\Helm\tools\spaces\browser-extension";
+
+    public DateTimeOffset? ExtensionSeen => DateTimeOffset.Now.AddSeconds(-20);
+
+    public void OpenFolder(string folder) { }
+
     public int HiddenCount => _cards.Any(c => c.IsFocused) ? 9 : 0;
 
     public IReadOnlyList<SpaceCard> Cards() => _cards.OrderByDescending(c => c.IsFocused).ToList();

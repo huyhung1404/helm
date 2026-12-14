@@ -131,6 +131,17 @@
                             </Panel>
                         </Grid>
 
+                        <!-- ✕: close every window of the space (asks once: "Đóng?") -->
+                        <Button Classes="chip moves" Canvas.Left="10" Canvas.Top="8" Height="28" MinHeight="28" Padding="7,0"
+                                IsVisible="{Binding CanClose}" Opacity="{Binding NameOpacity}" IsHitTestVisible="{Binding IsNameShown}"
+                                Click="Close_Click" Tag="{Binding}" ToolTip.Tip="Đóng hẳn mọi cửa sổ của space (lần sau mở lại đúng chỗ)"
+                                AutomationProperties.Name="Đóng hết cửa sổ của space">
+                            <Panel>
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="13" IsVisible="{Binding !IsArmed}" />
+                                <TextBlock Text="Đóng?" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding IsArmed}" />
+                            </Panel>
+                        </Button>
+
                         <!-- Open: its windows with news -->
                         <ItemsControl Classes="moves" Canvas.Top="45" Width="200" ItemsSource="{Binding News}" Opacity="{Binding NewsOpacity}" IsHitTestVisible="False">
                             <ItemsControl.ItemTemplate>

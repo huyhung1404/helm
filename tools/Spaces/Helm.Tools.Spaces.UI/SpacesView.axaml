@@ -270,6 +270,10 @@
                                             </Button>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Classes="chip" ToolTip.Tip="Đóng hẳn mọi cửa sổ của space (lần sau mở lại đúng chỗ)" AutomationProperties.Name="Đóng hết cửa sổ"
+                                                    IsVisible="{Binding HasOpenWindows}" Click="CloseAll_Click" Tag="{Binding}">
+                                                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+                                            </Button>
                                             <Button Classes="chip" ToolTip.Tip="Sửa space: tên, phím, cửa sổ, bố cục" AutomationProperties.Name="Sửa space"
                                                     Command="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).EditCommand}" CommandParameter="{Binding}">
                                                 <ic:SymbolIcon Symbol="Edit" FontSize="16" />

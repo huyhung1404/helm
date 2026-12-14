@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Helm Spaces",
+  "version": "1.0.0",
+  "description": "Tells Helm Spaces which tabs each browser window holds, so a project's window opens again with its tabs.",
+  "permissions": ["tabs", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "128": "icon128.png" }
+}

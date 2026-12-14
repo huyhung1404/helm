@@ -96,4 +96,21 @@ public sealed class SpacesOverlayTests
         model.Activate(model.Cards.First(c => !c.IsFocused));
         Assert.NotNull(focused);
     }
+
+    [AvaloniaFact]
+    public void The_close_button_asks_once_then_closes_and_windows_has_none()
+    {
+        var model = SpacesDemo.Overlay(OverlayMode.Idle);
+        string? closed = null;
+        model.CloseRequested += id => closed = id;
+        Assert.False(model.Cards[0].CanClose); // "Windows"
+
+        var qdc = model.Cards.First(c => c.CanClose);
+        model.Close(qdc);
+        Assert.True(qdc.IsArmed);
+        Assert.Null(closed);
+        model.Close(qdc);
+        Assert.Equal(qdc.Space.Id, closed);
+        Assert.False(qdc.IsArmed);
+    }
 }

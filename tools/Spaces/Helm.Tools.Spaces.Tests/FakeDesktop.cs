@@ -115,6 +115,19 @@ public sealed class FakeDesktop : IDesktop
         NotificationSettings[app] = value;
     }
 
+    /// <summary>Folders a launch command works in (tests set them for a workspace file).</summary>
+    public Dictionary<string, string[]> Folders { get; } = [];
+
+    public IReadOnlyList<string> ProjectFolders(LaunchCommand command) => Folders.GetValueOrDefault(command.Arguments) ?? [command.Arguments];
+
+    public LaunchCommand? BrowserWindow(IReadOnlyList<string> urls) => new("msedge.exe", "--new-window " + string.Join(' ', urls));
+
+    /// <summary>Parent process of each pid (tests set it), and each pid's exe.</summary>
+    public Dictionary<int, (int Parent, string Exe)> Processes { get; } = [];
+
+    public (int Parent, string Exe)? ProcessInfo(int processId) =>
+        Processes.TryGetValue(processId, out var p) ? p : _windows.FirstOrDefault(w => w.Info.ProcessId == processId) is { } w ? (0, w.Info.Exe) : null;
+
     public void Close(nint handle)
     {
         Log.Add($"close {handle}");
@@ -139,4 +152,10 @@ public sealed class FakeDirectory : ISpaceDirectory
     }
 
     public void Add(string id, int hotkey, params WindowRule[] rules) => List.Add(new Space(id, id, "#22D3EE", hotkey, rules));
+
+    public Dictionary<string, IReadOnlyList<string>> Tabs { get; } = [];
+
+    public IReadOnlyList<string> TabsOf(string spaceId, string ruleId) => Tabs.GetValueOrDefault(ruleId) ?? [];
+
+    public void SetTabs(string spaceId, string ruleId, IReadOnlyList<string> urls) => Tabs[ruleId] = urls;
 }

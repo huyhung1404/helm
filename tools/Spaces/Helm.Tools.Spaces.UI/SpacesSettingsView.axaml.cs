@@ -21,6 +21,10 @@ public partial class SpacesSettingsView : UserControl
         (backend.HotkeyStyle switch { "AltShift" => AltShift, "CtrlAltShift" => CtrlAltShift, _ => CtrlAlt }).IsChecked = true;
         OverlaySwitch.IsChecked = backend.ShowOverlay;
         MuteSwitch.IsChecked = backend.MuteHidden;
+        ClaudeSwitch.IsChecked = backend.ClaudeHooks;
+        ExtensionPath.Text = backend.ExtensionFolder ?? "";
+        ExtensionState.Text = backend.ExtensionSeen is { } seen && DateTimeOffset.Now - seen < TimeSpan.FromMinutes(3) ? "Đã kết nối" : "Chưa kết nối";
+        ExtensionState.Foreground = backend.ExtensionSeen is null ? (Avalonia.Media.IBrush?)this.FindResource("HelmSecondaryText") : (Avalonia.Media.IBrush?)this.FindResource("HelmSuccess");
         AttachedToVisualTree += (_, _) =>
         {
             _loading = true;
@@ -63,6 +67,16 @@ public partial class SpacesSettingsView : UserControl
     private void Screen_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (!_loading && ScreenBox.SelectedIndex >= 0) Model.Backend.OverlayScreen = ScreenBox.SelectedIndex;
+    }
+
+    private void Claude_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (!_loading) Model.Backend.ClaudeHooks = ClaudeSwitch.IsChecked == true;
+    }
+
+    private void OpenExtension_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Model.Backend.ExtensionFolder is { } folder) Model.Backend.OpenFolder(folder);
     }
 
     private void Mute_Changed(object? sender, RoutedEventArgs e)

@@ -22,8 +22,13 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     private EngineSnapshot _snapshot = EngineSnapshot.Empty;
     private SpacesEngine? _engine;
 
-    public SpacesService(SpacesStore store, IToolBlobs blobs, IToolShell shell, IToolSettingsStore<SpacesSettings> settings, ILogger logger)
+    private LocalServer? _server;
+
+    public SpacesService(SpacesStore store, IToolBlobs blobs, IToolShell shell, IToolSettingsStore<SpacesSettings> settings, ILogger logger,
+        string? extensionSource = null, string? dataFolder = null)
     {
+        _extensionSource = extensionSource;
+        ExtensionFolder = dataFolder is null ? null : Path.Combine(dataFolder, "browser-extension");
         _store = store;
         _blobs = blobs;
         _shell = shell;
@@ -71,6 +76,8 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         await engine.StartAsync();
         engine.Post(c => c.MuteHidden = _settings.Current.MuteHidden);
         SetProblem(engine.RefusedHotkeys);
+        StartServer();
+        CopyExtension();
         if (_settings.Current.HotkeyStyle != HotkeyStyles.Default)
             engine.SetModifiers(HotkeyStyles.Modifiers(_settings.Current.HotkeyStyle), refused => _shell.Post(() => SetProblem(refused)));
         _shell.Post(Raise);
@@ -79,6 +86,8 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     public void Dispose()
     {
         _stopped = true;
+        _ = _server?.DisposeAsync().AsTask();
+        _server = null;
         _store.Changed -= OnStoreChanged;
         _engine?.Dispose();
         _engine = null;
@@ -175,6 +184,124 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
                 s.OverlayScreen = Math.Max(0, value);
                 s.OverlayY = null; // a new screen: the overlay starts near its top
             });
+            Raise();
+        }
+    }
+
+    private readonly string? _extensionSource;
+
+    public string? ExtensionFolder { get; }
+
+    public DateTimeOffset? ExtensionSeen { get; private set; }
+
+    public void OpenFolder(string folder)
+    {
+        if (Directory.Exists(folder)) _engine?.Post(_ => Native.StartAsShellUser($"explorer.exe \"{folder}\"", null));
+    }
+
+    /// <summary>Puts the shipped browser extension where it stays (the package folder changes with each version).</summary>
+    private void CopyExtension()
+    {
+        if (_extensionSource is null || ExtensionFolder is null || !Directory.Exists(_extensionSource)) return;
+        try
+        {
+            Directory.CreateDirectory(ExtensionFolder);
+            foreach (var file in Directory.GetFiles(_extensionSource))
+                File.Copy(file, Path.Combine(ExtensionFolder, Path.GetFileName(file)), overwrite: true);
+        }
+        catch (IOException e)
+        {
+            _logger.LogWarning(e, "Spaces: the browser extension could not be copied");
+        }
+    }
+
+    /// <summary>The local server for Claude's hooks and the browser extension; hooks installed when they are on.</summary>
+    private void StartServer()
+    {
+        if (_settings.Current.HookToken.Length == 0)
+            _settings.Update(s => s.HookToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)));
+        _server = LocalServer.Start(_settings.Current.HookToken, OnHook, OnBrowser, _logger);
+        if (_server is null)
+        {
+            _logger.LogWarning("Spaces: no free local port for Claude's hooks and the browser extension");
+            return;
+        }
+        if (_settings.Current.ClaudeHooks) InstallHooks();
+    }
+
+    private void OnHook(System.Text.Json.JsonElement hook)
+    {
+        if (_stopped || ClaudeHooks_NoteOf(hook) is not { } e) return;
+        _engine?.Post(c => c.ClaudeEvent(e.Cwd, e.Note));
+    }
+
+    private static (string Cwd, string? Note)? ClaudeHooks_NoteOf(System.Text.Json.JsonElement hook) => Helm.Tools.Spaces.ClaudeHooks.NoteOf(hook);
+
+    private void OnBrowser(System.Text.Json.JsonElement body)
+    {
+        if (_stopped || !body.TryGetProperty("windows", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+        var windows = list.EnumerateArray().Select(w => new BrowserWindow(
+            w.TryGetProperty("activeTitle", out var t) ? t.GetString() ?? "" : "",
+            w.TryGetProperty("urls", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.Array
+                ? u.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList() : [])).ToList();
+        _engine?.Post(c => c.BrowserReport(windows));
+        _shell.Post(() =>
+        {
+            var first = ExtensionSeen is null;
+            ExtensionSeen = DateTimeOffset.Now;
+            if (first) Raise();
+        });
+    }
+
+    /// <summary>Adds Spaces' hooks to Claude's settings (only when they are missing or changed).</summary>
+    private void InstallHooks()
+    {
+        if (_server is not { } server) return;
+        var path = Helm.Tools.Spaces.ClaudeHooks.SettingsPath();
+        try
+        {
+            var json = File.Exists(path) ? File.ReadAllText(path) : null;
+            if (Helm.Tools.Spaces.ClaudeHooks.IsInstalled(json, server.Port, _settings.Current.HookToken)) return;
+            WriteClaudeSettings(path, Helm.Tools.Spaces.ClaudeHooks.Install(json, server.Port, _settings.Current.HookToken));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _logger.LogWarning(e, "Spaces: Claude's settings could not take the hooks");
+        }
+    }
+
+    /// <summary>Takes Spaces' hooks out of Claude's settings (turned off, or the tool removed).</summary>
+    public static void UninstallHooks(ILogger logger)
+    {
+        var path = Helm.Tools.Spaces.ClaudeHooks.SettingsPath();
+        try
+        {
+            if (!File.Exists(path)) return;
+            if (Helm.Tools.Spaces.ClaudeHooks.Uninstall(File.ReadAllText(path)) is { } json) WriteClaudeSettings(path, json);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(e, "Spaces: Claude's settings could not drop the hooks");
+        }
+    }
+
+    /// <summary>Writes beside the file, then swaps it in: Claude never reads half a file.</summary>
+    private static void WriteClaudeSettings(string path, string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".helm-spaces.tmp";
+        File.WriteAllText(temp, json);
+        File.Move(temp, path, overwrite: true);
+    }
+
+    public bool ClaudeHooks
+    {
+        get => _settings.Current.ClaudeHooks;
+        set
+        {
+            _settings.Update(s => s.ClaudeHooks = value);
+            if (value) InstallHooks();
+            else UninstallHooks(_logger);
             Raise();
         }
     }

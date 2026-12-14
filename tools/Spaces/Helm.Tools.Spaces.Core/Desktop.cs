@@ -67,6 +67,15 @@ public interface IDesktop
 
     /// <summary>Stores the app's "notifications on" setting (null: removes it, back to Windows' default).</summary>
     void SetNotificationSetting(string app, int? value);
+
+    /// <summary>The folders a VS Code window works in, from how it opens (a folder, or the folders of a .code-workspace).</summary>
+    IReadOnlyList<string> ProjectFolders(LaunchCommand command);
+
+    /// <summary>How to open a browser window with these tabs on this PC (null: no browser found).</summary>
+    LaunchCommand? BrowserWindow(IReadOnlyList<string> urls);
+
+    /// <summary>A process's parent and exe file name (null: gone).</summary>
+    (int Parent, string Exe)? ProcessInfo(int processId);
 }
 
 /// <summary>The screens a layout was saved for, in words.</summary>
@@ -112,7 +121,13 @@ public sealed class SpacesLocalState
 
     /// <summary>Apps whose notifications Spaces turned off, with the setting they had: put back after a crash too.</summary>
     public List<MutedApp> Muted { get; set; } = [];
+
+    /// <summary>Which saved browser window (rule id) each open browser window is (by handle).</summary>
+    public Dictionary<long, string> BrowserRules { get; set; } = [];
 }
+
+/// <summary>One browser window as the Helm extension sees it: its tabs, and the title of the tab in front.</summary>
+public sealed record BrowserWindow(string ActiveTitle, IReadOnlyList<string> Urls);
 
 /// <param name="Before">The app's setting before Spaces turned it off (null: not set).</param>
 public sealed record MutedApp(string App, int? Before);

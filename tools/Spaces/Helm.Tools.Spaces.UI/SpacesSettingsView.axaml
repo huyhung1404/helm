@@ -74,6 +74,43 @@
             </Grid>
         </Border>
 
+        <!-- Claude Code -->
+        <Border Classes="glass">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Claude Code" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap"
+                               Text="Khi Claude đang hỏi, cần quyền hay vừa xong việc, cửa sổ VS Code của dự án đó có số đỏ và một dòng nói việc gì. Helm thêm hook của mình vào ~/.claude/settings.json (hook khác giữ nguyên); tắt là gỡ ra." />
+                </StackPanel>
+                <ToggleSwitch x:Name="ClaudeSwitch" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent=""
+                              AutomationProperties.Name="Theo dõi Claude Code" IsCheckedChanged="Claude_Changed" />
+            </Grid>
+        </Border>
+
+        <!-- The browser extension -->
+        <Border Classes="glass">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="head" Text="Extension cho trình duyệt" />
+                        <TextBlock Classes="secondary" TextWrapping="Wrap"
+                                   Text="Để cửa sổ Edge (hoặc Chrome) của một dự án mở lại đúng các tab. Extension chỉ nói chuyện với Helm trên máy này." />
+                    </StackPanel>
+                    <TextBlock x:Name="ExtensionState" Grid.Column="1" VerticalAlignment="Top" FontWeight="SemiBold" Margin="10,0,0,0" />
+                </Grid>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                           Text="1. Mở edge://extensions, bật Developer mode.  2. Bấm Load unpacked, chọn thư mục dưới đây.  3. Xong: Helm thấy extension sau vài giây." />
+                <TextBox x:Name="ExtensionPath" Classes="glass" IsReadOnly="True" AutomationProperties.Name="Thư mục extension" />
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenExtension_Click"
+                        AutomationProperties.Name="Mở thư mục extension">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                        <TextBlock Text="Mở thư mục extension" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
         <!-- Carry the spaces -->
         <Border Classes="glass">
             <StackPanel Spacing="12">

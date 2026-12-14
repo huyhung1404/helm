@@ -76,9 +76,19 @@ public sealed partial class DeckCard : ObservableObject
     [ObservableProperty]
     private double _newsOpacity;
 
+    /// <summary>"Close all" was pressed once: the next press closes every window of the space.</summary>
+    [ObservableProperty]
+    private bool _isArmed;
+
+    /// <summary>The built-in "Windows" space has no close button.</summary>
+    public bool CanClose => !Space.IsWindows && Space.Windows.Any(w => w.IsOpen);
+
     /// <summary>The name shows only when the cards are out.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNameShown))]
     private double _nameOpacity;
+
+    public bool IsNameShown => NameOpacity > 0;
 
     /// <summary>At rest a card with nothing new is faded; one with news stays fully there.</summary>
     [ObservableProperty]
@@ -156,6 +166,22 @@ public sealed partial class SpacesOverlayModel : ObservableObject
     /// <summary>The focused space's card was clicked again: back to plain Windows.</summary>
     public event Action? LeaveRequested;
 
+    /// <summary>A space's windows should all close (for good; they open again next time).</summary>
+    public event Action<string>? CloseRequested;
+
+    /// <summary>The ✕ on a card: the first press asks ("Đóng?"), the second closes every window of the space.</summary>
+    public void Close(DeckCard card)
+    {
+        if (!card.CanClose) return;
+        if (!card.IsArmed)
+        {
+            foreach (var c in Cards) c.IsArmed = c == card;
+            return;
+        }
+        card.IsArmed = false;
+        CloseRequested?.Invoke(card.Space.Id);
+    }
+
     /// <summary>A window is being dragged (null: the drag ended): the overlay opens and lights the card under the pointer.</summary>
     public void Dragging(string? title, double? y)
     {
@@ -228,6 +254,7 @@ public sealed partial class SpacesOverlayModel : ObservableObject
             }
             if (open < 0) open = Cards.Count - 1;
         }
+        if (open < 0) foreach (var c in Cards) c.IsArmed = false;
         if (open == _open) return;
         _open = open;
         Mode = open < 0 ? OverlayMode.Idle : OverlayMode.Hover;
