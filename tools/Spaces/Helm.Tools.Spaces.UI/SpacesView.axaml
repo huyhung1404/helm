@@ -67,13 +67,22 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
                                TextWrapping="Wrap" Margin="0,0,12,0" />
-                    <Button Grid.Column="1" Classes="chip" ToolTip.Tip="Cài đặt Spaces" AutomationProperties.Name="Cài đặt">
+                    <Button x:Name="GearButton" Grid.Column="1" Classes="chip" ToolTip.Tip="Xuất / nhập space" AutomationProperties.Name="Xuất / nhập space"
+                            Click="Gear_Click">
                         <ic:SymbolIcon Symbol="Settings" FontSize="16" />
                     </Button>
                 </Grid>
                 <TextBlock Classes="display" Text="Spaces" Margin="0,6,0,4" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="Mỗi dự án một space gồm các cửa sổ của nó. Bấm phím của space: chỉ còn cửa sổ của dự án đó trên màn hình và taskbar, các cửa sổ khác được ẩn đi." />
+
+                <!-- What an export or import did -->
+                <Border Classes="glass" Padding="16,12" Margin="0,18,0,0" IsVisible="{Binding HasNotice}" core:Motion.EnterOnShow="True">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="18" Foreground="{DynamicResource HelmSuccess}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                        <TextBlock Grid.Column="1" Text="{Binding Notice}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
 
                 <!-- Hotkeys another app holds -->
                 <Border Classes="glass" Padding="16,12" Margin="0,18,0,0" IsVisible="{Binding HasProblem}">

@@ -25,6 +25,30 @@ public sealed class SpacesPrefs
     public List<string> Shared { get; set; } = [];
 }
 
+/// <summary>Spaces carried in a file (from developer mode's test data to the real one, or to another Helm).</summary>
+public sealed class SpacesExport
+{
+    public int Version { get; set; } = 1;
+    public List<ExportedSpace> Spaces { get; set; } = [];
+    public List<string> Shared { get; set; } = [];
+
+    /// <summary>Which open window is in which space (valid on this PC while the windows stay open).</summary>
+    public List<Membership> Members { get; set; } = [];
+}
+
+public sealed class ExportedSpace
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#22D3EE";
+    public string Icon { get; set; } = "Folder";
+    public int Hotkey { get; set; }
+    public List<WindowRule> Windows { get; set; } = [];
+
+    /// <summary>The picture, a small PNG (null: none).</summary>
+    public byte[]? AvatarPng { get; set; }
+}
+
 /// <summary>What Spaces keeps on this PC only (not synced).</summary>
 public sealed class SpacesSettings
 {
@@ -70,6 +94,9 @@ public sealed class SpacesStore : ISpaceDirectory
     public IReadOnlyList<Space> Spaces => _snapshot.Select(s => s.Space).ToList();
 
     public SpaceRecord? Record(string id) => _snapshot.FirstOrDefault(s => s.Id == id).Record;
+
+    /// <summary>Every space with its record, in the list's order.</summary>
+    public IReadOnlyList<(string Id, SpaceRecord Record)> Records() => _snapshot.Select(s => (s.Id, s.Record)).ToList();
 
     public bool IsShared(string exe) => _shared.Contains(exe);
 

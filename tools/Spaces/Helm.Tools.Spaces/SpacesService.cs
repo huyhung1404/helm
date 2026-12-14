@@ -155,6 +155,69 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
 
     public void RemoveShared(string exe) => _store.RemoveShared(exe);
 
+    public async Task<string> ExportAsync(Stream destination)
+    {
+        var export = new SpacesExport { Shared = [.. _store.Shared], Members = [.. _settings.Current.State.Members] };
+        foreach (var (id, record) in _store.Records())
+        {
+            byte[]? png = null;
+            if (record.Avatar is { } blob)
+            {
+                using var bytes = new MemoryStream();
+                await _blobs.ReadAsync(blob, bytes);
+                png = bytes.ToArray();
+            }
+            export.Spaces.Add(new ExportedSpace
+            {
+                Id = id, Name = record.Name, Color = record.Color, Icon = record.Icon, Hotkey = record.Hotkey,
+                Windows = [.. record.Windows], AvatarPng = png,
+            });
+        }
+        await System.Text.Json.JsonSerializer.SerializeAsync(destination, export, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        return $"Đã xuất {export.Spaces.Count} space, {export.Shared.Count} app luôn hiện.";
+    }
+
+    public async Task<string> ImportAsync(Stream source)
+    {
+        var import = await System.Text.Json.JsonSerializer.DeserializeAsync<SpacesExport>(source)
+            ?? throw new System.Text.Json.JsonException("empty");
+        if (import.Version != 1) return "Tệp này của một Helm mới hơn: cập nhật Spaces rồi nhập lại.";
+        var here = _store.Records().ToDictionary(r => r.Record.Name, r => r.Id, StringComparer.CurrentCultureIgnoreCase);
+        var ids = new Dictionary<string, string>();
+        var added = 0;
+        foreach (var space in import.Spaces)
+        {
+            if (here.TryGetValue(space.Name, out var existing))
+            {
+                ids[space.Id] = existing;
+                continue;
+            }
+            var id = _store.Create(new SpaceDraft(space.Name, space.Color, space.Icon, space.Hotkey));
+            foreach (var rule in space.Windows) _store.AddRule(id, rule);
+            if (space.AvatarPng is { Length: > 0 } png)
+            {
+                using var bytes = new MemoryStream(png);
+                var blob = await _blobs.PutAsync(bytes);
+                using var image = new MemoryStream(png);
+                _avatars[blob.Id] = new Bitmap(image);
+                _store.SetAvatar(id, blob);
+            }
+            ids[space.Id] = id;
+            added++;
+        }
+        foreach (var exe in import.Shared) _store.AddShared(exe);
+
+        // Windows still open (same window, same process) go back to their space.
+        var open = _snapshot.BySpace.Values.SelectMany(w => w).Select(w => w.Info).Concat(_snapshot.Loose)
+            .GroupBy(w => (long)w.Handle).ToDictionary(g => g.Key, g => g.First().ProcessId);
+        var members = import.Members.Where(m => ids.ContainsKey(m.Space) && open.TryGetValue(m.Handle, out var pid) && pid == m.ProcessId).ToList();
+        if (members.Count > 0) _engine?.Post(c => members.ForEach(m => c.AddWindow(ids[m.Space], (nint)m.Handle)));
+
+        var kept = import.Spaces.Count - added;
+        return $"Đã nhập {added} space" + (kept > 0 ? $" ({kept} space trùng tên đã có, giữ nguyên)" : "")
+            + (members.Count > 0 ? $", {members.Count} cửa sổ đang mở về lại space của nó." : ".");
+    }
+
     public IImage? AvatarOf(string spaceId)
     {
         if (_store.Record(spaceId)?.Avatar is not { } blob) return null;

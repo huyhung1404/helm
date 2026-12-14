@@ -195,6 +195,13 @@ public sealed partial class SpacesViewModel : ObservableObject
     public int HiddenOthers => Backend.HiddenCount;
 
     public string? Problem => Backend.Problem;
+
+    /// <summary>What the last export or import did (null: nothing to say).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    private string? _notice;
+
+    public bool HasNotice => Notice is not null;
     public bool HasProblem => Problem is not null;
 
     public bool IsFirstRun => Spaces.Count == 0;

@@ -62,6 +62,15 @@ public interface ISpacesBackend
 
     void RemoveShared(string exe);
 
+    /// <summary>
+    /// Writes every space (with its picture), the always-shown apps and which open window is in which space to a JSON
+    /// file, to carry them to another Helm (from developer mode's test data to the real one). Returns a summary.
+    /// </summary>
+    Task<string> ExportAsync(Stream destination);
+
+    /// <summary>Reads such a file: spaces with a name already here are left as they are. Returns a summary.</summary>
+    Task<string> ImportAsync(Stream source);
+
     /// <summary>The picture of a space (null: none, or not downloaded yet).</summary>
     IImage? AvatarOf(string spaceId);
 }

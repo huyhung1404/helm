@@ -39,6 +39,14 @@ public sealed class DemoSpacesBackend : ISpacesBackend
 
     public IImage? AvatarOf(string spaceId) => _avatars.GetValueOrDefault(spaceId);
 
+    public async Task<string> ExportAsync(Stream destination)
+    {
+        await System.Text.Json.JsonSerializer.SerializeAsync(destination, new { version = 1, spaces = _cards.Select(c => c.Name) });
+        return $"Đã xuất {_cards.Count} space (demo).";
+    }
+
+    public Task<string> ImportAsync(Stream source) => Task.FromResult("Demo: không nhập gì.");
+
     public void Focus(string spaceId)
     {
         _windowsFocused = spaceId == SpacesController.WindowsSpace;

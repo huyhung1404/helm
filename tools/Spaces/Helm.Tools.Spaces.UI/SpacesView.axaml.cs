@@ -53,6 +53,55 @@ public partial class SpacesView : UserControl
         menu.ShowAt(button);
     }
 
+    /// <summary>The gear: carry the spaces to another Helm (a file), or bring them in.</summary>
+    private void Gear_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        var export = new MenuItem { Header = "Xuất space ra tệp…" };
+        export.Click += async (_, _) => await ExportAsync();
+        var import = new MenuItem { Header = "Nhập space từ tệp…" };
+        import.Click += async (_, _) => await ImportAsync();
+        menu.Items.Add(export);
+        menu.Items.Add(import);
+        menu.ShowAt(GearButton);
+    }
+
+    private async Task ExportAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var file = await storage.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = "Xuất space",
+            SuggestedFileName = $"spaces-{DateTime.Now:yyyy-MM-dd}.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("Spaces") { Patterns = ["*.json"] }],
+        });
+        if (file is null) return;
+        await using var stream = await file.OpenWriteAsync();
+        Model.Notice = await Model.Backend.ExportAsync(stream);
+    }
+
+    private async Task ImportAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var files = await storage.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Nhập space",
+            AllowMultiple = false,
+            FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Spaces") { Patterns = ["*.json"] }],
+        });
+        if (files.FirstOrDefault() is not { } file) return;
+        await using var stream = await file.OpenReadAsync();
+        try
+        {
+            Model.Notice = await Model.Backend.ImportAsync(stream);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            Model.Notice = "Tệp này không phải tệp space của Helm.";
+        }
+    }
+
     /// <summary>"Thêm app": a menu of the apps of open windows.</summary>
     private void AddShared_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
