@@ -29,11 +29,17 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         _shell = shell;
         _settings = settings;
         _logger = logger;
-        _store.Changed += () =>
-        {
-            _engine?.Refresh();
-            _shell.Post(Raise);
-        };
+        _store.Changed += OnStoreChanged;
+    }
+
+    /// <summary>Stopped (the tool turned off, updated or reloaded): nothing is raised any more.</summary>
+    private bool _stopped;
+
+    private void OnStoreChanged()
+    {
+        if (_stopped) return;
+        _engine?.Refresh();
+        _shell.Post(Raise);
     }
 
     public event Action? Changed;
@@ -52,10 +58,14 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         var engine = new SpacesEngine(_store, () => _settings.Current.State, state => _settings.Update(s => s.State = state), _logger);
         engine.SnapshotChanged += s => _shell.Post(() =>
         {
+            if (_stopped) return;
             _snapshot = s;
             Raise();
         });
-        engine.WindowDrag += (h, title) => _shell.Post(() => WindowDrag?.Invoke(h, title));
+        engine.WindowDrag += (h, title) => _shell.Post(() =>
+        {
+            if (!_stopped) WindowDrag?.Invoke(h, title);
+        });
         _engine = engine;
         await engine.StartAsync();
         engine.Post(c => c.MuteHidden = _settings.Current.MuteHidden);
@@ -66,6 +76,8 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
 
     public void Dispose()
     {
+        _stopped = true;
+        _store.Changed -= OnStoreChanged;
         _engine?.Dispose();
         _engine = null;
     }
@@ -271,5 +283,8 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         }
     }
 
-    private void Raise() => Changed?.Invoke();
+    private void Raise()
+    {
+        if (!_stopped) Changed?.Invoke();
+    }
 }

@@ -33,6 +33,20 @@ internal sealed class OverlayHost
         service.WindowDrag += OnWindowDrag;
     }
 
+    /// <summary>
+    /// The tool stops (turned off, updated, reloaded): the window closes for good. Until then a late change of the
+    /// spaces could open it again from a tool instance Helm no longer runs (two overlays on screen).
+    /// </summary>
+    public void Stop()
+    {
+        _stopped = true;
+        _service.Changed -= Update;
+        _service.WindowDrag -= OnWindowDrag;
+        Close();
+    }
+
+    private bool _stopped;
+
     public void Close()
     {
         _dragPoll?.Stop();
@@ -45,6 +59,7 @@ internal sealed class OverlayHost
 
     private void Update()
     {
+        if (_stopped) return;
         IReadOnlyList<SpaceCard> cards = [_service.WindowsCard(), .. _service.Cards()];
         var running = cards.Any(c => !c.IsWindows && !c.IsClosed);
         if (!running || !_settings.Current.ShowOverlay)
@@ -174,12 +189,13 @@ internal sealed class SpacesBackground(SpacesService service, OverlayHost overla
     public Task StopAsync()
     {
         var done = new TaskCompletionSource();
+        // The service stops raising first, then the overlay closes for good (no late change can bring it back).
+        service.Dispose();
         shell.Post(() =>
         {
-            overlay.Close();
+            overlay.Stop();
             done.TrySetResult();
         });
-        service.Dispose();
         return done.Task;
     }
 }

@@ -11,39 +11,6 @@ namespace Helm.Tools.Spaces.Tests;
 /// <summary>Export from one Helm's spaces (developer mode's test data) and import into another (the real data).</summary>
 public sealed class SpacesTransferTests
 {
-    private sealed class MemoryBlobs : IToolBlobs
-    {
-        private readonly Dictionary<string, byte[]> _files = [];
-
-        public async Task<ToolBlob> PutAsync(Stream source, IProgress<double>? progress = null, CancellationToken ct = default)
-        {
-            using var copy = new MemoryStream();
-            await source.CopyToAsync(copy, ct);
-            var id = Guid.NewGuid().ToString("N");
-            _files[id] = copy.ToArray();
-            return new ToolBlob(id, copy.Length, 1 << 16, 1, [1, 2, 3]);
-        }
-
-        public async Task ReadAsync(ToolBlob blob, Stream destination, IProgress<double>? progress = null, CancellationToken ct = default) =>
-            await destination.WriteAsync(_files[blob.Id], ct);
-
-        public bool IsCached(ToolBlob blob) => _files.ContainsKey(blob.Id);
-    }
-
-    private sealed class NowShell : IToolShell
-    {
-        public void Notify(string title, string message) { }
-        public void Post(Action action) => action();
-        public void OpenTool(string id) { }
-    }
-
-    private sealed class MemorySettings : IToolSettingsStore<SpacesSettings>
-    {
-        public SpacesSettings Current { get; } = new();
-        public void Update(Action<SpacesSettings> change) => change(Current);
-        public event EventHandler<SpacesSettings>? Changed { add { } remove { } }
-    }
-
     private static (SpacesService Service, SpacesStore Store) Helm()
     {
         var store = new SpacesStore(new MemoryData());
@@ -93,5 +60,20 @@ public sealed class SpacesTransferTests
         file.Position = 0;
         Assert.Contains("trùng tên", await real.ImportAsync(file));
         Assert.Single(realStore.Spaces);
+    }
+
+    [AvaloniaFact]
+    public void A_stopped_service_raises_nothing_when_the_spaces_change()
+    {
+        var (service, store) = Helm();
+        var raised = 0;
+        service.Changed += () => raised++;
+        store.Create(new SpaceDraft("A", "#22D3EE", "Phone", 1));
+        Assert.True(raised > 0);
+
+        service.Dispose(); // the tool stopped (reloaded, updated, turned off)
+        raised = 0;
+        store.Create(new SpaceDraft("B", "#A78BFA", "Rocket", 2));
+        Assert.Equal(0, raised);
     }
 }
