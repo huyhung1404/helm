@@ -1,15 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ic="using:FluentIcons.Avalonia"
-             xmlns:core="using:Helm.Core.Ui"
              xmlns:s="using:Helm.Tools.Spaces"
              x:Class="Helm.Tools.Spaces.SpacesOverlayView"
              x:DataType="s:SpacesOverlayModel">
 
-    <!-- The floating overlay, in a small topmost window that never takes the focus (top left by default, moved by
-         dragging the bar). Compact: how many spaces run, a chip per space with its news. Pointer over it: each space's
-         windows that have news. A window being dragged: bigger chips to drop it on. -->
+    <!-- The floating overlay, a small topmost window at the left edge of the screen that never takes the focus (moves
+         up and down by dragging). One drawer card per running space, tucked into the edge: only its tab shows, the
+         name and the count in red. The pointer on a card pulls it out like a drawer: its body shows the state and the
+         windows with news. The focused space's tab is lit and stands a little further out. Faded at rest.
+         Only opacity and transforms move (compositor); the window's room never changes. -->
     <UserControl.Styles>
+        <Style Selector="Border.drawer">
+            <Setter Property="Width" Value="380" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="CornerRadius" Value="0,12,12,0" />
+            <Setter Property="Background" Value="{DynamicResource HelmSheetBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="BorderThickness" Value="0,1,1,1" />
+            <Setter Property="BoxShadow" Value="{DynamicResource HelmGlassShadow}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.drawer.out">
+            <Setter Property="BoxShadow" Value="{DynamicResource HelmHeroShadow}" />
+        </Style>
+        <Style Selector="Border.drawer.focused">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+            <Setter Property="BorderThickness" Value="0,1.5,1.5,1.5" />
+        </Style>
+        <Style Selector="Border.drawer.focused Border.tab">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        </Style>
+        <Style Selector="Border.drawer.target">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
+            <Setter Property="BorderThickness" Value="0,2,2,2" />
+        </Style>
         <Style Selector="Border.dot">
             <Setter Property="Width" Value="22" />
             <Setter Property="Height" Value="22" />
@@ -22,195 +53,95 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="Border.badge">
-            <Setter Property="Background" Value="{DynamicResource HelmPillBackground}" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="MinWidth" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Padding" Value="5,0" />
+        <!-- The count: a number in a red box, easy to see from the corner of the eye -->
+        <Style Selector="Border.count">
+            <Setter Property="Background" Value="{DynamicResource HelmDanger}" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="MinWidth" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Padding" Value="6,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style Selector="Border.badge > TextBlock">
-            <Setter Property="FontSize" Value="10.5" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource HelmPillForeground}" />
+        <Style Selector="Border.count > TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmSheetBackground}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- A chip: a space in the compact bar -->
-        <Style Selector="Border.chip">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="4,4,6,4" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-        </Style>
-        <Style Selector="Border.chip.focused">
-            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
-        </Style>
-        <!-- A drop target: a space while a window is dragged -->
-        <Style Selector="Border.target">
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
-            <Setter Property="Background" Value="{DynamicResource HelmGlass}" />
-        </Style>
-        <Style Selector="Border.target.over">
-            <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
-            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        <Style Selector="StackPanel#Root">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+                </Transitions>
+            </Setter>
         </Style>
     </UserControl.Styles>
 
-    <Panel>
-        <!-- ================= COMPACT ================= -->
-        <Border x:Name="CompactBar" Classes="sheet" CornerRadius="16" Padding="6" IsVisible="{Binding IsCompact}" HorizontalAlignment="Left"
-                VerticalAlignment="Top" BoxShadow="{DynamicResource HelmHeroShadow}" core:Motion.EnterOnShow="True"
-                ToolTip.Tip="Spaces · kéo để di chuyển">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-                <!-- How many spaces run -->
-                <Border Padding="6,0,8,0" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <ic:SymbolIcon Symbol="Grid" FontSize="15" Foreground="{DynamicResource HelmEyebrow}" />
-                        <TextBlock Text="{Binding RunningText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-                <ItemsControl ItemsSource="{Binding Chips}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="4" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="s:OverlayChip">
-                            <Border Classes="chip" Classes.focused="{Binding IsFocused}" ToolTip.Tip="{Binding HotkeyText}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Border Classes="dot" Background="{Binding Color}">
+    <!-- The window's room is the cards pulled out; what is tucked past the screen edge is clipped -->
+    <StackPanel x:Name="Root" Spacing="6" Width="396" Opacity="{Binding DeckOpacity}" ClipToBounds="True"
+                HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+        <StackPanel.CacheMode>
+            <BitmapCache />
+        </StackPanel.CacheMode>
+
+        <!-- How many run (while dropping: which window moves) -->
+        <Border Classes="drawer" Width="NaN" Height="30" HorizontalAlignment="Left" Padding="10,0,12,0" ToolTip.Tip="Spaces đang chạy · kéo để di chuyển">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="Grid" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding RunningText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding !IsDropping}" />
+                <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="290"
+                           IsVisible="{Binding IsDropping}">
+                    <Run Text="Chuyển: " Foreground="{DynamicResource HelmEyebrow}" /><Run Text="{Binding Dragged}" />
+                </TextBlock>
+            </StackPanel>
+        </Border>
+
+        <ItemsControl x:Name="Deck" ItemsSource="{Binding Cards}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="6" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:DeckCard">
+                    <Border Classes="drawer" Classes.focused="{Binding IsFocused}" Classes.target="{Binding IsTarget}" Classes.out="{Binding IsOut}"
+                            RenderTransform="{Binding Shift}" Tag="{Binding}">
+                        <Grid ColumnDefinitions="*,180">
+                            <!-- The body: shows only pulled out -->
+                            <StackPanel Margin="14,0,8,0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Classes="muted" FontSize="11.5" Text="{Binding StateLine}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock FontSize="12" Text="{Binding NewsLine}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HelmEyebrow}" />
+                                <TextBlock Classes="muted" FontSize="11" Text="{Binding MoreNews}" IsVisible="{Binding HasMoreNews}" />
+                            </StackPanel>
+                            <!-- The tab: always out -->
+                            <Border Grid.Column="1" Classes="tab">
+                                <Grid ColumnDefinitions="Auto,*,Auto,5">
+                                    <Border Classes="dot" Background="{Binding Color}" Margin="10,0,8,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Initial}" />
                                     </Border>
-                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding IsFocused}" />
-                                    <Border Classes="badge" IsVisible="{Binding HasCount}">
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="2" Classes="count" IsVisible="{Binding HasCount}" Margin="6,0,8,0">
                                         <TextBlock Text="{Binding Count}" />
                                     </Border>
-                                </StackPanel>
+                                    <Border Grid.Column="3" Background="{Binding Color}" />
+                                </Grid>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!-- ================= DETAILS (pointer over it) ================= -->
-        <Border Classes="sheet" CornerRadius="18" Width="340" Padding="14,12,14,14" IsVisible="{Binding IsDetails}" HorizontalAlignment="Left"
-                VerticalAlignment="Top" BoxShadow="{DynamicResource HelmHeroShadow}" core:Motion.EnterOnShow="True">
-            <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel>
-                        <TextBlock Classes="eyebrow" Text="SPACES" FontSize="11" />
-                        <TextBlock Text="{Binding HeaderLine}" FontSize="14" FontWeight="SemiBold" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Classes="chip" Width="30" Height="30" MinHeight="30" Padding="0" VerticalAlignment="Top"
-                            ToolTip.Tip="Mở Spaces trong Helm" AutomationProperties.Name="Mở Spaces">
-                        <ic:SymbolIcon Symbol="Open" FontSize="14" />
-                    </Button>
-                </Grid>
-                <ItemsControl ItemsSource="{Binding Chips}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="8" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="s:OverlayChip">
-                            <Border Classes="chip" Classes.focused="{Binding IsFocused}" Background="{DynamicResource HelmGlass}" Padding="10,8">
-                                <StackPanel Spacing="6">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <Border Classes="dot" Background="{Binding Color}" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding Initial}" />
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Classes="muted" FontSize="11.5" Text="{Binding Summary}" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="2" Classes="muted" FontSize="11" Text="{Binding HotkeyText}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                                    </Grid>
-                                    <ItemsControl ItemsSource="{Binding News}" IsVisible="{Binding HasNews}" Margin="30,0,0,0">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Spacing="4" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="s:WindowRow">
-                                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                                    <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="13" Margin="0,1,6,0" VerticalAlignment="Top"
-                                                                   Foreground="{DynamicResource HelmSecondaryText}" />
-                                                    <StackPanel Grid.Column="1">
-                                                        <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Note}" FontSize="11.5" Foreground="{DynamicResource HelmEyebrow}" TextWrapping="Wrap"
-                                                                   IsVisible="{Binding HasNote}" />
-                                                    </StackPanel>
-                                                    <Border Grid.Column="2" Classes="badge" Margin="6,0,0,0" VerticalAlignment="Top">
-                                                        <TextBlock Text="{Binding BadgeText}" />
-                                                    </Border>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="{Binding HasFocus}"
-                        ToolTip.Tip="Trả mọi cửa sổ về như bình thường · Ctrl+Alt+0" AutomationProperties.Name="Thoát tập trung">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ic:SymbolIcon Symbol="ArrowExit" FontSize="15" />
-                        <TextBlock Text="Thoát tập trung" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Border>
-
-        <!-- ================= DROPPING (a window is dragged) ================= -->
-        <Border Classes="sheet" CornerRadius="18" Padding="12" IsVisible="{Binding IsDropping}" HorizontalAlignment="Left"
-                VerticalAlignment="Top" BoxShadow="{DynamicResource HelmHeroShadow}" core:Motion.EnterOnShow="True">
-            <StackPanel Spacing="10">
-                <StackPanel Spacing="1" Margin="2,0">
-                    <TextBlock Classes="eyebrow" Text="CHUYỂN CỬA SỔ" FontSize="11" />
-                    <TextBlock Text="{Binding Dragged}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="420" HorizontalAlignment="Left" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <ItemsControl ItemsSource="{Binding Chips}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="8" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="s:OverlayChip">
-                                <Border Classes="target" Classes.over="{Binding IsDropTarget}" Width="104">
-                                    <StackPanel Spacing="6" HorizontalAlignment="Center">
-                                        <Border Classes="dot" Background="{Binding Color}" Width="32" Height="32" CornerRadius="9" HorizontalAlignment="Center">
-                                            <TextBlock Text="{Binding Initial}" FontSize="14" />
-                                        </Border>
-                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Border Classes="target" Width="104" BorderBrush="{DynamicResource HelmGlassStroke}" ToolTip.Tip="Thả để tạo space mới với cửa sổ này">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <Border Width="32" Height="32" CornerRadius="9" BorderThickness="1.5" BorderBrush="{DynamicResource HelmSecondaryText}" HorizontalAlignment="Center">
-                                <ic:SymbolIcon Symbol="Add" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <TextBlock Text="Space mới" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                        </StackPanel>
+                        </Grid>
                     </Border>
-                </StackPanel>
-                <TextBlock Classes="muted" FontSize="12" Text="{Binding DropLine}" Margin="2,0" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Dropping: a new space from this window -->
+        <Border Classes="drawer" Width="NaN" HorizontalAlignment="Left" Padding="12,0,16,0" IsVisible="{Binding IsDropping}" BoxShadow=""
+                ToolTip.Tip="Thả để tạo space mới với cửa sổ này">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ic:SymbolIcon Symbol="Add" FontSize="16" VerticalAlignment="Center" />
+                <TextBlock Text="Space mới" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
         </Border>
-    </Panel>
+        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding DropLine}" IsVisible="{Binding IsDropping}" Margin="10,0" />
+    </StackPanel>
 </UserControl>

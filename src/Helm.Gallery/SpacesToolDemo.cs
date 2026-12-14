@@ -25,11 +25,11 @@ internal static class SpacesToolDemo
         Children =
         {
             new Backdrop(),
-            new SpacesOverlayView(SpacesDemo.Overlay(mode))
+            new SpacesOverlayView(SpacesDemo.Overlay(mode), followPointer: mode == OverlayMode.Idle)
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(16),
+                Margin = new Thickness(0, 60, 0, 0),
             },
         },
     };
