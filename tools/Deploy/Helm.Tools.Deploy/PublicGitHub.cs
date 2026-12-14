@@ -32,6 +32,49 @@ public sealed class PublicGitHub(HttpClient http, string repository)
         return runs.All(r => r.GetProperty("conclusion").GetString() == "success") ? CiState.Green : CiState.Red;
     }
 
+    /// <summary>
+    /// Why CI is red on a commit, read without a token: the failure annotations of each failed job (CI writes one per
+    /// failed test; the compiler writes build errors), else the failed step's name. At most <paramref name="max"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> CiProblemsAsync(string sha, int max = 6, CancellationToken ct = default)
+    {
+        using var doc = await GetAsync($"https://api.github.com/repos/{Repository}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=5", ct).ConfigureAwait(false);
+        var failedRuns = doc.RootElement.GetProperty("workflow_runs").EnumerateArray()
+            .Where(r => r.GetProperty("status").GetString() == "completed" && r.GetProperty("conclusion").GetString() is not ("success" or "skipped"))
+            .Select(r => r.GetProperty("id").GetInt64()).ToList();
+        var problems = new List<string>();
+        foreach (var run in failedRuns)
+        {
+            using var jobs = await GetAsync($"https://api.github.com/repos/{Repository}/actions/runs/{run}/jobs?per_page=50", ct).ConfigureAwait(false);
+            foreach (var job in jobs.RootElement.GetProperty("jobs").EnumerateArray().Where(j => j.GetProperty("conclusion").GetString() == "failure"))
+            {
+                using var notes = await GetAsync($"https://api.github.com/repos/{Repository}/check-runs/{job.GetProperty("id").GetInt64()}/annotations?per_page=50", ct)
+                    .ConfigureAwait(false);
+                var found = FailureNotes(notes.RootElement);
+                problems.AddRange(found.Count > 0 ? found : [FailedStep(job)]);
+            }
+            if (problems.Count > 0) break; // one failed run says enough (the other branch runs the same commit)
+        }
+        return problems.Distinct().Take(max).ToList();
+    }
+
+    /// <summary>The failure annotations, without GitHub's own "Process completed with exit code" line.</summary>
+    public static IReadOnlyList<string> FailureNotes(JsonElement annotations) =>
+        annotations.EnumerateArray()
+            .Where(a => a.GetProperty("annotation_level").GetString() == "failure")
+            .Select(a => (a.GetProperty("message").GetString() ?? "").Trim())
+            .Where(m => m.Length > 0 && !m.StartsWith("Process completed with exit code", StringComparison.Ordinal))
+            .Select(m => m.Replace("\r", "").Split('\n')[0])
+            .ToList();
+
+    private static string FailedStep(JsonElement job)
+    {
+        var name = job.GetProperty("name").GetString();
+        var step = job.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array
+            ? steps.EnumerateArray().FirstOrDefault(s => s.GetProperty("conclusion").GetString() == "failure") : default;
+        return step.ValueKind == JsonValueKind.Object ? $"{name}: bước \"{step.GetProperty("name").GetString()}\" hỏng" : $"{name} hỏng";
+    }
+
     public async Task<IReadOnlyList<HelmRelease>> ReleasesAsync(CancellationToken ct = default)
     {
         using var doc = await GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=8", ct).ConfigureAwait(false);

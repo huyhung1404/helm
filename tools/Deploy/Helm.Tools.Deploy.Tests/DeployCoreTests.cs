@@ -75,6 +75,29 @@ public class ReleasePlannerTests
     }
 
     [Fact]
+    public void A_red_CI_says_which_tests_failed()
+    {
+        var ci = ReleasePlanner.Checks(Repo(), "o/helm", CiState.Red, true, false, ["A.B.Test_one: boom", "build: bước \"Test\" hỏng"])
+            .Single(c => c.Name == "CI green");
+        Assert.False(ci.Ok);
+        Assert.Contains("• A.B.Test_one: boom", ci.Detail);
+        Assert.Contains("• build: bước \"Test\" hỏng", ci.Detail);
+    }
+
+    [Fact]
+    public void Only_the_failure_annotations_of_a_job_count_and_not_githubs_exit_code_line()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            [
+              { "annotation_level": "warning", "message": "Node.js 20 is deprecated." },
+              { "annotation_level": "failure", "message": "Helm.Ui.Tests.WalletViewTests.X: The calling thread cannot access this object\n   at ..." },
+              { "annotation_level": "failure", "message": "Process completed with exit code 1." }
+            ]
+            """);
+        Assert.Equal(["Helm.Ui.Tests.WalletViewTests.X: The calling thread cannot access this object"], PublicGitHub.FailureNotes(doc.RootElement));
+    }
+
+    [Fact]
     public void Github_urls_are_read()
     {
         Assert.Equal("huyhung1404/helm", RepoReader.GitHubRepository("https://github.com/huyhung1404/helm.git"));

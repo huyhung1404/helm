@@ -45,7 +45,9 @@ public static partial class ReleasePlanner
     }
 
     /// <summary>The checks shown under the candidates (a blocking one stops the batch).</summary>
-    public static IReadOnlyList<PreCheck> Checks(RepoSnapshot repo, string repository, CiState ci, bool tokenSet, bool helmPicked)
+    /// <param name="ciProblems">Why CI is red (failed tests, build errors), shown in its check.</param>
+    public static IReadOnlyList<PreCheck> Checks(RepoSnapshot repo, string repository, CiState ci, bool tokenSet, bool helmPicked,
+        IReadOnlyList<string>? ciProblems = null)
     {
         if (repo.Problem is not null) return [new("Repository", false, repo.Problem)];
         var checks = new List<PreCheck>
@@ -66,7 +68,9 @@ public static partial class ReleasePlanner
             {
                 CiState.Green => new("CI green", true, "Build và test đều qua trên commit này."),
                 CiState.Running => new("CI green", false, "CI còn đang chạy trên commit này: đợi nó xong.", Blocking: false),
-                CiState.Red => new("CI green", false, "CI trên commit này bị đỏ: sửa trước khi phát hành."),
+                CiState.Red => new("CI green", false, ciProblems is { Count: > 0 }
+                    ? "CI trên commit này bị đỏ:\n" + string.Join("\n", ciProblems.Select(p => "• " + p))
+                    : "CI trên commit này bị đỏ: sửa trước khi phát hành."),
                 _ => new("CI green", false, "Chưa thấy CI cho commit này.", Blocking: false),
             },
             tokenSet ? new("Token", true, "Token phát hành đã đặt (General → Releases).") : new("Token", false, "Chưa có token: đặt trong General → Releases."),

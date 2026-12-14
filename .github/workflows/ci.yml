@@ -65,7 +65,22 @@ jobs:
           # Detailed console output: a crash outside a test ("Catastrophic failure") prints its stack trace only there.
           dotnet test --configuration Release --no-build --logger "trx;LogFileName=results.trx" --logger "console;verbosity=detailed"
           $code = $LASTEXITCODE
-          if ($code -ne 0) { Write-Output '--- wrangler log ---'; Get-Content (Join-Path $worker 'wrangler.log') -Tail 80 }
+          if ($code -ne 0) {
+            # Each failed test becomes an annotation: GitHub shows those without signing in, so Helm's Deploy tool
+            # can say which test failed (job logs need a token).
+            $failed = 0
+            foreach ($trx in Get-ChildItem tests -Recurse -Filter results.trx) {
+              $doc = [xml](Get-Content $trx.FullName -Raw)
+              foreach ($r in $doc.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' }) {
+                if ($failed++ -ge 10) { break }
+                $message = "$($r.Output.ErrorInfo.Message)".Trim()
+                if ($message.Length -gt 400) { $message = $message.Substring(0, 400) + '...' }
+                $text = "$($r.testName): $message" -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+                Write-Output "::error title=Failed test::$text"
+              }
+            }
+            Write-Output '--- wrangler log ---'; Get-Content (Join-Path $worker 'wrangler.log') -Tail 80
+          }
           Stop-Process -Id $wrangler.Id -Force -ErrorAction SilentlyContinue
           exit $code
 

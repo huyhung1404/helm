@@ -58,7 +58,8 @@ public sealed class DeployBackend : IDeployBackend
         var repo = await new RepoReader(new ProcessGit(folder)).ReadAsync(fetch: true, ct).ConfigureAwait(false);
         var ci = repo.Problem is null ? await Try(() => _github.CiAsync(repo.Head, ct), CiState.Unknown) : CiState.Unknown;
         var candidates = ReleasePlanner.Candidates(repo, published);
-        var checks = ReleasePlanner.Checks(repo, _gate.Repository, ci, _gate.IsConfigured, candidates.Any(c => c.Kind == ItemKind.Helm));
+        var problems = ci == CiState.Red ? await Try(() => _github.CiProblemsAsync(repo.Head, ct: ct), []) : [];
+        var checks = ReleasePlanner.Checks(repo, _gate.Repository, ci, _gate.IsConfigured, candidates.Any(c => c.Kind == ItemKind.Helm), problems);
         return new DeployData(candidates, checks, releases, Rows(repo, published, candidates), history, repo.Problem);
     }
 
