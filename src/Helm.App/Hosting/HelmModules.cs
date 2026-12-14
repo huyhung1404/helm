@@ -7,7 +7,6 @@ using Helm.Modules.Ssh;
 using Helm.Modules.Scratch;
 using Helm.Modules.Vault;
 using Helm.Modules.Vocab;
-using Helm.Modules.WindowZones;
 using Helm.Modules.Tracker;
 using Helm.Modules.Wallet;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +31,6 @@ internal static class HelmModules
         services.AddScratchModule();
         services.AddSshModule();
         services.AddQuickCaptureModule();
-        services.AddWindowZonesModule();
         services.AddVocabModule();
     }
 }

@@ -32,7 +32,6 @@ internal static class HomeDemo
         Tool("ssh", "SSH", "Security & Servers"),
         Tool("vault", "Vault", "Security & Servers"),
         Tool("keyboard", "Helm Keyboard", "Windows & Desktop"),
-        Tool("window-zones", "Window Zones", "Windows & Desktop"),
     ];
 
     // Helm Keyboard is a tool package: its icon is the package's own, as the menu draws it.

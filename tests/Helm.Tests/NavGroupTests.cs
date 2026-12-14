@@ -20,7 +20,6 @@ public class NavGroupTests
         ["novel-reader"] = ModuleGroup.MoneyAndMedia,
         ["vault"] = ModuleGroup.SecurityAndServers,
         ["ssh"] = ModuleGroup.SecurityAndServers,
-        ["window-zones"] = ModuleGroup.WindowsAndDesktop,
         ["vocab"] = ModuleGroup.Learning,
     };
 

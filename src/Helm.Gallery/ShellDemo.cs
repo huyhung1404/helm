@@ -52,7 +52,6 @@ internal static class ShellDemo
         Tool("ssh", "SSH", ModuleGroup.SecurityAndServers),
         Tool("vault", "Vault", ModuleGroup.SecurityAndServers),
         Tool("keyboard", "Helm Keyboard", ModuleGroup.WindowsAndDesktop, on: false),
-        Tool("window-zones", "Window Zones", ModuleGroup.WindowsAndDesktop),
         Tool("vocab", "Vocabulary", ModuleGroup.Learning),
     ];
 
