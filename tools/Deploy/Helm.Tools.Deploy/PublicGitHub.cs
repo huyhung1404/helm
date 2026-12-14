@@ -11,11 +11,12 @@ public sealed class PublicGitHub(HttpClient http, string repository)
 {
     public string Repository { get; } = repository;
 
-    private async Task<JsonDocument> GetAsync(string url, CancellationToken ct)
+    /// <param name="raw">An API file read: the file itself, not its JSON description.</param>
+    private async Task<JsonDocument> GetAsync(string url, CancellationToken ct, bool raw = false)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Helm-Deploy", "1.0"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(raw ? "application/vnd.github.raw" : "application/vnd.github+json"));
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new HttpRequestException($"GitHub {(int)response.StatusCode} cho {url}", null, response.StatusCode);
         return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
@@ -51,12 +52,15 @@ public sealed class PublicGitHub(HttpClient http, string repository)
     }
 
     /// <summary>Each tool's Windows versions in the signed index (read, not verified: Helm verifies before installing).</summary>
-    /// <param name="fresh">Past the file cache in front of raw.githubusercontent.com (a URL it has not seen), to check a release just made.</param>
+    /// <param name="fresh">
+    /// Read through GitHub's API instead of raw.githubusercontent.com, whose cache serves the old index for minutes
+    /// after a release (and ignores query strings). The API counts against the hourly limit: only to check a release.
+    /// </param>
     public async Task<IReadOnlyList<PublishedTool>> ToolsAsync(CancellationToken ct = default, bool fresh = false)
     {
-        var url = $"https://raw.githubusercontent.com/{Repository}/tool-packages/tool-index.json";
-        if (fresh) url += "?t=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        using var doc = await GetAsync(url, ct).ConfigureAwait(false);
+        using var doc = fresh
+            ? await GetAsync($"https://api.github.com/repos/{Repository}/contents/tool-index.json?ref=tool-packages", ct, raw: true).ConfigureAwait(false)
+            : await GetAsync($"https://raw.githubusercontent.com/{Repository}/tool-packages/tool-index.json", ct).ConfigureAwait(false);
         var list = new List<PublishedTool>();
         foreach (var tool in doc.RootElement.GetProperty("tools").EnumerateObject())
         {

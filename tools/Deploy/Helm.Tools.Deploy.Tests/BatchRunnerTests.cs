@@ -58,6 +58,8 @@ public sealed class BatchRunnerTests : IDisposable
         }
     }
 
+    static BatchRunnerTests() => BatchRunner.CheckEvery = TimeSpan.Zero;
+
     private BatchRunner Runner(int indexLag = 0) => new(_gate, _shell, new DeployStore(Path.Combine(_root, "store")),
         new PublicGitHub(new HttpClient(new FakeGitHub(indexLag)), "o/helm"), TimeSpan.FromMilliseconds(20));
 

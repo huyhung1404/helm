@@ -19,6 +19,9 @@ internal sealed class RunningItem(Candidate candidate, ReleaseLine line, string 
     /// <summary>When the run finished and the check of the published result began.</summary>
     public DateTimeOffset? CheckingSince { get; set; }
 
+    /// <summary>The last read of the published result (reads are spaced: GitHub's API has an hourly limit).</summary>
+    public DateTimeOffset? CheckedAt { get; set; }
+
     public bool IsOver => Phase is ItemPhase.Done or ItemPhase.Failed or ItemPhase.Cancelled or ItemPhase.Refused;
 }
 
@@ -272,6 +275,8 @@ public sealed class BatchRunner : IToolBackground
         if (item.Phase == ItemPhase.Checking)
         {
             item.CheckingSince ??= DateTimeOffset.Now;
+            if (item.CheckedAt is { } last && DateTimeOffset.Now - last < CheckEvery) return;
+            item.CheckedAt = DateTimeOffset.Now;
             var problem = await CheckAsync(item, ct).ConfigureAwait(false);
             // The tool index is a file GitHub serves through a cache: a new version can take minutes to show.
             if (problem is not null && problem.StartsWith(IndexLag, StringComparison.Ordinal)
@@ -352,6 +357,9 @@ public sealed class BatchRunner : IToolBackground
 
     /// <summary>How long a new version may take to show in the served tool index before the item fails.</summary>
     public static TimeSpan IndexWait { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>How often a release not seen yet is read again.</summary>
+    public static TimeSpan CheckEvery { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>After a successful run: the release is really out (null), or why not.</summary>
     private async Task<string?> CheckAsync(RunningItem item, CancellationToken ct)

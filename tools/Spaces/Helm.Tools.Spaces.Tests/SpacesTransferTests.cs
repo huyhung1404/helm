@@ -41,7 +41,7 @@ public sealed class SpacesTransferTests
     {
         public SpacesSettings Current { get; } = new();
         public void Update(Action<SpacesSettings> change) => change(Current);
-        public event EventHandler<SpacesSettings>? Changed;
+        public event EventHandler<SpacesSettings>? Changed { add { } remove { } }
     }
 
     private static (SpacesService Service, SpacesStore Store) Helm()
