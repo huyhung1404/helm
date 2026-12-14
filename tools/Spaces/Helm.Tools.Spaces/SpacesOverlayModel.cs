@@ -131,6 +131,16 @@ public sealed partial class SpacesOverlayModel : ObservableObject
         : Top + Cards.Count * DeckCard.Small + (Cards.Count - 1) * Gap + Cards.Max(c => c.OpenHeight - DeckCard.Small) + 8;
     public double DeckWidth => DeckCard.Width + 12;
 
+    /// <summary>
+    /// The area that counts as "on the overlay": the column of cards as drawn now, gaps between them included, so the
+    /// pointer crossing a gap never tucks the cards back in.
+    /// </summary>
+    [ObservableProperty]
+    private double _hotWidth = DeckCard.Tucked;
+
+    [ObservableProperty]
+    private double _hotHeight;
+
     private double HeightOf(int index) => index == _open ? Cards[index].OpenHeight : DeckCard.Small;
 
     /// <summary>The pointer's height over the deck (null: it left). It opens the card it is over, as drawn now.</summary>
@@ -164,5 +174,7 @@ public sealed partial class SpacesOverlayModel : ObservableObject
             card.Place(y, h, card.Index == _open, _open < 0 && Mode != OverlayMode.Dropping);
             y += h + Gap;
         }
+        HotWidth = _open < 0 && Mode != OverlayMode.Dropping ? DeckCard.Tucked : DeckCard.Width;
+        HotHeight = y;
     }
 }

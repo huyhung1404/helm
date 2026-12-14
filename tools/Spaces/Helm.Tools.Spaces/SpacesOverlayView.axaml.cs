@@ -15,7 +15,7 @@ public partial class SpacesOverlayView : UserControl
         DataContext = model;
         InitializeComponent();
         if (!followPointer) return;
-        Deck.PointerMoved += (_, e) => model.PointerAt(e.GetPosition(Deck).Y);
-        Deck.PointerExited += (_, _) => model.PointerAt(null);
+        DeckArea.PointerMoved += (_, e) => model.PointerAt(e.GetPosition(Deck).Y);
+        DeckArea.PointerExited += (_, _) => model.PointerAt(null);
     }
 }
