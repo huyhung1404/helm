@@ -3,6 +3,13 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Removed
+- Window Zones (a PC). Spaces takes its place: a tool package, installed from General → Tools once it is released,
+  that keeps each project's windows together and shows only that project's windows on one hotkey. Window Zones held
+  Ctrl+Alt+1…9, which Spaces uses. Zones saved by Window Zones stay on disk, unused.
+
 ## [0.111.0] - 2026-12-10
 
 ### Added
