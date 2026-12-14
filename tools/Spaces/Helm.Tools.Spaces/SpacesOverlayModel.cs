@@ -19,46 +19,78 @@ public enum OverlayMode
 }
 
 /// <summary>
-/// One running space as a card at the left edge of the screen. Its content sits at the right end (the part that is
-/// out): name and picture with the count in red on its corner; grown out, its news shows on the left of the name.
+/// One running space drawn as a folder of papers (like a folder in Explorer), tucked into the left edge of the screen:
+/// the back with its tab, papers peeking out of it, the front in the space's colour with its name, state and picture
+/// (right-aligned, the part that is out) and the count in red on the corner. Pointed at, it grows out and the papers
+/// rise to show its news.
 /// </summary>
 public sealed partial class DeckCard : ObservableObject
 {
-    /// <summary>The card; how much shows at rest, tucked in (the picture only), and the focused space's extra.</summary>
-    public const double Width = 440, Height = 64, Rest = 214, Tucked = 70, FocusedOut = 14;
+    /// <summary>The folder's width; how much shows at rest, stepped back, and the focused space's extra.</summary>
+    public const double Width = 230, Rest = 200, Back = 168, FocusedOut = 12;
+
+    /// <summary>Heights: at rest, small (another folder is open), and where the front begins (under the tab).</summary>
+    public const double Normal = 112, Small = 64, FrontTop = 34;
 
     public DeckCard(SpaceCard space, bool isTarget, int index)
     {
         Space = space;
         IsTarget = isTarget;
         Index = index;
-        News = space.Windows.Where(w => w.HasBadge).Take(2).Select(w => w.Note ?? $"{w.Title} · {w.BadgeText}").ToList();
+        News = space.Windows.Where(w => w.HasBadge).Take(3).Select(w => w.Note ?? $"{w.Title} · {w.BadgeText}").ToList();
+        var c = Avalonia.Media.Color.Parse(space.Space.Color);
+        BackBrush = new SolidColorBrush(Mix(c, Colors.Black, 0.28));
+        FrontBrush = new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0.5, 0, Avalonia.RelativeUnit.Relative),
+            EndPoint = new Avalonia.RelativePoint(0.5, 1, Avalonia.RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Mix(c, Colors.White, 0.22), 0), new GradientStop(c, 0.55), new GradientStop(Mix(c, Colors.Black, 0.08), 1) },
+        };
+        EdgeBrush = new SolidColorBrush(Mix(c, Colors.White, 0.45));
     }
+
+    private static Avalonia.Media.Color Mix(Avalonia.Media.Color a, Avalonia.Media.Color b, double t) => Avalonia.Media.Color.FromRgb(
+        (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+    /// <summary>Paper is paper in both themes.</summary>
+    public static IBrush Paper { get; } = new SolidColorBrush(Avalonia.Media.Color.FromRgb(0xFA, 0xFB, 0xFC));
+    public static IBrush PaperUnder { get; } = new SolidColorBrush(Avalonia.Media.Color.FromRgb(0xE4, 0xE8, 0xEE));
 
     public SpaceCard Space { get; }
     public int Index { get; }
     public string Name => Space.Name;
     public Symbol Icon => Space.Icon;
-    public IBrush Color => Space.Color;
-    public IBrush Wash => SpaceText.Wash(Space.Space.Color, IsFocused ? 0.36 : 0.24);
+    public IBrush BackBrush { get; }
+    public IBrush FrontBrush { get; }
+    public IBrush EdgeBrush { get; }
+    public IBrush PaperBrush => Paper;
+    public IBrush PaperUnderBrush => PaperUnder;
+    public static IBrush PaperInkBrush { get; } = new SolidColorBrush(Avalonia.Media.Color.FromRgb(0x37, 0x41, 0x51));
+    public IBrush PaperInk => PaperInkBrush;
     public int Count => Space.Notifications;
     public bool HasCount => Count > 0;
     public string CountText => Count > 99 ? "99+" : Count.ToString();
     public bool IsFocused => Space.IsFocused;
     public bool IsTarget { get; }
 
-    /// <summary>Under the name: what the space is doing.</summary>
+    /// <summary>On the front, under the name.</summary>
     public string StateLine => Space.IsFocused
         ? $"Đang mở · {Space.Windows.Count(w => w.IsOpen)} cửa sổ"
         : $"Ẩn · {Space.HotkeyText}";
 
-    /// <summary>Up to two windows with news, shown when the card grows out.</summary>
+    /// <summary>Written on the top paper: up to three windows with news.</summary>
     public IReadOnlyList<string> News { get; }
     public bool HasNews => News.Count > 0;
-    public string QuietLine => "Không có gì mới";
 
     [ObservableProperty]
     private ITransform _shift = TransformOperations.Identity;
+
+    /// <summary>The front stretched to the folder's height (a plain shape: stretching it is cheap and looks right).</summary>
+    [ObservableProperty]
+    private ITransform _frontStretch = TransformOperations.Identity;
+
+    [ObservableProperty]
+    private ITransform _paperShift = TransformOperations.Identity;
 
     [ObservableProperty]
     private int _z;
@@ -66,41 +98,57 @@ public sealed partial class DeckCard : ObservableObject
     [ObservableProperty]
     private bool _isOut;
 
+    /// <summary>The state line (gone when small) and the news (only open).</summary>
+    [ObservableProperty]
+    private double _stateOpacity = 1;
+
     [ObservableProperty]
     private double _detailOpacity;
 
-    /// <summary>Where the card sits: how much of it shows (<paramref name="visible"/>), its row, its size, how much of its news shows.</summary>
-    public void Place(double visible, double y, double scale, int z, double detail)
+    /// <summary>Folders other than the open space's are a little darker.</summary>
+    [ObservableProperty]
+    private double _dimOpacity;
+
+    /// <summary>The tallest a folder gets (set by the overlay from how many there are).</summary>
+    public double MaxHeight { get; set; } = Normal;
+    public double FrontMax => MaxHeight - FrontTop;
+
+    /// <summary>Where the folder sits and how tall it is (<paramref name="state"/>: −1 small, 0 at rest, 1 open).</summary>
+    public void Place(double visible, double y, double height, int state)
     {
-        Shift = TransformOperations.Parse($"translate({visible - Width:0.#}px,{y:0.#}px) scale({scale:0.###})");
-        Z = z;
-        IsOut = detail > 0.5;
-        DetailOpacity = detail;
+        Shift = TransformOperations.Parse($"translate({visible - Width:0.#}px,{y:0.#}px)");
+        FrontStretch = TransformOperations.Parse($"scaleY({(height - FrontTop) / FrontMax:0.####})");
+        PaperShift = TransformOperations.Parse($"translateY({(state > 0 ? -10 : state < 0 ? 8 : 0)}px)");
+        Z = state > 0 ? 10 : 0;
+        IsOut = state > 0;
+        StateOpacity = state < 0 ? 0 : 1;
+        DetailOpacity = state > 0 ? 1 : 0;
+        DimOpacity = IsFocused || state > 0 ? 0 : 0.32;
     }
 }
 
 /// <summary>
 /// The floating overlay at the left edge of the screen (moves up and down by dragging; where it sits is kept per PC
-/// and screen set): one card per running space, overlapping like files in a drawer, the focused one lit and further out.
-/// Under the pointer it magnifies like a dock: the card at the pointer comes all the way out and grows, its neighbours
-/// come out part of the way, the far ones step back to their picture; it follows the pointer smoothly.
+/// and screen set): one folder per running space, one under the other, the open space's lit and further out.
+/// Its height never changes: at rest the folders are the same height; the one under the pointer opens taller (its
+/// news shows) and the others get smaller by just as much.
 /// </summary>
 public sealed partial class SpacesOverlayModel : ObservableObject
 {
-    /// <summary>Row step (cards overlap by Height − Step); how far the rows spread around the pointer; its reach.</summary>
-    public const double Step = 46, Spread = 26, Reach = 120, Top = Spread / 2 + 6;
+    public const double Gap = 10, Top = 16;
 
-    private double? _pointer;
+    private int _open = -1;
 
     public SpacesOverlayModel(IReadOnlyList<SpaceCard> spaces, OverlayMode mode, string? pulled = null, string? dragged = null)
     {
         var running = spaces.Where(s => !s.IsClosed).OrderByDescending(s => s.IsFocused).ToList();
         Cards = running.Select((s, i) => new DeckCard(s, mode == OverlayMode.Dropping && s.Space.Id == pulled, i)).ToList();
+        foreach (var c in Cards) c.MaxHeight = OpenHeight;
         Dragged = dragged;
         _mode = mode;
         DropLine = pulled is null || mode != OverlayMode.Dropping ? "Thả lên một space để chuyển cửa sổ sang đó"
             : $"Thả để chuyển sang {Cards.First(c => c.IsTarget).Name}";
-        if (pulled is not null && Cards.FirstOrDefault(c => c.Space.Space.Id == pulled) is { } p) _pointer = Center(p.Index);
+        if (pulled is not null && Cards.FirstOrDefault(c => c.Space.Space.Id == pulled) is { } p) _open = p.Index;
         Arrange();
     }
 
@@ -115,43 +163,54 @@ public sealed partial class SpacesOverlayModel : ObservableObject
     public bool IsDropping => Mode == OverlayMode.Dropping;
 
     /// <summary>Faded at rest so it never pulls the eye; fully there under the pointer or while dropping.</summary>
-    public double DeckOpacity => Mode == OverlayMode.Idle ? 0.55 : 1;
+    public double DeckOpacity => Mode == OverlayMode.Idle ? 0.6 : 1;
 
-    /// <summary>The deck's room: every card spread and grown (moving never lays out the window).</summary>
-    public double DeckHeight => Cards.Count == 0 ? 0 : (Cards.Count - 1) * Step + DeckCard.Height + Spread + 16;
-    public double DeckWidth => DeckCard.Width + 24;
+    /// <summary>An open folder takes what the others give up: the sum never changes.</summary>
+    public double OpenHeight => Cards.Count <= 1 ? DeckCard.Normal : Cards.Count * DeckCard.Normal - (Cards.Count - 1) * DeckCard.Small;
 
-    private static double Center(int index) => Top + index * Step + DeckCard.Height / 2;
+    /// <summary>The deck's room, the same in every state.</summary>
+    public double DeckHeight => Top + Cards.Count * DeckCard.Normal + Math.Max(0, Cards.Count - 1) * Gap + 8;
+    public double DeckWidth => DeckCard.Width + 20;
 
-    /// <summary>The pointer's height over the deck (null: it left). While a window is dropped the drag sets it too.</summary>
+    private double HeightOf(int index) => _open < 0 ? DeckCard.Normal : index == _open ? OpenHeight : DeckCard.Small;
+
+    /// <summary>The pointer's height over the deck (null: it left). It opens the folder it is over, as drawn now.</summary>
     public void PointerAt(double? y)
     {
-        if (Mode == OverlayMode.Dropping && y is null) return;
-        _pointer = y;
-        if (Mode != OverlayMode.Dropping) Mode = y is null ? OverlayMode.Idle : OverlayMode.Hover;
+        if (Mode == OverlayMode.Dropping) return;
+        var open = -1;
+        if (y is { } p)
+        {
+            var top = Top;
+            for (var i = 0; i < Cards.Count; i++)
+            {
+                var h = HeightOf(i);
+                if (p < top + h + Gap / 2) { open = i; break; }
+                top += h + Gap;
+            }
+            if (open < 0) open = Cards.Count - 1;
+        }
+        if (open == _open) return;
+        _open = open;
+        Mode = open < 0 ? OverlayMode.Idle : OverlayMode.Hover;
         Arrange();
     }
 
     private void Arrange()
     {
+        var y = Top;
         foreach (var card in Cards)
         {
-            var baseY = Top + card.Index * Step;
-            if (_pointer is not { } p)
+            var h = HeightOf(card.Index);
+            var state = _open < 0 ? 0 : card.Index == _open ? 1 : -1;
+            var visible = state switch
             {
-                // At rest: name and picture out; the focused space on top and further out.
-                card.Place(DeckCard.Rest + (card.IsFocused ? DeckCard.FocusedOut : 0), baseY, 1, card.IsFocused ? 50 : card.Index, 0);
-                continue;
-            }
-            // How close the pointer is: 1 on the card's middle, 0 from Reach away, eased so it swells smoothly.
-            var d = Math.Abs(Center(card.Index) - p);
-            var f = Math.Clamp(1 - d / Reach, 0, 1);
-            f = f * f * (3 - 2 * f);
-            var visible = DeckCard.Tucked + (card.IsFocused ? 8 : 0) + (DeckCard.Width - DeckCard.Tucked) * f;
-            // Rows part around the pointer, so the grown card is never hidden under its neighbours.
-            var spread = Math.Clamp((Center(card.Index) - p) / Step, -1, 1) * Spread / 2;
-            var detail = Math.Clamp((f - 0.75) / 0.25, 0, 1);
-            card.Place(visible, baseY + spread, 1 + 0.06 * f, (int)(f * 100) + 10, detail);
+                1 => DeckCard.Width,
+                -1 => DeckCard.Back,
+                _ => DeckCard.Rest,
+            } + (card.IsFocused && state <= 0 ? DeckCard.FocusedOut : 0);
+            card.Place(visible, y, h, state);
+            y += h + Gap;
         }
     }
 }
