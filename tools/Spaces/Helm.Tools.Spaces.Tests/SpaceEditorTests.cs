@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
@@ -73,5 +74,28 @@ public sealed class SpaceEditorTests
         Assert.True(backend.Cards()[0].HasAvatar);
         editor.ClearAvatarCommand.Execute(null);
         Assert.False(backend.Cards()[0].HasAvatar);
+    }
+
+    [AvaloniaFact]
+    public void An_open_app_picked_becomes_always_shown_and_leaves_the_list()
+    {
+        var page = SpacesDemo.Page(SpacesDemoStage.Normal);
+        var notepad = page.SharedCandidates.Single(a => a.Exe == "notepad.exe");
+        page.AddSharedCommand.Execute(notepad);
+        Assert.Contains(page.Shared, a => a.Exe == "notepad.exe");
+        Assert.DoesNotContain(page.SharedCandidates, a => a.Exe == "notepad.exe");
+    }
+
+    [AvaloniaFact]
+    public void Always_shown_apps_can_be_set_before_any_space()
+    {
+        var page = SpacesDemo.Page(SpacesDemoStage.FirstRun);
+        var view = new SpacesView(page);
+        var window = new Avalonia.Controls.Window { Content = view, Width = 1000, Height = 900 };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var button = view.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Single(b => b.Name == "AddSharedButton");
+        Assert.True(button.IsEffectivelyVisible);
+        window.Close();
     }
 }

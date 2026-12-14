@@ -278,7 +278,7 @@
                 </ItemsControl>
 
                 <!-- ================= SHOWN IN EVERY SPACE ================= -->
-                <StackPanel IsVisible="{Binding HasSpaces}">
+                <StackPanel>
                     <TextBlock Classes="section" Text="Luôn hiện" Margin="0,16,0,4" />
                     <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10"
                                Text="Cửa sổ của các app này không bao giờ bị ẩn, dù đang tập trung vào space nào." />
@@ -302,8 +302,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button x:Name="AddSharedButton" Classes="ghost" HorizontalAlignment="Left" ToolTip.Tip="Chọn một app đang mở" AutomationProperties.Name="Thêm app luôn hiện"
-                                Click="AddShared_Click">
+                        <Button x:Name="AddSharedButton" Classes="ghost" HorizontalAlignment="Left" ToolTip.Tip="Chọn app trong danh sách app đang mở, hoặc chọn tệp .exe"
+                                AutomationProperties.Name="Thêm app luôn hiện" Command="{Binding PickSharedCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:SymbolIcon Symbol="Add" FontSize="15" />
                                 <TextBlock Text="Thêm app" />

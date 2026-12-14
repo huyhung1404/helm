@@ -106,7 +106,7 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         _snapshot.BySpace.Values.SelectMany(w => w).Select(w => w.Info).Concat(_snapshot.Loose)
             .Where(w => w.Exe.Length > 0 && w.ProcessId != Environment.ProcessId && !_store.IsShared(w.Exe))
             .GroupBy(w => w.Exe, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new SharedApp(WindowRules.KindOf(g.Key), WindowRules.AppName(g.Key), g.Key))
+            .Select(g => new SharedApp(WindowRules.KindOf(g.Key), WindowRules.AppName(g.Key), g.Key, g.First().Title))
             .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     public IReadOnlyList<SharedApp> Shared() =>

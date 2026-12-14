@@ -19,6 +19,7 @@ public partial class SpacesView : UserControl
         DataContext = model;
         InitializeComponent();
         model.EditRequested += OpenEditor;
+        model.SharedPickerRequested += OpenSharedPicker;
         // The sheet sits over the window: it goes with the page.
         DetachedFromVisualTree += (_, _) => { _sheet?.Close(); _sheet = null; };
     }
@@ -102,18 +103,14 @@ public partial class SpacesView : UserControl
         }
     }
 
-    /// <summary>"Thêm app": a menu of the apps of open windows.</summary>
-    private void AddShared_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    /// <summary>"Thêm app": the picker of apps, in a sheet over the page.</summary>
+    public void OpenSharedPicker()
     {
-        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var app in Model.SharedCandidates)
-        {
-            var item = new MenuItem { Header = app.Name };
-            item.Click += (_, _) => Model.AddSharedCommand.Execute(app);
-            menu.Items.Add(item);
-        }
-        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "Không có app nào khác đang mở", IsEnabled = false });
-        menu.ShowAt(AddSharedButton);
+        _sheet?.Close();
+        var view = new SharedPickerView(Model);
+        var sheet = Sheet.Show(this, view, width: 480);
+        view.CloseRequested += () => sheet?.Close();
+        _sheet = sheet;
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

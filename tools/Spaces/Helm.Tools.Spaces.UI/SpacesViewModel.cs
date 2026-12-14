@@ -154,9 +154,11 @@ public sealed class SpaceCard
 }
 
 /// <summary>An app whose windows stay on screen whatever space is focused (Slack, Helm, music).</summary>
-public sealed record SharedApp(AppKind Kind, string Name, string Exe = "")
+/// <param name="Example">A window of the app open now (to tell apps apart in the picker), or null.</param>
+public sealed record SharedApp(AppKind Kind, string Name, string Exe = "", string? Example = null)
 {
     public Symbol Icon => SpaceText.Icon(Kind);
+    public string Line => Example is null ? Exe : $"{Exe} · {Example}";
 }
 
 /// <summary>A window open now that is in no space.</summary>
@@ -190,7 +192,10 @@ public sealed partial class SpacesViewModel : ObservableObject
 
     /// <summary>Apps of open windows that could join "always shown".</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NoSharedCandidates))]
     private IReadOnlyList<SharedApp> _sharedCandidates = [];
+
+    public bool NoSharedCandidates => SharedCandidates.Count == 0;
 
     public int HiddenOthers => Backend.HiddenCount;
 
@@ -231,6 +236,12 @@ public sealed partial class SpacesViewModel : ObservableObject
             return notes > 0 ? line + $" · {notes} thông báo ở space khác" : line;
         }
     }
+
+    /// <summary>The "always shown" picker should open.</summary>
+    public event Action? SharedPickerRequested;
+
+    [RelayCommand]
+    private void PickShared() => SharedPickerRequested?.Invoke();
 
     /// <summary>The editor sheet should open for this space (null: a new one).</summary>
     public event Action<SpaceCard?>? EditRequested;

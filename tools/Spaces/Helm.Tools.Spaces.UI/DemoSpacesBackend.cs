@@ -33,7 +33,7 @@ public sealed class DemoSpacesBackend : ISpacesBackend
         _loose.Select(l => new WindowNow(new WindowRule("h" + l.Handle, l.Kind, l.App, l.Title, null), l.Title, Handle: l.Handle)).ToList());
 
     public IReadOnlyList<SharedApp> SharedCandidates() => _loose.Where(l => l.Exe.Length > 0 && !_shared.Any(s => s.Exe == l.Exe))
-        .GroupBy(l => l.Exe, StringComparer.OrdinalIgnoreCase).Select(g => new SharedApp(g.First().Kind, g.First().App, g.Key)).ToList();
+        .GroupBy(l => l.Exe, StringComparer.OrdinalIgnoreCase).Select(g => new SharedApp(g.First().Kind, g.First().App, g.Key, g.First().Title)).ToList();
 
     public IReadOnlyList<LooseWindow> Loose() => _loose;
 

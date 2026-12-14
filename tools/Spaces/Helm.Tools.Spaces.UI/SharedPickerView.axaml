@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:s="using:Helm.Tools.Spaces"
+             x:Class="Helm.Tools.Spaces.SharedPickerView"
+             x:DataType="s:SpacesViewModel">
+
+    <!-- "Always shown" picker, in a sheet: the apps of every window open now (a tap adds one), or an app's .exe file
+         (for an app that is not open). -->
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="SPACES" />
+                <TextBlock Text="Thêm app luôn hiện" FontSize="22" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+        <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Cửa sổ của app được chọn không bao giờ bị ẩn, dù đang tập trung vào space nào." />
+
+        <Border Classes="glass">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="eyebrow" Text="APP ĐANG MỞ" Margin="0,0,0,4" />
+                <TextBlock Classes="muted" Text="Không có app nào khác đang mở." IsVisible="{Binding NoSharedCandidates}" />
+                <ItemsControl ItemsSource="{Binding SharedCandidates}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:SharedApp">
+                            <Button Classes="rowhit" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6"
+                                    Click="Pick_Click" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="Thêm vào Luôn hiện">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource HelmSecondaryText}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" />
+                                        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding Line}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <ic:SymbolIcon Grid.Column="2" Symbol="Add" FontSize="16" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Browse_Click"
+                AutomationProperties.Name="Chọn tệp .exe">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                <TextBlock Text="Chọn tệp .exe của app đang tắt…" />
+            </StackPanel>
+        </Button>
+        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Close_Click" Content="Xong" />
+    </StackPanel>
+</UserControl>
