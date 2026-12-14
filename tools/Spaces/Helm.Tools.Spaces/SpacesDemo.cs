@@ -36,24 +36,24 @@ public static class SpacesDemo
             new("q3", AppKind.Terminal, "Terminal", @"QDC_Android\Library\MCPForUnity", @"wt -d C:\Project\QDC\QDC_Android"),
             new("q4", AppKind.Browser, "Edge", "QDC", "msedge --new-window (6 tab đã lưu)"),
             new("q5", AppKind.Explorer, "Explorer", @"C:\Project\QDC\Builds", @"explorer C:\Project\QDC\Builds"),
-        ]);
+        ], Icon: "Phone");
         var helm = new Space("helm", "Helm", "#A78BFA", 2,
         [
             new("h1", AppKind.VsCode, "VS Code", "Helm", @"code C:\Project\Helm"),
             new("h2", AppKind.Browser, "Edge", "Helm", "msedge --new-window (3 tab đã lưu)"),
             new("h3", AppKind.Terminal, "Terminal", "Helm", @"wt -d C:\Project\Helm"),
-        ]);
+        ], Icon: "Rocket");
         var studio = new Space("studio", "GameStudio", "#F59E0B", 3,
         [
             new("g1", AppKind.VsCode, "VS Code", "GameStudio", @"code C:\Project\GameStudio"),
             new("g2", AppKind.Other, "iKame Studio", "iKame Studio", null),
             new("g3", AppKind.Browser, "Edge", "GameStudio", "msedge --new-window (4 tab đã lưu)"),
-        ]);
+        ], Icon: "Games");
         var fairy = new Space("fairy", "Fairy", "#F97316", 4,
         [
             new("f1", AppKind.VsCode, "VS Code", "fairy", @"code C:\Project\fairy"),
             new("f2", AppKind.Terminal, "Terminal", "ssh fairy", "wt ssh fairy"),
-        ]);
+        ], Icon: "Sparkle");
 
         return
         [

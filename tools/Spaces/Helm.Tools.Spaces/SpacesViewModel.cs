@@ -15,6 +15,25 @@ public static class SpaceText
 
     public static IBrush Brush(string color) => Avalonia.Media.Brush.Parse(color);
 
+    /// <summary>A space's picture; an unknown name falls back to a folder (a synced space from a newer Helm).</summary>
+    public static Symbol SpaceIcon(string name) => Enum.TryParse<Symbol>(name, out var s) ? s : Symbol.Folder;
+
+    /// <summary>A wash of the space's colour, strongest at the right edge (where the card's content sits).</summary>
+    public static IBrush Wash(string color, double strength = 0.28)
+    {
+        var c = Color.Parse(color);
+        return new LinearGradientBrush
+        {
+            StartPoint = new Avalonia.RelativePoint(0, 0.5, Avalonia.RelativeUnit.Relative),
+            EndPoint = new Avalonia.RelativePoint(1, 0.5, Avalonia.RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 0.35),
+                new GradientStop(Color.FromArgb((byte)(255 * strength), c.R, c.G, c.B), 1),
+            },
+        };
+    }
+
     public static Symbol Icon(AppKind kind) => kind switch
     {
         AppKind.VsCode => Symbol.Code,
@@ -103,6 +122,7 @@ public sealed partial class SpaceCard : ObservableObject
 
     public string Name => Space.Name;
     public string Initial => SpaceText.Initial(Space.Name);
+    public Symbol Icon => SpaceText.SpaceIcon(Space.Icon);
     public IBrush Color => SpaceText.Brush(Space.Color);
     public string HotkeyText => SpaceText.Hotkey(Space.Hotkey);
     public string StateLine { get; }

@@ -6,68 +6,73 @@
              x:DataType="s:SpacesOverlayModel">
 
     <!-- The floating overlay, a small topmost window at the left edge of the screen that never takes the focus (moves
-         up and down by dragging). One drawer card per running space, tucked into the edge: only its tab shows, the
-         name and the count in red. The pointer on a card pulls it out like a drawer: its body shows the state and the
-         windows with news. The focused space's tab is lit and stands a little further out. Faded at rest.
-         Only opacity and transforms move (compositor); the window's room never changes. -->
+         up and down by dragging). One card per running space, overlapping like files in a drawer, tucked into the edge:
+         its content sits at the right end, the part that is out (name, what it does, its picture with the count in red
+         on the corner). The focused space is lit and further out. The pointer on a card grows it all the way out with
+         its news; the others step back to their picture. Faded at rest. Only opacity and transforms move. -->
     <UserControl.Styles>
-        <Style Selector="Border.drawer">
-            <Setter Property="Width" Value="380" />
-            <Setter Property="Height" Value="52" />
-            <Setter Property="CornerRadius" Value="0,12,12,0" />
+        <Style Selector="Border.deckcard">
+            <Setter Property="Width" Value="440" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="CornerRadius" Value="0,16,16,0" />
             <Setter Property="Background" Value="{DynamicResource HelmSheetBackground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
             <Setter Property="BorderThickness" Value="0,1,1,1" />
             <Setter Property="BoxShadow" Value="{DynamicResource HelmGlassShadow}" />
             <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="RenderTransformOrigin" Value="0%,50%" />
             <Setter Property="Transitions">
                 <Transitions>
-                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.24" Easing="CubicEaseOut" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.drawer.out">
+        <Style Selector="Border.deckcard.out">
             <Setter Property="BoxShadow" Value="{DynamicResource HelmHeroShadow}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
         </Style>
-        <Style Selector="Border.drawer.focused">
+        <Style Selector="Border.deckcard.focused">
             <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
             <Setter Property="BorderThickness" Value="0,1.5,1.5,1.5" />
         </Style>
-        <Style Selector="Border.drawer.focused Border.tab">
-            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
-        </Style>
-        <Style Selector="Border.drawer.target">
+        <Style Selector="Border.deckcard.target">
             <Setter Property="BorderBrush" Value="{DynamicResource HelmEyebrow}" />
             <Setter Property="BorderThickness" Value="0,2,2,2" />
         </Style>
-        <Style Selector="Border.dot">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="22" />
-            <Setter Property="CornerRadius" Value="7" />
+        <!-- The space's picture -->
+        <Style Selector="Border.picture">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BoxShadow" Value="0 1 3 0 #40000000" />
         </Style>
-        <Style Selector="Border.dot > TextBlock">
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="#0B0C0F" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <!-- The count: a number in a red box, easy to see from the corner of the eye -->
+        <!-- The count: a number in a red box on the picture's corner, ringed so it reads on any colour -->
         <Style Selector="Border.count">
             <Setter Property="Background" Value="{DynamicResource HelmDanger}" />
-            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmSheetBackground}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="MinWidth" Value="22" />
             <Setter Property="Height" Value="22" />
-            <Setter Property="Padding" Value="6,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,-8,-9,0" />
         </Style>
         <Style Selector="Border.count > TextBlock">
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{DynamicResource HelmSheetBackground}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="StackPanel.detail">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
         </Style>
         <Style Selector="StackPanel#Root">
             <Setter Property="Transitions">
@@ -78,70 +83,90 @@
         </Style>
     </UserControl.Styles>
 
-    <!-- The window's room is the cards pulled out; what is tucked past the screen edge is clipped -->
-    <StackPanel x:Name="Root" Spacing="6" Width="396" Opacity="{Binding DeckOpacity}" ClipToBounds="True"
+    <!-- What is tucked past the screen edge is clipped; the room is fixed, the cards move inside it -->
+    <StackPanel x:Name="Root" Spacing="10" Opacity="{Binding DeckOpacity}" ClipToBounds="True"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
+        <!-- Faded as one picture, not card by card (cards behind would show through the ones in front) -->
         <StackPanel.CacheMode>
             <BitmapCache />
         </StackPanel.CacheMode>
 
-        <!-- How many run (while dropping: which window moves) -->
-        <Border Classes="drawer" Width="NaN" Height="30" HorizontalAlignment="Left" Padding="10,0,12,0" ToolTip.Tip="Spaces đang chạy · kéo để di chuyển">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <ic:SymbolIcon Symbol="Grid" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding RunningText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding !IsDropping}" />
-                <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="290"
-                           IsVisible="{Binding IsDropping}">
-                    <Run Text="Chuyển: " Foreground="{DynamicResource HelmEyebrow}" /><Run Text="{Binding Dragged}" />
-                </TextBlock>
-            </StackPanel>
-        </Border>
+        <!-- Dropping: which window moves -->
+        <TextBlock FontSize="12" FontWeight="SemiBold" Margin="12,0" TextTrimming="CharacterEllipsis" MaxWidth="400" HorizontalAlignment="Left"
+                   IsVisible="{Binding IsDropping}">
+            <Run Text="Chuyển: " Foreground="{DynamicResource HelmEyebrow}" /><Run Text="{Binding Dragged}" />
+        </TextBlock>
 
-        <ItemsControl x:Name="Deck" ItemsSource="{Binding Cards}">
+        <ItemsControl x:Name="Deck" ItemsSource="{Binding Cards}" Height="{Binding DeckHeight}" Width="{Binding DeckWidth}" HorizontalAlignment="Left">
+            <ItemsControl.Styles>
+                <!-- The card pointed at on top, then the focused one, then by row -->
+                <Style Selector="ContentPresenter" x:DataType="s:DeckCard">
+                    <Setter Property="ZIndex" Value="{Binding Z}" />
+                </Style>
+            </ItemsControl.Styles>
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <StackPanel Spacing="6" />
+                    <Panel />
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:DeckCard">
-                    <Border Classes="drawer" Classes.focused="{Binding IsFocused}" Classes.target="{Binding IsTarget}" Classes.out="{Binding IsOut}"
+                    <Border Classes="deckcard" Classes.focused="{Binding IsFocused}" Classes.target="{Binding IsTarget}" Classes.out="{Binding IsOut}"
                             RenderTransform="{Binding Shift}" Tag="{Binding}">
-                        <Grid ColumnDefinitions="*,180">
-                            <!-- The body: shows only pulled out -->
-                            <StackPanel Margin="14,0,8,0" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Classes="muted" FontSize="11.5" Text="{Binding StateLine}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock FontSize="12" Text="{Binding NewsLine}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HelmEyebrow}" />
-                                <TextBlock Classes="muted" FontSize="11" Text="{Binding MoreNews}" IsVisible="{Binding HasMoreNews}" />
-                            </StackPanel>
-                            <!-- The tab: always out -->
-                            <Border Grid.Column="1" Classes="tab">
-                                <Grid ColumnDefinitions="Auto,*,Auto,5">
-                                    <Border Classes="dot" Background="{Binding Color}" Margin="10,0,8,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Initial}" />
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <Border Grid.Column="2" Classes="count" IsVisible="{Binding HasCount}" Margin="6,0,8,0">
-                                        <TextBlock Text="{Binding Count}" />
-                                    </Border>
-                                    <Border Grid.Column="3" Background="{Binding Color}" />
-                                </Grid>
-                            </Border>
-                        </Grid>
+                        <Panel>
+                            <!-- The space's colour, strongest at the right end -->
+                            <Border Background="{Binding Wash}" CornerRadius="0,15,15,0" />
+                            <Border Width="3" HorizontalAlignment="Right" Background="{Binding Color}" CornerRadius="0,15,15,0" Opacity="0.9" />
+
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,18,0">
+                                <!-- Grown out: the windows with news, right-aligned against the name -->
+                                <StackPanel Classes="detail" Opacity="{Binding DetailOpacity}" VerticalAlignment="Center" Spacing="2" Margin="16,0,14,0">
+                                    <ItemsControl ItemsSource="{Binding News}" IsVisible="{Binding HasNews}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource HelmEyebrow}" TextAlignment="Right"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Classes="muted" FontSize="12" Text="{Binding QuietLine}" TextAlignment="Right" IsVisible="{Binding !HasNews}" />
+                                </StackPanel>
+
+                                <!-- Always out: name and state, then the picture with its count -->
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <StackPanel VerticalAlignment="Center" Spacing="1" MaxWidth="128">
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextAlignment="Right" HorizontalAlignment="Right"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding StateLine}" TextAlignment="Right" HorizontalAlignment="Right"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Panel>
+                                        <Border Classes="picture" Background="{Binding Color}">
+                                            <ic:SymbolIcon Symbol="{Binding Icon}" IconVariant="Filled" FontSize="22" Foreground="#0B0C0F"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border Classes="count" IsVisible="{Binding HasCount}">
+                                            <TextBlock Text="{Binding CountText}" />
+                                        </Border>
+                                    </Panel>
+                                </StackPanel>
+                            </Grid>
+                        </Panel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <!-- Dropping: a new space from this window -->
-        <Border Classes="drawer" Width="NaN" HorizontalAlignment="Left" Padding="12,0,16,0" IsVisible="{Binding IsDropping}" BoxShadow=""
+        <Border Classes="deckcard" Width="NaN" HorizontalAlignment="Left" Padding="16,0,18,0" IsVisible="{Binding IsDropping}" BoxShadow=""
                 ToolTip.Tip="Thả để tạo space mới với cửa sổ này">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <ic:SymbolIcon Symbol="Add" FontSize="16" VerticalAlignment="Center" />
-                <TextBlock Text="Space mới" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Space mới" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border Classes="picture" BorderThickness="1.5" BorderBrush="{DynamicResource HelmSecondaryText}" BoxShadow="">
+                    <ic:SymbolIcon Symbol="Add" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
             </StackPanel>
         </Border>
-        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding DropLine}" IsVisible="{Binding IsDropping}" Margin="10,0" />
+        <TextBlock Classes="muted" FontSize="11.5" Text="{Binding DropLine}" IsVisible="{Binding IsDropping}" Margin="12,0" />
     </StackPanel>
 </UserControl>

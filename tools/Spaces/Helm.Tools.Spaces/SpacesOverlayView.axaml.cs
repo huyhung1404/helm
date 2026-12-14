@@ -3,7 +3,7 @@ using Avalonia.Input;
 
 namespace Helm.Tools.Spaces;
 
-/// <summary>The floating overlay (see the XAML): the pointer on a card pulls it out, leaving the overlay tucks it back.</summary>
+/// <summary>The floating overlay (see the XAML): the deck magnifies around the pointer, and rests when it leaves.</summary>
 public partial class SpacesOverlayView : UserControl
 {
     public SpacesOverlayView() : this(SpacesDemo.Overlay(OverlayMode.Idle))
@@ -15,17 +15,7 @@ public partial class SpacesOverlayView : UserControl
         DataContext = model;
         InitializeComponent();
         if (!followPointer) return;
-        Deck.AddHandler(PointerMovedEvent, (_, e) =>
-        {
-            if (FindCard(e.Source as Control) is { } card) model.PointAt(card);
-        }, handledEventsToo: true);
-        Root.PointerExited += (_, _) => model.PointAt(null);
-    }
-
-    private static DeckCard? FindCard(Control? c)
-    {
-        for (; c is not null; c = c.Parent as Control)
-            if (c is Border { Tag: DeckCard card }) return card;
-        return null;
+        Deck.PointerMoved += (_, e) => model.PointerAt(e.GetPosition(Deck).Y);
+        Deck.PointerExited += (_, _) => model.PointerAt(null);
     }
 }

@@ -114,7 +114,7 @@
                 <Border Classes="glass" Padding="18,16" Margin="0,22,0,0" IsVisible="{Binding HasFocus}" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                     <Grid x:Name="FocusGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" DataContext="{Binding Focused}" x:DataType="s:SpaceCard">
                         <Border Classes="tile" Background="{Binding Color}" Width="48" Height="48" CornerRadius="12" Margin="0,0,14,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Initial}" FontSize="20" />
+                            <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="26" IconVariant="Filled" Foreground="#0B0C0F" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock Classes="eyebrow" Text="ĐANG TẬP TRUNG" FontSize="11" />
@@ -165,7 +165,7 @@
                                     <!-- Head: tile, name and state, count -->
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Border Classes="tile" Background="{Binding Color}" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Initial}" />
+                                            <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="21" IconVariant="Filled" Foreground="#0B0C0F" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

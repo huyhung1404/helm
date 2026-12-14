@@ -37,8 +37,11 @@ public enum NotificationSource
 /// </summary>
 public sealed record WindowRule(string Id, AppKind Kind, string App, string Match, string? Launch);
 
-/// <summary>A space: one project's windows. Synced between PCs; where the windows sit is per PC (<see cref="ScreenLayout"/>).</summary>
-public sealed record Space(string Id, string Name, string Color, int Hotkey, IReadOnlyList<WindowRule> Windows);
+/// <summary>
+/// A space: one project's windows. Synced between PCs; where the windows sit is per PC (<see cref="ScreenLayout"/>).
+/// <paramref name="Icon"/>: the picture that stands for it (a Fluent icon name, "Phone", "Games").
+/// </summary>
+public sealed record Space(string Id, string Name, string Color, int Hotkey, IReadOnlyList<WindowRule> Windows, string Icon = "Folder");
 
 /// <summary>A space's state on this PC.</summary>
 public enum SpaceState
