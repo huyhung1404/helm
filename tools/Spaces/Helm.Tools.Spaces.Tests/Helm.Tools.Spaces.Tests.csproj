@@ -27,7 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Helm.Tools.Spaces.Core\Helm.Tools.Spaces.Core.csproj" />
-    <ProjectReference Include="..\Helm.Tools.Spaces\Helm.Tools.Spaces.csproj" />
+    <ProjectReference Include="..\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj" />
   </ItemGroup>
 
 </Project>

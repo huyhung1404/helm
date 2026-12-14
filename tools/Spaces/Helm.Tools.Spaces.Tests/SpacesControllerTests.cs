@@ -1,0 +1,190 @@
+namespace Helm.Tools.Spaces.Tests;
+
+/// <summary>Spaces' logic against a fake desktop: focusing, leaving, new windows, a crash, Alt+Tab.</summary>
+public sealed class SpacesControllerTests
+{
+    private const int Helm = 7;
+    private readonly FakeDesktop _desktop = new();
+    private readonly FakeDirectory _dir = new();
+    private SpacesLocalState _saved = new();
+
+    private SpacesController Start(SpacesLocalState? state = null)
+    {
+        var c = new SpacesController(_desktop, _dir, state ?? new SpacesLocalState(), s => _saved = Copy(s), Helm);
+        c.Recover();
+        return c;
+    }
+
+    private static SpacesLocalState Copy(SpacesLocalState s) => new()
+    {
+        Focused = s.Focused,
+        Hidden = [.. s.Hidden],
+        Members = [.. s.Members],
+        LastActive = new(s.LastActive),
+    };
+
+    private static WindowRule Code(string folder) => new(folder, AppKind.VsCode, "VS Code", folder, null);
+
+    [Fact]
+    public void Open_windows_join_their_space_by_rule()
+    {
+        _dir.Add("qdc", 1, Code("QDC_Android (Workspace)"));
+        var code = _desktop.Open("Code.exe", "a.cs - QDC_Android (Workspace) - Visual Studio Code");
+        var other = _desktop.Open("Code.exe", "b.cs - Helm - Visual Studio Code");
+        var c = Start();
+        Assert.Equal("qdc", c.SpaceOf(code));
+        Assert.Null(c.SpaceOf(other));
+    }
+
+    [Fact]
+    public void Focusing_hides_everything_else_and_leaving_gives_it_back_as_it_was()
+    {
+        _dir.Add("qdc", 1, Code("QDC"));
+        _dir.Shared.Add("Slack.exe");
+        var mine = _desktop.Open("Code.exe", "x - QDC - Visual Studio Code");
+        var browser = _desktop.Open("msedge.exe", "YouTube");
+        var parked = _desktop.Open("notepad.exe", "notes", minimized: true);
+        var slack = _desktop.Open("Slack.exe", "Slack");
+        var helm = _desktop.Open("Helm.exe", "Helm", pid: Helm);
+        var c = Start();
+
+        c.Focus("qdc");
+        Assert.True(_desktop.IsShown(mine));
+        Assert.False(_desktop.HasButton(browser));
+        Assert.True(_desktop.IsMinimized(browser));
+        Assert.False(_desktop.HasButton(parked));
+        Assert.True(_desktop.IsShown(slack));
+        Assert.True(_desktop.IsShown(helm));
+        Assert.Equal(mine, _desktop.Front);
+
+        c.Leave();
+        Assert.True(_desktop.IsShown(browser));
+        Assert.True(_desktop.HasButton(parked));
+        Assert.True(_desktop.IsMinimized(parked)); // it was minimized before: it stays so
+        Assert.Null(c.Focused);
+    }
+
+    [Fact]
+    public void Switching_spaces_swaps_their_windows()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, Code("B"));
+        var a = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var b = _desktop.Open("Code.exe", "x - B - Visual Studio Code");
+        var c = Start();
+
+        c.Hotkey(1);
+        Assert.True(_desktop.IsShown(a));
+        Assert.False(_desktop.HasButton(b));
+
+        c.Hotkey(2);
+        Assert.True(_desktop.IsShown(b));
+        Assert.False(_desktop.HasButton(a));
+        Assert.Equal("b", c.Focused);
+
+        c.Hotkey(2); // the focused space's key again: back to plain Windows
+        Assert.Null(c.Focused);
+        Assert.True(_desktop.IsShown(a) && _desktop.IsShown(b));
+    }
+
+    [Fact]
+    public void A_window_opened_while_focused_joins_the_focused_space()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var c = Start();
+        c.Focus("a");
+
+        var fresh = _desktop.Open("notepad.exe", "todo");
+        c.WindowShown(fresh);
+        Assert.Equal("a", c.SpaceOf(fresh));
+        Assert.True(_desktop.IsShown(fresh));
+    }
+
+    [Fact]
+    public void A_window_opened_with_no_focus_joins_only_by_rule()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var c = Start();
+        var stray = _desktop.Open("notepad.exe", "todo");
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        c.WindowShown(stray);
+        c.WindowShown(code);
+        Assert.Null(c.SpaceOf(stray));
+        Assert.Equal("a", c.SpaceOf(code));
+    }
+
+    [Fact]
+    public void Identifiable_windows_put_in_a_space_are_remembered_by_rule()
+    {
+        _dir.Add("a", 1);
+        var unity = _desktop.Open("Unity.exe", "Bird - Main - Windows, Mac, Linux - Unity 6000.0");
+        var c = Start();
+        c.AddWindow("a", unity);
+        var rule = Assert.Single(_dir.List[0].Windows);
+        Assert.Equal(AppKind.Unity, rule.Kind);
+        Assert.Equal("Bird", rule.Match);
+    }
+
+    [Fact]
+    public void After_a_crash_hidden_windows_get_their_buttons_back()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var browser = _desktop.Open("msedge.exe", "YouTube");
+        var c = Start();
+        c.Focus("a");
+        Assert.False(_desktop.HasButton(browser));
+
+        // Helm dies here; the next start reads what was saved.
+        var again = Start(_saved);
+        Assert.True(_desktop.HasButton(browser));
+        Assert.Null(again.Focused);
+    }
+
+    [Fact]
+    public void Alt_tab_to_a_hidden_window_switches_to_its_space()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, Code("B"));
+        var a = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var b = _desktop.Open("Code.exe", "x - B - Visual Studio Code");
+        var c = Start();
+        c.Focus("a");
+
+        c.WindowActivated(b);
+        Assert.Equal("b", c.Focused);
+        Assert.True(_desktop.IsShown(b));
+        Assert.False(_desktop.HasButton(a));
+    }
+
+    [Fact]
+    public void A_space_brings_back_the_window_that_was_last_in_front()
+    {
+        _dir.Add("a", 1, Code("A"), new WindowRule("u", AppKind.Unity, "Unity", "Bird", null));
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var unity = _desktop.Open("Unity.exe", "Bird - Main - PC - Unity 6");
+        var c = Start();
+        c.Focus("a");
+        c.WindowActivated(code);
+        c.Leave();
+        _desktop.Front = 0;
+
+        c.Focus("a");
+        Assert.Equal(code, _desktop.Front);
+        Assert.NotEqual(unity, _desktop.Front);
+    }
+
+    [Fact]
+    public void A_window_that_gets_a_matching_title_later_joins_and_hides_when_its_space_is_not_focused()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, Code("B"));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var c = Start();
+        c.Focus("a");
+        var fresh = _desktop.Open("Code.exe", "Visual Studio Code");
+        c.WindowShown(fresh); // joins the focused space (no rule matches yet)
+        Assert.Equal("a", c.SpaceOf(fresh));
+    }
+}

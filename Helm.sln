@@ -163,7 +163,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Spaces", "Spaces", "{0877A5
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces.Core", "tools\Spaces\Helm.Tools.Spaces.Core\Helm.Tools.Spaces.Core.csproj", "{E842CB6E-A073-4B4D-9796-C8D3C1BDD570}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces", "tools\Spaces\Helm.Tools.Spaces\Helm.Tools.Spaces.csproj", "{F8B3FFB9-5178-49A1-AB9C-4916047EC6D0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces.UI", "tools\Spaces\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj", "{F8B3FFB9-5178-49A1-AB9C-4916047EC6D0}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces.Tests", "tools\Spaces\Helm.Tools.Spaces.Tests\Helm.Tools.Spaces.Tests.csproj", "{6FDFB563-77DD-4155-9F58-1ECAFA326B38}"
 EndProject
