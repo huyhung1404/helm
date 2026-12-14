@@ -240,10 +240,12 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     private void OnBrowser(System.Text.Json.JsonElement body)
     {
         if (_stopped || !body.TryGetProperty("windows", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+        var exe = BrowserExe(body.TryGetProperty("userAgent", out var ua) ? ua.GetString() : null);
         var windows = list.EnumerateArray().Select(w => new BrowserWindow(
             w.TryGetProperty("activeTitle", out var t) ? t.GetString() ?? "" : "",
             w.TryGetProperty("urls", out var u) && u.ValueKind == System.Text.Json.JsonValueKind.Array
-                ? u.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList() : [])).ToList();
+                ? u.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList() : [],
+            exe)).ToList();
         _engine?.Post(c => c.BrowserReport(windows));
         _shell.Post(() =>
         {
@@ -252,6 +254,16 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
             if (first) Raise();
         });
     }
+
+    /// <summary>The browser a report came from, by its user agent (null: unknown, any browser window may match).</summary>
+    internal static string? BrowserExe(string? userAgent) => userAgent switch
+    {
+        null => null,
+        _ when userAgent.Contains("coc_coc_browser", StringComparison.OrdinalIgnoreCase) => "browser.exe",
+        _ when userAgent.Contains(" Edg/", StringComparison.Ordinal) => "msedge.exe",
+        _ when userAgent.Contains(" Chrome/", StringComparison.Ordinal) => "chrome.exe",
+        _ => null,
+    };
 
     /// <summary>Adds Spaces' hooks to Claude's settings (only when they are missing or changed).</summary>
     private void InstallHooks()

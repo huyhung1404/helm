@@ -554,7 +554,8 @@ public sealed class SpacesController
         foreach (var w in _desktop.Windows().Where(w => WindowRules.KindOf(w.Exe) == AppKind.Browser))
         {
             if (!_state.BrowserRules.TryGetValue(w.Handle, out var ruleId) || SpaceOf(w.Handle) is not { } space) continue;
-            var report = windows.Where(b => b.ActiveTitle.Length > 0 && w.Title.StartsWith(b.ActiveTitle, StringComparison.Ordinal))
+            var report = windows.Where(b => b.ActiveTitle.Length > 0 && w.Title.StartsWith(b.ActiveTitle, StringComparison.Ordinal)
+                    && (b.Exe is null || b.Exe.Equals(w.Exe, StringComparison.OrdinalIgnoreCase)))
                 .MaxBy(b => b.ActiveTitle.Length);
             if (report is null || report.Urls.Count == 0) continue;
             var joined = string.Join('\n', report.Urls);

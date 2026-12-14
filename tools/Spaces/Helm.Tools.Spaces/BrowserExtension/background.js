@@ -1,3 +1,4 @@
+// Works in Edge, Chrome and Cốc Cốc (all Chromium): load the same folder in each.
 // Helm Spaces: tells Helm (on this PC only, 127.0.0.1) which tabs each browser window holds, so a project's browser
 // window can open again with its tabs. Nothing is sent anywhere else; private windows are left out.
 
@@ -21,6 +22,7 @@ const skipped = (url) => !url || /^(edge|chrome|about|devtools|chrome-extension|
 async function report() {
   const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
   const body = {
+    userAgent: navigator.userAgent,
     windows: windows
       .filter((w) => !w.incognito)
       .map((w) => ({

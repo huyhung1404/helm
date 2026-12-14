@@ -11,7 +11,7 @@ public static class WindowRules
         "code.exe" or "cursor.exe" or "code - insiders.exe" => AppKind.VsCode,
         "unity.exe" => AppKind.Unity,
         "explorer.exe" => AppKind.Explorer,
-        "msedge.exe" or "chrome.exe" or "firefox.exe" or "brave.exe" => AppKind.Browser,
+        "msedge.exe" or "chrome.exe" or "firefox.exe" or "brave.exe" or "browser.exe" /* Cốc Cốc */ => AppKind.Browser,
         "windowsterminal.exe" or "wt.exe" or "cmd.exe" or "powershell.exe" or "pwsh.exe" => AppKind.Terminal,
         "slack.exe" or "teams.exe" or "ms-teams.exe" or "zalo.exe" or "telegram.exe" or "discord.exe" => AppKind.Chat,
         _ => AppKind.Other,
@@ -27,6 +27,9 @@ public static class WindowRules
             AppKind.Unity => "Unity",
             AppKind.Explorer => "Explorer",
             AppKind.Terminal => "Terminal",
+            AppKind.Browser when exe.Equals("browser.exe", StringComparison.OrdinalIgnoreCase) => "Cốc Cốc",
+            AppKind.Browser when exe.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase) => "Edge",
+            AppKind.Browser when exe.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase) => "Chrome",
             _ => name.Length > 0 ? char.ToUpperInvariant(name[0]) + name[1..] : exe,
         };
     }

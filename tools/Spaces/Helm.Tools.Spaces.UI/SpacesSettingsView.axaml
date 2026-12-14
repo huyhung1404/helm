@@ -94,12 +94,12 @@
                     <StackPanel Spacing="2">
                         <TextBlock Classes="head" Text="Extension cho trình duyệt" />
                         <TextBlock Classes="secondary" TextWrapping="Wrap"
-                                   Text="Để cửa sổ Edge (hoặc Chrome) của một dự án mở lại đúng các tab. Extension chỉ nói chuyện với Helm trên máy này." />
+                                   Text="Để cửa sổ trình duyệt của một dự án mở lại đúng các tab. Dùng được cho Edge, Cốc Cốc và Chrome: cài cùng thư mục này vào từng trình duyệt. Extension chỉ nói chuyện với Helm trên máy này." />
                     </StackPanel>
                     <TextBlock x:Name="ExtensionState" Grid.Column="1" VerticalAlignment="Top" FontWeight="SemiBold" Margin="10,0,0,0" />
                 </Grid>
                 <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                           Text="1. Mở edge://extensions, bật Developer mode.  2. Bấm Load unpacked, chọn thư mục dưới đây.  3. Xong: Helm thấy extension sau vài giây." />
+                           Text="1. Mở edge://extensions (Cốc Cốc: coccoc://extensions), bật Developer mode.  2. Bấm Load unpacked, chọn thư mục dưới đây.  3. Xong: Helm thấy extension sau vài giây." />
                 <TextBox x:Name="ExtensionPath" Classes="glass" IsReadOnly="True" AutomationProperties.Name="Thư mục extension" />
                 <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenExtension_Click"
                         AutomationProperties.Name="Mở thư mục extension">

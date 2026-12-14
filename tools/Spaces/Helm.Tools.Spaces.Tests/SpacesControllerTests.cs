@@ -554,4 +554,22 @@ public sealed class SpacesControllerTests
         c.WindowShown(notes);
         Assert.Equal("b", c.SpaceOf(notes));
     }
+
+    [Fact]
+    public void Edge_and_coc_coc_on_the_same_page_keep_their_own_tabs()
+    {
+        _dir.Add("a", 1);
+        var edge = _desktop.Open("msedge.exe", "Inbox - Gmail - Microsoft Edge");
+        var coccoc = _desktop.Open("browser.exe", "Inbox - Gmail - Cốc Cốc");
+        var c = Start();
+        c.AddWindow("a", edge);
+        c.AddWindow("a", coccoc);
+        Assert.Equal("Cốc Cốc", _dir.List[0].Windows.Single(r => r.Kind == AppKind.Browser && r.App != "Edge").App);
+
+        c.BrowserReport([new BrowserWindow("Inbox - Gmail", ["https://mail.google.com", "https://coccoc.com"], "browser.exe")]);
+        var cocRule = _dir.List[0].Windows.Single(r => r.App == "Cốc Cốc");
+        var edgeRule = _dir.List[0].Windows.Single(r => r.App == "Edge");
+        Assert.Equal(2, _dir.Tabs[cocRule.Id].Count);
+        Assert.False(_dir.Tabs.ContainsKey(edgeRule.Id));
+    }
 }

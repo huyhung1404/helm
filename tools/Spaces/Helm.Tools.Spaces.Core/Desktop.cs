@@ -127,7 +127,8 @@ public sealed class SpacesLocalState
 }
 
 /// <summary>One browser window as the Helm extension sees it: its tabs, and the title of the tab in front.</summary>
-public sealed record BrowserWindow(string ActiveTitle, IReadOnlyList<string> Urls);
+/// <param name="Exe">The browser the report came from ("msedge.exe", "browser.exe" for Cốc Cốc); null: any browser.</param>
+public sealed record BrowserWindow(string ActiveTitle, IReadOnlyList<string> Urls, string? Exe = null);
 
 /// <param name="Before">The app's setting before Spaces turned it off (null: not set).</param>
 public sealed record MutedApp(string App, int? Before);

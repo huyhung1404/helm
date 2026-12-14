@@ -82,4 +82,11 @@ public sealed class ClaudeAndBrowserTests
         Assert.Single(hooks);
         Assert.Single(tabs);
     }
+
+    [Theory]
+    [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36 Edg/138.0.0.0", "msedge.exe")]
+    [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) coc_coc_browser/138.0.0 Chrome/132.0.0.0 Safari/537.36", "browser.exe")]
+    [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36", "chrome.exe")]
+    [InlineData(null, null)]
+    public void The_browser_comes_from_its_user_agent(string? userAgent, string? exe) => Assert.Equal(exe, SpacesService.BrowserExe(userAgent));
 }
