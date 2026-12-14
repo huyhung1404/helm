@@ -187,4 +187,62 @@ public sealed class SpacesControllerTests
         c.WindowShown(fresh); // joins the focused space (no rule matches yet)
         Assert.Equal("a", c.SpaceOf(fresh));
     }
+
+    [Fact]
+    public void The_windows_space_shows_everything_in_no_space_and_hides_the_spaces()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Shared.Add("Slack.exe");
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var browser = _desktop.Open("msedge.exe", "YouTube");
+        var slack = _desktop.Open("Slack.exe", "Slack");
+        var c = Start();
+        c.Focus("a");
+        Assert.False(_desktop.HasButton(browser));
+
+        c.Focus(SpacesController.WindowsSpace);
+        Assert.True(_desktop.IsShown(browser));
+        Assert.False(_desktop.HasButton(code));
+        Assert.True(_desktop.IsShown(slack));
+        Assert.Equal(browser, Assert.Single(c.WindowsOf(SpacesController.WindowsSpace)).Handle);
+    }
+
+    [Fact]
+    public void A_window_opened_in_the_windows_space_stays_in_no_space()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var c = Start();
+        c.Focus(SpacesController.WindowsSpace);
+        var fresh = _desktop.Open("notepad.exe", "todo");
+        c.WindowShown(fresh);
+        Assert.Null(c.SpaceOf(fresh));
+    }
+
+    [Fact]
+    public void Alt_tab_to_a_hidden_window_in_no_space_goes_to_the_windows_space()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var browser = _desktop.Open("msedge.exe", "YouTube");
+        var c = Start();
+        c.Focus("a");
+        c.WindowActivated(browser);
+        Assert.Equal(SpacesController.WindowsSpace, c.Focused);
+        Assert.True(_desktop.IsShown(browser));
+        Assert.False(_desktop.HasButton(code));
+    }
+
+    [Fact]
+    public void An_app_made_always_shown_comes_back_at_once()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var music = _desktop.Open("Spotify.exe", "Spotify");
+        var c = Start();
+        c.Focus("a");
+        Assert.False(_desktop.HasButton(music));
+        _dir.Shared.Add("Spotify.exe");
+        c.Refresh();
+        Assert.True(_desktop.IsShown(music));
+    }
 }

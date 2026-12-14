@@ -27,13 +27,29 @@ public sealed class DemoSpacesBackend : ISpacesBackend
 
     public IReadOnlyList<SharedApp> Shared() => _shared;
 
+    private bool _windowsFocused;
+
+    public SpaceCard WindowsCard() => SpaceText.WindowsCard(_windowsFocused,
+        _loose.Select(l => new WindowNow(new WindowRule("h" + l.Handle, l.Kind, l.App, l.Title, null), l.Title, Handle: l.Handle)).ToList());
+
+    public IReadOnlyList<SharedApp> SharedCandidates() => _loose.Where(l => l.Exe.Length > 0 && !_shared.Any(s => s.Exe == l.Exe))
+        .GroupBy(l => l.Exe, StringComparer.OrdinalIgnoreCase).Select(g => new SharedApp(g.First().Kind, g.First().App, g.Key)).ToList();
+
     public IReadOnlyList<LooseWindow> Loose() => _loose;
 
     public IImage? AvatarOf(string spaceId) => _avatars.GetValueOrDefault(spaceId);
 
-    public void Focus(string spaceId) => SetStates(spaceId);
+    public void Focus(string spaceId)
+    {
+        _windowsFocused = spaceId == SpacesController.WindowsSpace;
+        SetStates(_windowsFocused ? null : spaceId);
+    }
 
-    public void Leave() => SetStates(null);
+    public void Leave()
+    {
+        _windowsFocused = false;
+        SetStates(null);
+    }
 
     public string Create(SpaceDraft draft)
     {

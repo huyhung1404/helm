@@ -27,7 +27,7 @@ public enum OverlayMode
 /// </summary>
 public sealed partial class DeckCard : ObservableObject
 {
-    public const double Width = 172, Small = 34, Cap = 17, Line = 15, Tucked = 46, MaxLines = 3;
+    public const double Width = 200, Small = 44, Cap = 22, Line = 16, Tucked = 58, MaxLines = 3;
 
     public DeckCard(SpaceCard space, bool isTarget, int index)
     {
@@ -130,7 +130,8 @@ public sealed partial class SpacesOverlayModel : ObservableObject
     public event Action<string>? FocusRequested;
 
     private static List<DeckCard> Build(IReadOnlyList<SpaceCard> spaces, string? target) =>
-        spaces.Where(s => !s.IsClosed).OrderByDescending(s => s.IsFocused)
+        // "Windows" always (the default), then the spaces with open windows, in their own order (they never jump).
+        spaces.Where(s => s.IsWindows || !s.IsClosed)
             .Select((s, i) => new DeckCard(s, s.Id == target, i)).ToList();
 
     /// <summary>The spaces changed (a focus, news, an edit): new cards, the open one kept open.</summary>
@@ -145,7 +146,15 @@ public sealed partial class SpacesOverlayModel : ObservableObject
         Arrange();
     }
 
-    public void Activate(DeckCard card) => FocusRequested?.Invoke(card.Space.Id);
+    /// <summary>A card was clicked: its space comes forward, or, when it is the one in front, focus is left.</summary>
+    public void Activate(DeckCard card)
+    {
+        if (card.IsFocused) LeaveRequested?.Invoke();
+        else FocusRequested?.Invoke(card.Space.Id);
+    }
+
+    /// <summary>The focused space's card was clicked again: back to plain Windows.</summary>
+    public event Action? LeaveRequested;
 
     /// <summary>A window is being dragged (null: the drag ended): the overlay opens and lights the card under the pointer.</summary>
     public void Dragging(string? title, double? y)

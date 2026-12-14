@@ -43,6 +43,12 @@ public sealed class SpacesController
         _ownProcess = ownProcess;
     }
 
+    /// <summary>
+    /// The built-in space of every window in no space ("Windows"): focusing it hides the spaces' windows and gives the
+    /// screen back to everything else.
+    /// </summary>
+    public const string WindowsSpace = "*windows";
+
     public string? Focused { get; private set; }
 
     /// <summary>Something the page or the overlay shows changed.</summary>
@@ -90,6 +96,9 @@ public sealed class SpacesController
             return;
         }
         foreach (var w in _desktop.Windows()) Assign(w, byRuleOnly: true);
+        // An app just made "always shown" comes back at once.
+        foreach (var handle in _hidden.Keys.ToList())
+            if (_desktop.Get(handle) is { } w && _directory.IsShared(w.Exe)) Unhide(handle, restore: !_hidden[handle].WasMinimized);
         Save();
         Changed?.Invoke();
     }
@@ -99,7 +108,7 @@ public sealed class SpacesController
 
     /// <summary>The open windows of a space, in z-order.</summary>
     public IReadOnlyList<SpaceWindow> WindowsOf(string spaceId) =>
-        _desktop.Windows().Where(w => SpaceOf(w.Handle) == spaceId).Select(w => new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle))).ToList();
+        _desktop.Windows().Where(w => InSpace(w, spaceId)).Select(w => new SpaceWindow(w.Handle, w, _hidden.ContainsKey(w.Handle))).ToList();
 
     /// <summary>Open windows in no space (Helm's own and shared apps left out).</summary>
     public IReadOnlyList<WindowInfo> LooseWindows() =>
@@ -108,6 +117,12 @@ public sealed class SpacesController
     /// <summary>Puts an open window in a space (and remembers it by a rule when it can be found again).</summary>
     public void AddWindow(string spaceId, nint handle)
     {
+        // Put "in Windows" = in no space.
+        if (spaceId == WindowsSpace)
+        {
+            RemoveWindow(handle);
+            return;
+        }
         if (_desktop.Get(handle) is not { } w || SpaceById(spaceId) is not { } space) return;
         _members[handle] = spaceId;
         if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule && !space.Windows.Any(r => r.Kind == rule.Kind && string.Equals(r.Match, rule.Match, StringComparison.OrdinalIgnoreCase)))
@@ -155,7 +170,7 @@ public sealed class SpacesController
         foreach (var w in windows.Reverse())
             if (!StaysOnScreen(w, spaceId) && !_hidden.ContainsKey(w.Handle)) Hide(w);
 
-        var mine = windows.Where(w => SpaceOf(w.Handle) == spaceId).ToList();
+        var mine = windows.Where(w => InSpace(w, spaceId)).ToList();
         foreach (var w in mine.AsEnumerable().Reverse())
         {
             if (_hidden.ContainsKey(w.Handle)) Unhide(w.Handle, restore: true);
@@ -230,7 +245,14 @@ public sealed class SpacesController
     /// </summary>
     public void WindowActivated(nint handle)
     {
-        if (_busy || SpaceOf(handle) is not { } space) return;
+        if (_busy) return;
+        if (SpaceOf(handle) is null && Focused is not null && Focused != WindowsSpace && _hidden.ContainsKey(handle))
+        {
+            _state.LastActive[WindowsSpace] = handle;
+            Focus(WindowsSpace);
+            return;
+        }
+        if (SpaceOf(handle) is not { } space) return;
         if (Focused is not null && space != Focused && _hidden.ContainsKey(handle))
         {
             _state.LastActive[space] = handle;
@@ -256,14 +278,19 @@ public sealed class SpacesController
     }
 
     private bool StaysOnScreen(WindowInfo w, string spaceId) =>
-        w.ProcessId == _ownProcess || _directory.IsShared(w.Exe) || SpaceOf(w.Handle) == spaceId;
+        w.ProcessId == _ownProcess || _directory.IsShared(w.Exe)
+        || (spaceId == WindowsSpace ? SpaceOf(w.Handle) is null : SpaceOf(w.Handle) == spaceId);
+
+    /// <summary>The windows that belong to a space now: its members, or for "Windows" every window in no space.</summary>
+    private bool InSpace(WindowInfo w, string spaceId) =>
+        spaceId == WindowsSpace ? SpaceOf(w.Handle) is null && w.ProcessId != _ownProcess && !_directory.IsShared(w.Exe) : SpaceOf(w.Handle) == spaceId;
 
     private void Assign(WindowInfo w, bool byRuleOnly)
     {
         if (w.ProcessId == _ownProcess || _members.ContainsKey(w.Handle) || _directory.IsShared(w.Exe)) return;
         var byRule = _directory.Spaces.FirstOrDefault(s => s.Windows.Any(r => WindowRules.Matches(r, w)));
         if (byRule is not null) _members[w.Handle] = byRule.Id;
-        else if (!byRuleOnly && Focused is not null)
+        else if (!byRuleOnly && Focused is not null && Focused != WindowsSpace)
         {
             _members[w.Handle] = Focused;
             if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule) _directory.AddRule(Focused, rule);
@@ -286,7 +313,8 @@ public sealed class SpacesController
         if (restore) _desktop.Restore(handle);
     }
 
-    private Space? SpaceById(string id) => _directory.Spaces.FirstOrDefault(s => s.Id == id);
+    private Space? SpaceById(string id) =>
+        id == WindowsSpace ? new Space(WindowsSpace, "Windows", "#94A3B8", 0, [], "Window") : _directory.Spaces.FirstOrDefault(s => s.Id == id);
 
     private void Save()
     {

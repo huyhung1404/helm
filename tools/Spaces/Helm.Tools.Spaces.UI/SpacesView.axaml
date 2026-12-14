@@ -153,6 +153,25 @@
                     </Grid>
                 </Border>
 
+                <!-- The "Windows" space in front: the spaces' windows hidden -->
+                <Border Classes="glass" Padding="16,12" Margin="0,22,0,0" IsVisible="{Binding WindowsFocused}" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <ic:SymbolIcon Symbol="Window" IconVariant="Filled" FontSize="22" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Classes="eyebrow" Text="ĐANG TẬP TRUNG" FontSize="11" />
+                            <TextBlock Text="Windows: mọi cửa sổ không thuộc space nào" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" FontSize="12.5" Text="Cửa sổ của các space đang ẩn. Bấm lại thẻ Windows trên overlay, hoặc Ctrl+Alt+0, để hiện tất cả." TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="ghost" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding LeaveFocusCommand}"
+                                ToolTip.Tip="Trả mọi cửa sổ về như bình thường · Ctrl+Alt+0" AutomationProperties.Name="Thoát tập trung">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="ArrowExit" FontSize="16" />
+                                <TextBlock Classes="label" Text="Thoát tập trung" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+
                 <!-- ================= SPACES ================= -->
                 <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasSpaces}">
                     <TextBlock Classes="section" Text="Dự án" />

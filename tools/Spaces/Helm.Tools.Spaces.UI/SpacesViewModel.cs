@@ -11,6 +11,11 @@ public static class SpaceText
 {
     public static string Hotkey(int n) => n is >= 1 and <= 9 ? $"Ctrl+Alt+{n}" : "Chưa có phím";
 
+    /// <summary>The built-in "Windows" space (every window in no space) as a card.</summary>
+    public static SpaceCard WindowsCard(bool focused, IReadOnlyList<WindowNow> windows) =>
+        new(new Space(SpacesController.WindowsSpace, "Windows", "#94A3B8", 0, [], "Window"),
+            focused ? SpaceState.Focused : windows.Count > 0 ? SpaceState.Running : SpaceState.Closed, windows);
+
     public static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
 
     public static IBrush Brush(string color) => Avalonia.Media.Brush.Parse(color);
@@ -141,6 +146,7 @@ public sealed class SpaceCard
     public int Notifications => Windows.Sum(w => w.Badge);
     public bool HasNotifications => Notifications > 0;
     public bool IsFocused => State == SpaceState.Focused;
+    public bool IsWindows => Space.Id == SpacesController.WindowsSpace;
     public bool IsClosed => State == SpaceState.Closed;
     public bool CanFocus => State != SpaceState.Focused && Windows.Any(w => w.IsOpen);
 
@@ -197,7 +203,11 @@ public sealed partial class SpacesViewModel : ObservableObject
 
     public SpaceCard? Focused => Spaces.FirstOrDefault(s => s.IsFocused);
     public bool HasFocus => Focused is not null;
-    public bool NoFocus => HasSpaces && Focused is null;
+    public bool NoFocus => HasSpaces && Focused is null && !WindowsFocused;
+
+    /// <summary>The "Windows" space is focused: the spaces' windows are hidden, everything else is on screen.</summary>
+    [ObservableProperty]
+    private bool _windowsFocused;
 
     public string FocusLine => Focused is { } f
         ? $"{f.Windows.Count(w => w.IsOpen)} cửa sổ trên màn hình · ẩn {HiddenOthers} cửa sổ khác · Ctrl+Alt+0 để thoát"
@@ -225,15 +235,21 @@ public sealed partial class SpacesViewModel : ObservableObject
         Shared = Backend.Shared();
         var loose = Backend.Loose();
         Loose = loose.Select(l => new LooseRow(l)).ToList();
-        SharedCandidates = loose.Where(l => l.Exe.Length > 0).GroupBy(l => l.Exe, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new SharedApp(g.First().Kind, g.First().App, g.Key)).ToList();
+        SharedCandidates = Backend.SharedCandidates();
+        WindowsFocused = Backend.WindowsCard().IsFocused;
         foreach (var name in new[] { nameof(IsFirstRun), nameof(HasSpaces), nameof(HasLoose), nameof(Focused), nameof(HasFocus), nameof(NoFocus),
-                     nameof(FocusLine), nameof(CountsLine), nameof(HiddenOthers), nameof(Problem), nameof(HasProblem) })
+                     nameof(FocusLine), nameof(CountsLine), nameof(HiddenOthers), nameof(Problem), nameof(HasProblem), nameof(NoFocus) })
             OnPropertyChanged(name);
     }
 
     [RelayCommand]
-    private void Edit(SpaceCard? card) => EditRequested?.Invoke(card);
+    private void Edit(SpaceCard? card)
+    {
+        if (card?.IsWindows != true) EditRequested?.Invoke(card);
+    }
+
+    [RelayCommand]
+    private void FocusWindows() => Backend.Focus(SpacesController.WindowsSpace);
 
     [RelayCommand]
     private void NewSpace() => EditRequested?.Invoke(null);

@@ -94,6 +94,21 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         return cards;
     }
 
+    public SpaceCard WindowsCard()
+    {
+        var open = _snapshot.BySpace.GetValueOrDefault(SpacesController.WindowsSpace) ?? [];
+        var windows = open.Select(w => new WindowNow(new WindowRule("h" + (long)w.Handle, WindowRules.KindOf(w.Info.Exe), WindowRules.AppName(w.Info.Exe), w.Info.Title, null),
+            w.Info.Title, Handle: w.Handle)).ToList();
+        return SpaceText.WindowsCard(_snapshot.Focused == SpacesController.WindowsSpace, windows);
+    }
+
+    public IReadOnlyList<SharedApp> SharedCandidates() =>
+        _snapshot.BySpace.Values.SelectMany(w => w).Select(w => w.Info).Concat(_snapshot.Loose)
+            .Where(w => w.Exe.Length > 0 && w.ProcessId != Environment.ProcessId && !_store.IsShared(w.Exe))
+            .GroupBy(w => w.Exe, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new SharedApp(WindowRules.KindOf(g.Key), WindowRules.AppName(g.Key), g.Key))
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
     public IReadOnlyList<SharedApp> Shared() =>
         _store.Shared.Select(exe => new SharedApp(WindowRules.KindOf(exe), WindowRules.AppName(exe), exe)).ToList();
 

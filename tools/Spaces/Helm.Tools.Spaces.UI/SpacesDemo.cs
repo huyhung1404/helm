@@ -99,12 +99,17 @@ public static class SpacesDemo
 
     public static SpacesViewModel Page(SpacesDemoStage stage) => new(new DemoSpacesBackend(stage));
 
-    public static SpacesOverlayModel Overlay(OverlayMode mode) => mode switch
+    public static SpacesOverlayModel Overlay(OverlayMode mode)
     {
-        OverlayMode.Dropping => new(Spaces(SpacesDemoStage.Focused), mode, pulled: "helm", dragged: "Edge · GitHub Pull requests"),
-        OverlayMode.Hover => new(Spaces(SpacesDemoStage.Focused), mode, pulled: "helm"),
-        _ => new(Spaces(SpacesDemoStage.Focused), mode),
-    };
+        var backend = new DemoSpacesBackend(SpacesDemoStage.Focused);
+        IReadOnlyList<SpaceCard> cards = [backend.WindowsCard(), .. backend.Cards()];
+        return mode switch
+        {
+            OverlayMode.Dropping => new(cards, mode, pulled: "helm", dragged: "Edge · GitHub Pull requests"),
+            OverlayMode.Hover => new(cards, mode, pulled: "helm"),
+            _ => new(cards, mode),
+        };
+    }
 
     /// <summary>The editor sheet over QDC Android, with the windows that could be added.</summary>
     public static SpaceEditorModel Editor()

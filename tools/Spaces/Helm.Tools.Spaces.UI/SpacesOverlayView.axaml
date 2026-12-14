@@ -13,7 +13,7 @@
          it gets taller (its windows with news show under the name, in the same card). A card is three pieces (top cap, stretched middle, bottom cap): only transforms and opacity move. -->
     <UserControl.Styles>
         <Style Selector="Border.piece">
-            <Setter Property="Width" Value="172" />
+            <Setter Property="Width" Value="200" />
             <Setter Property="Background" Value="{DynamicResource HelmSheetBackground}" />
             <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
             <Setter Property="RenderTransformOrigin" Value="50%,0%" />
@@ -24,16 +24,16 @@
             </Setter>
         </Style>
         <Style Selector="Border.piece.top">
-            <Setter Property="Height" Value="17" />
-            <Setter Property="CornerRadius" Value="0,12,0,0" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="0,14,0,0" />
             <Setter Property="BorderThickness" Value="0,1,1,0" />
         </Style>
         <Style Selector="Border.piece.mid">
             <Setter Property="BorderThickness" Value="0,0,1,0" />
         </Style>
         <Style Selector="Border.piece.bot">
-            <Setter Property="Height" Value="17" />
-            <Setter Property="CornerRadius" Value="0,0,12,0" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="0,0,14,0" />
             <Setter Property="BorderThickness" Value="0,0,1,1" />
         </Style>
         <!-- The open space (and the card a window is dropped on): an outline, nothing more -->
@@ -71,8 +71,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource HelmSheetBackground}" />
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="MinWidth" Value="19" />
-            <Setter Property="Height" Value="19" />
+            <Setter Property="MinWidth" Value="21" />
+            <Setter Property="Height" Value="21" />
             <Setter Property="Padding" Value="4,0" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Top" />
@@ -106,23 +106,23 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:DeckCard">
-                    <Canvas Classes="spacecard" Classes.lit="{Binding IsLit}" Tag="{Binding}" Background="Transparent" Cursor="Hand" Width="172" Height="{Binding OpenHeight}"
+                    <Canvas Classes="spacecard" Classes.lit="{Binding IsLit}" Tag="{Binding}" Background="Transparent" Cursor="Hand" Width="200" Height="{Binding OpenHeight}"
                             HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransform="{Binding Shift}" Opacity="{Binding CardOpacity}">
                         <!-- The card: top cap, middle stretched to the height, bottom cap moved to the bottom -->
                         <Border Classes="piece top" />
-                        <Border Classes="piece mid" Canvas.Top="17" Height="{Binding MiddleMax}" RenderTransform="{Binding MiddleStretch}" />
+                        <Border Classes="piece mid" Canvas.Top="22" Height="{Binding MiddleMax}" RenderTransform="{Binding MiddleStretch}" />
                         <Border Classes="piece bot" RenderTransform="{Binding BottomShift}" />
 
                         <!-- The name and the picture -->
-                        <Grid Width="172" Height="34" ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="moves" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
+                        <Grid Width="200" Height="44" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="moves" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" Margin="10,0,9,0" Opacity="{Binding NameOpacity}" />
-                            <Panel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <Border Width="26" Height="26" CornerRadius="8" Background="{Binding Color}" IsVisible="{Binding NoAvatar}">
-                                    <ic:SymbolIcon Symbol="{Binding Icon}" IconVariant="Filled" FontSize="15" Foreground="#0B0C0F"
+                            <Panel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,13,0">
+                                <Border Width="34" Height="34" CornerRadius="10" Background="{Binding Color}" IsVisible="{Binding NoAvatar}">
+                                    <ic:SymbolIcon Symbol="{Binding Icon}" IconVariant="Filled" FontSize="19" Foreground="#0B0C0F"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <Border Width="26" Height="26" CornerRadius="8" ClipToBounds="True" IsVisible="{Binding HasAvatar}">
+                                <Border Width="34" Height="34" CornerRadius="10" ClipToBounds="True" IsVisible="{Binding HasAvatar}">
                                     <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
                                 </Border>
                                 <Border Classes="count" IsVisible="{Binding HasCount}">
@@ -132,10 +132,10 @@
                         </Grid>
 
                         <!-- Open: its windows with news -->
-                        <ItemsControl Classes="moves" Canvas.Top="35" Width="172" ItemsSource="{Binding News}" Opacity="{Binding NewsOpacity}" IsHitTestVisible="False">
+                        <ItemsControl Classes="moves" Canvas.Top="45" Width="200" ItemsSource="{Binding News}" Opacity="{Binding NewsOpacity}" IsHitTestVisible="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{Binding}" Height="15" FontSize="11" Foreground="{DynamicResource HelmSecondaryText}" TextAlignment="Right"
+                                    <TextBlock Text="{Binding}" Height="16" FontSize="11.5" Foreground="{DynamicResource HelmSecondaryText}" TextAlignment="Right"
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,12,0" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -147,7 +147,7 @@
         </Panel>
 
         <!-- Dropping: a new space from this window -->
-        <Border IsVisible="{Binding IsDropping}" Width="172" Height="34" HorizontalAlignment="Left" CornerRadius="0,12,12,0"
+        <Border IsVisible="{Binding IsDropping}" Width="200" Height="44" HorizontalAlignment="Left" CornerRadius="0,12,12,0"
                 Background="{DynamicResource HelmSheetBackground}" BorderThickness="0,1,1,1" BorderBrush="{DynamicResource HelmSecondaryText}"
                 ToolTip.Tip="Thả để tạo space mới với cửa sổ này">
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,0,16,0">

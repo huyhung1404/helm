@@ -215,6 +215,7 @@ internal sealed class SpacesEngine : IDisposable
         if (_controller is not { } c) return;
         var spaces = _directory.Spaces;
         var bySpace = spaces.ToDictionary(s => s.Id, s => c.WindowsOf(s.Id));
+        bySpace[SpacesController.WindowsSpace] = c.WindowsOf(SpacesController.WindowsSpace);
         SnapshotChanged?.Invoke(new EngineSnapshot(c.Focused, bySpace, c.LooseWindows(), c.HiddenCount));
     }
 

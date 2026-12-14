@@ -33,10 +33,14 @@ public sealed class SpacesOverlayTests
         Assert.Equal(OverlayMode.Idle, model.Mode);
         Assert.All(model.Cards, c => Assert.Equal(0, c.NameOpacity));
 
+        Assert.True(model.Cards[0].Space.IsWindows); // "Windows" first, always
         Move(window, 20, SpacesOverlayModel.Top + 10);
         Assert.Equal(OverlayMode.Hover, model.Mode);
         Assert.All(model.Cards, c => Assert.Equal(1, c.NameOpacity));
-        Assert.Equal(1, model.Cards[0].NewsOpacity);
+
+        // The second card (QDC Android, Claude asks something) opens with its news.
+        Move(window, 20, SpacesOverlayModel.Top + DeckCard.Small + SpacesOverlayModel.Gap + 10);
+        Assert.Equal(1, model.Cards[1].NewsOpacity);
         window.Close();
     }
 
@@ -77,5 +81,19 @@ public sealed class SpacesOverlayTests
         Move(window, 120, SpacesOverlayModel.Top + 80);
         Assert.Equal(before, view.Bounds.Size);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Clicking_the_card_in_front_again_leaves_focus()
+    {
+        var model = SpacesDemo.Overlay(OverlayMode.Idle);
+        string? focused = null;
+        var left = false;
+        model.FocusRequested += id => focused = id;
+        model.LeaveRequested += () => left = true;
+        model.Activate(model.Cards.First(c => c.IsFocused));
+        Assert.True(left);
+        model.Activate(model.Cards.First(c => !c.IsFocused));
+        Assert.NotNull(focused);
     }
 }

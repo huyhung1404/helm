@@ -16,6 +16,15 @@ public interface ISpacesBackend
 
     IReadOnlyList<SharedApp> Shared();
 
+    /// <summary>
+    /// The built-in "Windows" space: every open window in no space. Focusing it hides the spaces' windows; it cannot be
+    /// edited or deleted.
+    /// </summary>
+    SpaceCard WindowsCard();
+
+    /// <summary>Apps of every open window (in a space or not) that could be made "always shown".</summary>
+    IReadOnlyList<SharedApp> SharedCandidates();
+
     /// <summary>Open windows in no space.</summary>
     IReadOnlyList<LooseWindow> Loose();
 

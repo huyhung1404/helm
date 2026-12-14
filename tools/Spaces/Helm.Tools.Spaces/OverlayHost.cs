@@ -45,8 +45,8 @@ internal sealed class OverlayHost
 
     private void Update()
     {
-        var cards = _service.Cards();
-        var running = cards.Any(c => !c.IsClosed);
+        IReadOnlyList<SpaceCard> cards = [_service.WindowsCard(), .. _service.Cards()];
+        var running = cards.Any(c => !c.IsWindows && !c.IsClosed);
         if (!running || !_settings.Current.ShowOverlay)
         {
             Close();
@@ -77,6 +77,7 @@ internal sealed class OverlayHost
             Content = view,
         };
         model.FocusRequested += _service.Focus;
+        model.LeaveRequested += _service.Leave;
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SpacesOverlayModel.Mode)) Fit();
