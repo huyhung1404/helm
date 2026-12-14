@@ -67,7 +67,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
                                TextWrapping="Wrap" Margin="0,0,12,0" />
-                    <Button x:Name="GearButton" Grid.Column="1" Classes="chip" ToolTip.Tip="Xuất / nhập space" AutomationProperties.Name="Xuất / nhập space"
+                    <Button x:Name="GearButton" Grid.Column="1" Classes="chip" ToolTip.Tip="Cài đặt Spaces" AutomationProperties.Name="Cài đặt"
                             Click="Gear_Click">
                         <ic:SymbolIcon Symbol="Settings" FontSize="16" />
                     </Button>

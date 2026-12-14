@@ -80,6 +80,15 @@ public interface ISpacesBackend
     /// <summary>Notifications of apps whose windows are all hidden are turned off while a space is in front.</summary>
     bool MuteHidden { get; set; }
 
+    /// <summary>The keys held with a space's number (<see cref="HotkeyStyles"/>).</summary>
+    string HotkeyStyle { get; set; }
+
+    /// <summary>The overlay shows at the screen's edge.</summary>
+    bool ShowOverlay { get; set; }
+
+    /// <summary>The screen the overlay sits on: 0 the main one, 1… the others from left to right.</summary>
+    int OverlayScreen { get; set; }
+
     /// <summary>The picture of a space (null: none, or not downloaded yet).</summary>
     IImage? AvatarOf(string spaceId);
 }

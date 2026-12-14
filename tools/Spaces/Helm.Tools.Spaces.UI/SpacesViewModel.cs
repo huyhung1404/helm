@@ -9,7 +9,10 @@ namespace Helm.Tools.Spaces;
 /// <summary>Words and icons shared by the page, the editor and the overlay.</summary>
 public static class SpaceText
 {
-    public static string Hotkey(int n) => n is >= 1 and <= 9 ? $"Ctrl+Alt+{n}" : "Chưa có phím";
+    /// <summary>The keys held with the number ("Ctrl+Alt+"), as chosen in the settings.</summary>
+    public static string KeyPrefix { get; set; } = HotkeyStyles.Prefix(HotkeyStyles.Default);
+
+    public static string Hotkey(int n) => n is >= 1 and <= 9 ? KeyPrefix + n : "Chưa có phím";
 
     /// <summary>The built-in "Windows" space (every window in no space) as a card.</summary>
     public static SpaceCard WindowsCard(bool focused, IReadOnlyList<WindowNow> windows) =>

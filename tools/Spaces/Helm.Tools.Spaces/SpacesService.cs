@@ -67,10 +67,12 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
             if (!_stopped) WindowDrag?.Invoke(h, title);
         });
         _engine = engine;
+        SpaceText.KeyPrefix = HotkeyStyles.Prefix(_settings.Current.HotkeyStyle);
         await engine.StartAsync();
         engine.Post(c => c.MuteHidden = _settings.Current.MuteHidden);
-        Problem = engine.RefusedHotkeys.Count == 0 ? null
-            : $"Phím Ctrl+Alt+{string.Join(", Ctrl+Alt+", engine.RefusedHotkeys)} đang bị app khác giữ (Window Zones?): các space dùng phím đó chỉ mở được từ trang này.";
+        SetProblem(engine.RefusedHotkeys);
+        if (_settings.Current.HotkeyStyle != HotkeyStyles.Default)
+            engine.SetModifiers(HotkeyStyles.Modifiers(_settings.Current.HotkeyStyle), refused => _shell.Post(() => SetProblem(refused)));
         _shell.Post(Raise);
     }
 
@@ -130,6 +132,52 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
 
     public IReadOnlyList<LooseWindow> Loose() =>
         _snapshot.Loose.Select(w => new LooseWindow(WindowRules.KindOf(w.Exe), WindowRules.AppName(w.Exe), w.Title, w.Handle, w.Exe)).ToList();
+
+    /// <summary>Hotkeys Windows refused (another app holds them), said on the page.</summary>
+    private void SetProblem(IReadOnlyList<int> refused)
+    {
+        var prefix = SpaceText.KeyPrefix;
+        Problem = refused.Count == 0 ? null
+            : $"Phím {prefix}{string.Join(", " + prefix, refused)} đang bị app khác giữ: các space dùng phím đó chỉ mở được từ trang này hoặc overlay. Đổi tổ hợp phím trong cài đặt.";
+        Raise();
+    }
+
+    public string HotkeyStyle
+    {
+        get => _settings.Current.HotkeyStyle;
+        set
+        {
+            if (!HotkeyStyles.All.Contains(value) || value == HotkeyStyle) return;
+            _settings.Update(s => s.HotkeyStyle = value);
+            SpaceText.KeyPrefix = HotkeyStyles.Prefix(value);
+            _engine?.SetModifiers(HotkeyStyles.Modifiers(value), refused => _shell.Post(() => SetProblem(refused)));
+            Raise();
+        }
+    }
+
+    public bool ShowOverlay
+    {
+        get => _settings.Current.ShowOverlay;
+        set
+        {
+            _settings.Update(s => s.ShowOverlay = value);
+            Raise();
+        }
+    }
+
+    public int OverlayScreen
+    {
+        get => _settings.Current.OverlayScreen;
+        set
+        {
+            _settings.Update(s =>
+            {
+                s.OverlayScreen = Math.Max(0, value);
+                s.OverlayY = null; // a new screen: the overlay starts near its top
+            });
+            Raise();
+        }
+    }
 
     public bool MuteHidden
     {

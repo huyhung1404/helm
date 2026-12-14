@@ -30,6 +30,11 @@ public sealed class SpacesTool : IHelmTool
         services.AddSingleton<ISpacesBackend>(sp => sp.GetRequiredService<SpacesService>());
         services.AddSingleton(sp => new OverlayHost(sp.GetRequiredService<SpacesService>(), settings));
         services.AddToolBackground<SpacesBackground>();
+
+        // Agents: space_list, space_focus.
+        var holder = new SpacesHolder { Post = context.Shell.Post };
+        services.AddSingleton(holder);
+        SpacesMcp.Register(context.Mcp, holder);
         services.AddTransient(sp => new SpacesViewModel(sp.GetRequiredService<ISpacesBackend>()));
         services.AddToolPage<SpacesView>();
     }

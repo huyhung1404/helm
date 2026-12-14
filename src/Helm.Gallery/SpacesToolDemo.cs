@@ -20,6 +20,13 @@ internal static class SpacesToolDemo
         return view;
     }
 
+    public static Control Settings()
+    {
+        var view = new SpacesView(SpacesDemo.Page(SpacesDemoStage.Focused));
+        view.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(view.OpenSettings, DispatcherPriority.Background);
+        return view;
+    }
+
     public static Control SharedPicker()
     {
         var view = new SpacesView(SpacesDemo.Page(SpacesDemoStage.Focused));

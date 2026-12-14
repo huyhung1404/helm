@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:s="using:Helm.Tools.Spaces"
+             x:Class="Helm.Tools.Spaces.SpacesSettingsView"
+             x:DataType="s:SpacesViewModel">
+
+    <!-- Spaces' settings, in a sheet over the page: the hotkeys, the overlay, notifications of hidden apps, carrying the
+         spaces to another Helm. -->
+    <UserControl.Styles>
+        <Style Selector="RadioButton.seg /template/ ContentPresenter">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="SPACES" />
+                <TextBlock Text="Cài đặt" FontSize="22" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <!-- Hotkeys -->
+        <Border Classes="glass">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Phím tắt" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap"
+                               Text="Giữ các phím này rồi bấm số 1…9 để mở space, số 0 để về Windows bình thường. Win+số là phím của Windows nên không dùng được." />
+                </StackPanel>
+                <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Stretch">
+                    <UniformGrid Columns="3">
+                        <RadioButton x:Name="CtrlAlt" Classes="seg" GroupName="SpacesKeys" Content="Ctrl+Alt" HorizontalAlignment="Stretch" IsCheckedChanged="Keys_Changed" />
+                        <RadioButton x:Name="AltShift" Classes="seg" GroupName="SpacesKeys" Content="Alt+Shift" HorizontalAlignment="Stretch" IsCheckedChanged="Keys_Changed" />
+                        <RadioButton x:Name="CtrlAltShift" Classes="seg" GroupName="SpacesKeys" Content="Ctrl+Alt+Shift" HorizontalAlignment="Stretch" IsCheckedChanged="Keys_Changed" />
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- The overlay -->
+        <Border Classes="glass">
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="head" Text="Overlay ở mép màn hình" />
+                        <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Các space đang chạy, số thông báo, kéo cửa sổ thả vào để chuyển space." />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="OverlaySwitch" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent=""
+                                  AutomationProperties.Name="Hiện overlay" IsCheckedChanged="Overlay_Changed" />
+                </Grid>
+                <StackPanel Spacing="6" IsEnabled="{Binding #OverlaySwitch.IsChecked}">
+                    <TextBlock Classes="eyebrow" Text="MÀN HÌNH" />
+                    <ComboBox x:Name="ScreenBox" Classes="glass" HorizontalAlignment="Stretch" SelectionChanged="Screen_Changed"
+                              AutomationProperties.Name="Màn hình đặt overlay" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Notifications -->
+        <Border Classes="glass">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Tắt thông báo của app đang bị ẩn" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap"
+                               Text="Khi đang tập trung, app nào có mọi cửa sổ bị ẩn thì tạm tắt thông báo bật lên; số thông báo vẫn hiện trên overlay. Thoát tập trung là bật lại." />
+                </StackPanel>
+                <ToggleSwitch x:Name="MuteSwitch" Grid.Column="1" VerticalAlignment="Center" OnContent="" OffContent=""
+                              AutomationProperties.Name="Tắt thông báo app bị ẩn" IsCheckedChanged="Mute_Changed" />
+            </Grid>
+        </Border>
+
+        <!-- Carry the spaces -->
+        <Border Classes="glass">
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2">
+                    <TextBlock Classes="head" Text="Xuất / nhập" />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap"
+                               Text="Một tệp gồm các space, ảnh đại diện, app luôn hiện và cửa sổ nào thuộc space nào: để chuyển sang Helm khác hoặc từ dữ liệu thử sang dữ liệu thật." />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,10,*">
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Export_Click" AutomationProperties.Name="Xuất ra tệp">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="ArrowExport" FontSize="16" />
+                            <TextBlock Text="Xuất ra tệp…" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Import_Click" AutomationProperties.Name="Nhập từ tệp">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="ArrowImport" FontSize="16" />
+                            <TextBlock Text="Nhập từ tệp…" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Close_Click" Content="Xong" />
+    </StackPanel>
+</UserControl>

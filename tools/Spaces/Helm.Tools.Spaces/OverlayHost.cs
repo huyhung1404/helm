@@ -68,7 +68,11 @@ internal sealed class OverlayHost
             return;
         }
         if (_model is null) Open(cards);
-        else _model.Update(cards);
+        else
+        {
+            _model.Update(cards);
+            if (_screen != _settings.Current.OverlayScreen) Snap();
+        }
         Fit();
     }
 
@@ -101,6 +105,12 @@ internal sealed class OverlayHost
         {
             // Windows runs the move until the button is let go; then it goes back against the edge.
             window.BeginMoveDrag(e);
+            // Dropped on another screen: that screen becomes the overlay's.
+            var all = window.Screens.All.OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y).ToList();
+            var landed = window.Screens.ScreenFromWindow(window);
+            var index = landed is null || landed.IsPrimary ? 0 : all.IndexOf(landed) + 1;
+            _settings.Update(s => s.OverlayScreen = index);
+            _screen = index;
             Snap();
             _settings.Update(s => s.OverlayY = window.Position.Y);
         };
@@ -133,11 +143,24 @@ internal sealed class OverlayHost
     }
 
     /// <summary>Against the left edge of the screen it is on, at the saved height (kept on the screen).</summary>
+    /// <summary>The screen setting the overlay was last put on.</summary>
+    private int _screen = -1;
+
+    /// <summary>The chosen screen: 0 the main one, 1… the others from left to right (missing: the main one).</summary>
+    private static Avalonia.Platform.Screen? Chosen(Window window, int index)
+    {
+        var all = window.Screens.All.OrderBy(s => s.Bounds.X).ThenBy(s => s.Bounds.Y).ToList();
+        return index > 0 && index <= all.Count ? all[index - 1] : window.Screens.Primary;
+    }
+
     private void Snap()
     {
         if (_window is not { } window) return;
-        var screen = window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary;
+        var screenChanged = _screen != _settings.Current.OverlayScreen;
+        _screen = _settings.Current.OverlayScreen;
+        var screen = Chosen(window, _screen) ?? window.Screens.ScreenFromWindow(window);
         if (screen is null) return;
+        if (screenChanged) window.Position = new PixelPoint(-32000, -32000);
         var area = screen.WorkingArea;
         var height = (int)Math.Ceiling(window.Bounds.Height * screen.Scaling);
         var y = _settings.Current.OverlayY ?? area.Y + (int)(area.Height * 0.18);
@@ -182,14 +205,19 @@ internal sealed class OverlayHost
 }
 
 /// <summary>Starts the engine and the overlay when Spaces is turned on, and stops both (every window shown again) when it is off.</summary>
-internal sealed class SpacesBackground(SpacesService service, OverlayHost overlay, Helm.Sdk.Shell.IToolShell shell) : Helm.Sdk.IToolBackground
+internal sealed class SpacesBackground(SpacesService service, OverlayHost overlay, SpacesHolder holder, Helm.Sdk.Shell.IToolShell shell) : Helm.Sdk.IToolBackground
 {
-    public Task StartAsync(CancellationToken ct) => service.StartAsync();
+    public Task StartAsync(CancellationToken ct)
+    {
+        holder.Service = service;
+        return service.StartAsync();
+    }
 
     public Task StopAsync()
     {
         var done = new TaskCompletionSource();
         // The service stops raising first, then the overlay closes for good (no late change can bring it back).
+        holder.Service = null;
         service.Dispose();
         shell.Post(() =>
         {

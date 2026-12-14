@@ -149,13 +149,25 @@ internal sealed class SpacesEngine : IDisposable
         if (_window == 0) throw new InvalidOperationException("CreateWindowEx failed");
     }
 
+    /// <summary>The keys held with the numbers (RegisterHotKey's modifiers).</summary>
+    private uint _modifiers = HotkeyStyles.Modifiers(HotkeyStyles.Default);
+
+    /// <summary>Other keys with the numbers: the old ones are let go, the new ones taken (engine thread).</summary>
+    public void SetModifiers(uint modifiers, Action<IReadOnlyList<int>> refused) => Post(_ =>
+    {
+        for (var i = 0; i <= 9; i++) UnregisterHotKey(_window, HotkeyBase + i);
+        _modifiers = modifiers;
+        RegisterHotkeys();
+        refused(RefusedHotkeys);
+    });
+
     private void RegisterHotkeys()
     {
         var refused = new List<int>();
         for (var n = 0; n <= 9; n++)
-            if (!RegisterHotKey(_window, HotkeyBase + n, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)(0x30 + n))) refused.Add(n);
+            if (!RegisterHotKey(_window, HotkeyBase + n, _modifiers | MOD_NOREPEAT, (uint)(0x30 + n))) refused.Add(n);
         RefusedHotkeys = refused;
-        if (refused.Count > 0) _logger.LogWarning("Spaces: Ctrl+Alt+{Keys} are held by another app", string.Join(",", refused));
+        if (refused.Count > 0) _logger.LogWarning("Spaces: number keys {Keys} with modifiers {Modifiers} are held by another app", string.Join(",", refused), _modifiers);
     }
 
     private void Hook(uint min, uint? max = null)

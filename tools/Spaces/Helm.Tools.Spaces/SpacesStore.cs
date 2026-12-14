@@ -60,6 +60,12 @@ public sealed class SpacesSettings
     /// <summary>Turn off the notifications of apps whose windows are all hidden while a space is in front.</summary>
     public bool MuteHidden { get; set; } = true;
 
+    /// <summary>The keys held with a space's number (<see cref="HotkeyStyles"/>).</summary>
+    public string HotkeyStyle { get; set; } = HotkeyStyles.Default;
+
+    /// <summary>The screen the overlay sits on: 0 the main one, 1… the others from left to right.</summary>
+    public int OverlayScreen { get; set; }
+
     public SpacesLocalState State { get; set; } = new();
 }
 

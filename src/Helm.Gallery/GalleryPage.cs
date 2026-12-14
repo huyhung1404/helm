@@ -187,6 +187,7 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Spaces", "First run", "Spaces", _ => SpacesToolDemo.Page(Helm.Tools.Spaces.SpacesDemoStage.FirstRun), Framed: false),
         new("Spaces", "Edit a space", "Spaces", _ => SpacesToolDemo.Editor(), Framed: false),
         new("Spaces", "Always shown apps", "Spaces", _ => SpacesToolDemo.SharedPicker(), Framed: false),
+        new("Spaces", "Settings", "Spaces", _ => SpacesToolDemo.Settings(), Framed: false),
         new("Spaces", "Overlay", "Spaces", _ => SpacesToolDemo.Overlay(Helm.Tools.Spaces.OverlayMode.Idle), Framed: false),
         new("Spaces", "Overlay · pointer over", "Spaces", _ => SpacesToolDemo.Overlay(Helm.Tools.Spaces.OverlayMode.Hover), Framed: false),
         new("Spaces", "Overlay · dropping a window", "Spaces", _ => SpacesToolDemo.Overlay(Helm.Tools.Spaces.OverlayMode.Dropping), Framed: false),
