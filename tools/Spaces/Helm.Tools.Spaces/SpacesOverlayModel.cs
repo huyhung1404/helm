@@ -20,23 +20,23 @@ public enum OverlayMode
 
 /// <summary>
 /// One running space as a plain card against the left edge of the screen: its name and its picture in the space's
-/// colour, the count in red on the corner. Its width never changes. Three heights: normal; open (pointed at: the
-/// windows with news show under the name, in the same card); small (another card is open).
+/// colour, the count in red on the corner. At rest it is tucked into the edge: only the picture shows. When the
+/// pointer comes onto the overlay every card slides out (the names show), and the one pointed at gets taller: its
+/// windows with news show under the name, in the same card.
 /// The card is drawn in three pieces (top cap, a stretched middle, bottom cap), so only transforms move.
 /// </summary>
 public sealed partial class DeckCard : ObservableObject
 {
-    public const double Width = 172, Normal = 48, Small = 34, Cap = 17, Line = 15;
+    public const double Width = 172, Small = 34, Cap = 17, Line = 15, Tucked = 46, MaxLines = 3;
 
-    public DeckCard(SpaceCard space, bool isTarget, int index, double openHeight)
+    public DeckCard(SpaceCard space, bool isTarget, int index)
     {
         Space = space;
         IsTarget = isTarget;
         Index = index;
-        OpenHeight = openHeight;
-        // As many news lines as the open card has room for under the name.
-        var room = (int)((openHeight - Normal + 4) / Line);
-        News = space.Windows.Where(w => w.HasBadge).Select(w => w.Note ?? $"{w.Title} · {w.BadgeText}").Take(Math.Max(0, room)).ToList();
+        News = space.Windows.Where(w => w.HasBadge).Select(w => w.Note ?? $"{w.Title} · {w.BadgeText}").Take((int)MaxLines).ToList();
+        // Open, the card is only as tall as what it has to say.
+        OpenHeight = News.Count == 0 ? Small : Small + 2 + News.Count * Line + 8;
     }
 
     public SpaceCard Space { get; }
@@ -71,33 +71,32 @@ public sealed partial class DeckCard : ObservableObject
     private ITransform _bottomShift = TransformOperations.Identity;
 
     [ObservableProperty]
-    private ITransform _headerShift = TransformOperations.Identity;
-
-    [ObservableProperty]
     private double _newsOpacity;
+
+    /// <summary>The name shows only when the cards are out.</summary>
+    [ObservableProperty]
+    private double _nameOpacity;
 
     /// <summary>At rest a card with nothing new is faded; one with news stays fully there.</summary>
     [ObservableProperty]
     private double _cardOpacity = 1;
 
-    /// <summary>Where the card sits and how tall it is (<paramref name="state"/>: −1 small, 0 normal, 1 open).</summary>
-    public void Place(double y, double height, int state, bool resting)
+    /// <summary>Where the card sits and how tall it is (<paramref name="open"/>: pointed at; <paramref name="resting"/>: tucked in).</summary>
+    public void Place(double y, double height, bool open, bool resting)
     {
-        Shift = TransformOperations.Parse($"translateY({y:0.#}px)");
+        Shift = TransformOperations.Parse($"translate({(resting ? Tucked - Width : 0)}px,{y:0.#}px)");
         MiddleStretch = TransformOperations.Parse($"scaleY({(height - 2 * Cap) / MiddleMax:0.####})");
         BottomShift = TransformOperations.Parse($"translateY({height - Cap:0.#}px)");
-        // The name and picture: in the middle of the card, or at its top when news shows under them.
-        var header = state > 0 && HasNews ? (Normal - Small) / 2 : (height - Small) / 2;
-        HeaderShift = TransformOperations.Parse($"translateY({header:0.#}px)");
-        NewsOpacity = state > 0 && HasNews ? 1 : 0;
+        NewsOpacity = open && HasNews ? 1 : 0;
+        NameOpacity = resting ? 0 : 1;
         CardOpacity = resting && !HasCount ? 0.45 : 1;
     }
 }
 
 /// <summary>
 /// The floating overlay at the left edge of the screen (moves up and down by dragging; where it sits is kept per PC
-/// and screen set): one card per running space, one under the other, all the same width. Its height never changes:
-/// the card under the pointer gets taller and the others shorter by as much.
+/// and screen set): one card per running space, one under the other. At rest only the pictures show; the pointer on
+/// the overlay slides every card out, and the card under it gets taller.
 /// </summary>
 public sealed partial class SpacesOverlayModel : ObservableObject
 {
@@ -108,8 +107,7 @@ public sealed partial class SpacesOverlayModel : ObservableObject
     public SpacesOverlayModel(IReadOnlyList<SpaceCard> spaces, OverlayMode mode, string? pulled = null, string? dragged = null)
     {
         var running = spaces.Where(s => !s.IsClosed).OrderByDescending(s => s.IsFocused).ToList();
-        OpenHeight = running.Count <= 1 ? DeckCard.Normal : running.Count * DeckCard.Normal - (running.Count - 1) * DeckCard.Small;
-        Cards = running.Select((s, i) => new DeckCard(s, mode == OverlayMode.Dropping && s.Space.Id == pulled, i, OpenHeight)).ToList();
+        Cards = running.Select((s, i) => new DeckCard(s, mode == OverlayMode.Dropping && s.Space.Id == pulled, i)).ToList();
         Dragged = dragged;
         _mode = mode;
         DropLine = pulled is null || mode != OverlayMode.Dropping ? "Thả lên một space để chuyển cửa sổ sang đó"
@@ -128,14 +126,12 @@ public sealed partial class SpacesOverlayModel : ObservableObject
 
     public bool IsDropping => Mode == OverlayMode.Dropping;
 
-    /// <summary>An open card takes what the small ones give up: the sum never changes.</summary>
-    public double OpenHeight { get; }
-
-    /// <summary>The deck's room, the same in every state.</summary>
-    public double DeckHeight => Top + Cards.Count * DeckCard.Normal + Math.Max(0, Cards.Count - 1) * Gap + 8;
+    /// <summary>The deck's room: every card small and the tallest one open (the window never resizes).</summary>
+    public double DeckHeight => Cards.Count == 0 ? 0
+        : Top + Cards.Count * DeckCard.Small + (Cards.Count - 1) * Gap + Cards.Max(c => c.OpenHeight - DeckCard.Small) + 8;
     public double DeckWidth => DeckCard.Width + 12;
 
-    private double HeightOf(int index) => _open < 0 ? DeckCard.Normal : index == _open ? OpenHeight : DeckCard.Small;
+    private double HeightOf(int index) => index == _open ? Cards[index].OpenHeight : DeckCard.Small;
 
     /// <summary>The pointer's height over the deck (null: it left). It opens the card it is over, as drawn now.</summary>
     public void PointerAt(double? y)
@@ -165,7 +161,7 @@ public sealed partial class SpacesOverlayModel : ObservableObject
         foreach (var card in Cards)
         {
             var h = HeightOf(card.Index);
-            card.Place(y, h, _open < 0 ? 0 : card.Index == _open ? 1 : -1, _open < 0);
+            card.Place(y, h, card.Index == _open, _open < 0 && Mode != OverlayMode.Dropping);
             y += h + Gap;
         }
     }

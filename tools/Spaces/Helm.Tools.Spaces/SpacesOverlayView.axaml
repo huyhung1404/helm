@@ -8,9 +8,9 @@
     <!-- The floating overlay, a small topmost window at the left edge of the screen that never takes the focus (moves
          up and down by dragging). One plain card per running space, one under the other, all the same width: the name,
          then (right end) its picture in the space's colour with the count in red on the corner. The open space's card
-         has an outline, nothing more. A card with nothing new is faded at rest. The overlay's height never changes:
-         the card under the pointer gets taller (its windows with news show under the name, in the same card) and the
-         others shorter. A card is three pieces (top cap, stretched middle, bottom cap): only transforms and opacity move. -->
+         has an outline, nothing more. At rest the cards are tucked into the edge: only the pictures show, and one with
+         nothing new is faded. The pointer on the overlay slides every card out (the names show), and the card under
+         it gets taller (its windows with news show under the name, in the same card). A card is three pieces (top cap, stretched middle, bottom cap): only transforms and opacity move. -->
     <UserControl.Styles>
         <Style Selector="Border.piece">
             <Setter Property="Width" Value="172" />
@@ -111,9 +111,9 @@
                         <Border Classes="piece bot" RenderTransform="{Binding BottomShift}" />
 
                         <!-- The name and the picture -->
-                        <Grid Classes="moves" Width="172" Height="34" ColumnDefinitions="*,Auto" RenderTransform="{Binding HeaderShift}">
-                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" Margin="10,0,9,0" />
+                        <Grid Width="172" Height="34" ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="moves" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Margin="10,0,9,0" Opacity="{Binding NameOpacity}" />
                             <Panel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <Border Width="26" Height="26" CornerRadius="8" Background="{Binding Color}">
                                     <ic:SymbolIcon Symbol="{Binding Icon}" IconVariant="Filled" FontSize="15" Foreground="#0B0C0F"
@@ -126,7 +126,7 @@
                         </Grid>
 
                         <!-- Open: its windows with news -->
-                        <ItemsControl Classes="moves" Canvas.Top="42" Width="172" ItemsSource="{Binding News}" Opacity="{Binding NewsOpacity}" IsHitTestVisible="False">
+                        <ItemsControl Classes="moves" Canvas.Top="35" Width="172" ItemsSource="{Binding News}" Opacity="{Binding NewsOpacity}" IsHitTestVisible="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <TextBlock Text="{Binding}" Height="15" FontSize="11" Foreground="{DynamicResource HelmSecondaryText}" TextAlignment="Right"
