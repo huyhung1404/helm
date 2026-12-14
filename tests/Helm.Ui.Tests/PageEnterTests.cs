@@ -21,6 +21,10 @@ public sealed class PageEnterTests
         window.Show();
 
         var animated = Motion.EnterPage(page);
+        // Checked before any frame: the headless clock follows real time, and on a busy CI runner one frame can take
+        // longer than the whole 150 ms fade, after which the cache is gone again.
+        Assert.IsType<BitmapCache>(content.CacheMode); // blended as one bitmap while it fades
+        Assert.Null(backdrop.CacheMode);
         Tick(1);
 
         Assert.Equal([content], animated);
@@ -28,8 +32,6 @@ public sealed class PageEnterTests
         Assert.Equal(1, backdrop.Opacity);
         Assert.Null(backdrop.Effect);
         Assert.Null(content.Effect);
-        Assert.IsType<BitmapCache>(content.CacheMode); // blended as one bitmap while it fades
-        Assert.Null(backdrop.CacheMode);
 
         // The headless clock follows real time: tick well past the end of the animation (it takes 150 ms; its first frame
         // can come a tick late, so the opacity may still read 1 here).
