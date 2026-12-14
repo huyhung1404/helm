@@ -119,6 +119,11 @@ repository is the first P1 check.
      SHA-256 digest; the tool index lists the version.
   8. Writes the log (`history.json`) and learns how long each step takes (`step-times.json`) to estimate the time
      left and to flag a step as Slow when it takes more than twice as long as usual.
+- **MCP** (`DeployMcp`, 2026-12-14): `deploy_status` (read-only) lists the candidates, the checks and the running
+  batch (`progress_only` for the batch alone, no git or GitHub reads); `deploy_start(items, stable?)` brings Deploy to
+  the front and starts a batch of the named candidate keys ("helm", a tool id, "keyboard:stable"). Helm asks before
+  the call (it changes something), and the batch still asks for the 9-dot pattern: nothing is committed, tagged or
+  pushed without it, and a cancelled pattern returns `started=false`.
 - **Overlay** (`OverlayHost`): an Avalonia window of the tool. It is topmost, not activated when shown, and not in the
   taskbar. It is placed at the bottom right the first time, then where it was left (and moved back if that monitor is
   gone). It moves by dragging or with the ⋯ menu (a corner), opens and collapses with a double click, and shows Close

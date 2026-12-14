@@ -37,6 +37,28 @@ public sealed class DeployTool : IHelmTool
             return backend;
         });
         services.AddTransient(sp => new DeployViewModel(sp.GetRequiredService<IDeployBackend>()));
+
+        // Agents: deploy_status and deploy_start (the pattern is still Hùng's to draw).
+        var holder = new DeployHolder { Post = context.Shell.Post, OpenPage = () => context.Shell.OpenTool(Info.Id) };
+        services.AddSingleton(holder);
+        services.AddToolBackground<DeployMcpLink>();
+        DeployMcp.Register(context.Mcp, holder);
         services.AddToolPage<DeployView>();
+    }
+}
+
+/// <summary>Gives the agents' tools the backend when Deploy starts (no page has to be open).</summary>
+public sealed class DeployMcpLink(DeployHolder holder, IDeployBackend backend) : IToolBackground
+{
+    public Task StartAsync(CancellationToken ct)
+    {
+        holder.Backend = backend;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync()
+    {
+        holder.Backend = null;
+        return Task.CompletedTask;
     }
 }
