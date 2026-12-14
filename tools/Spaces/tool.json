@@ -1,8 +1,10 @@
 {
   "id": "spaces",
   "version": "0.1.0",
-  "channel": "preview",
-  "platforms": ["windows"],
+  "channel": "stable",
+  "platforms": [
+    "windows"
+  ],
   "windows": "Helm.Tools.Spaces/Helm.Tools.Spaces.csproj",
   "tests": "Helm.Tools.Spaces.Tests/Helm.Tools.Spaces.Tests.csproj"
 }
