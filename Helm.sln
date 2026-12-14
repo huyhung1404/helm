@@ -167,6 +167,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces.UI", "too
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces.Tests", "tools\Spaces\Helm.Tools.Spaces.Tests\Helm.Tools.Spaces.Tests.csproj", "{6FDFB563-77DD-4155-9F58-1ECAFA326B38}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.Spaces", "tools\Spaces\Helm.Tools.Spaces\Helm.Tools.Spaces.csproj", "{446801C2-8D84-4C48-952C-6904B32CCE3F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -1065,6 +1067,18 @@ Global
 		{6FDFB563-77DD-4155-9F58-1ECAFA326B38}.Release|x64.Build.0 = Release|Any CPU
 		{6FDFB563-77DD-4155-9F58-1ECAFA326B38}.Release|x86.ActiveCfg = Release|Any CPU
 		{6FDFB563-77DD-4155-9F58-1ECAFA326B38}.Release|x86.Build.0 = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|x64.Build.0 = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Debug|x86.Build.0 = Debug|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|x64.ActiveCfg = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|x64.Build.0 = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|x86.ActiveCfg = Release|Any CPU
+		{446801C2-8D84-4C48-952C-6904B32CCE3F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -1144,5 +1158,6 @@ Global
 		{E842CB6E-A073-4B4D-9796-C8D3C1BDD570} = {0877A54B-4A44-16F8-DC4E-1B70665F53D0}
 		{F8B3FFB9-5178-49A1-AB9C-4916047EC6D0} = {0877A54B-4A44-16F8-DC4E-1B70665F53D0}
 		{6FDFB563-77DD-4155-9F58-1ECAFA326B38} = {0877A54B-4A44-16F8-DC4E-1B70665F53D0}
+		{446801C2-8D84-4C48-952C-6904B32CCE3F} = {0877A54B-4A44-16F8-DC4E-1B70665F53D0}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Spaces, a tool package (Windows only): the engine that hides and shows windows (Win32 on a thread of its own),
+       global hotkeys, the floating overlay window, the synced spaces and their pictures. The views are in
+       Helm.Tools.Spaces.UI (the Gallery shows them), the logic in Helm.Tools.Spaces.Core. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Helm.Tools.Spaces</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.Spaces.Core\Helm.Tools.Spaces.Core.csproj" />
+    <ProjectReference Include="..\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Tools.Spaces.Tests" />
+  </ItemGroup>
+
+</Project>

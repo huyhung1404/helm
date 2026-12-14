@@ -57,7 +57,8 @@ public enum SpaceState
 }
 
 /// <summary>One window of a space as it is now on this PC.</summary>
-public sealed record WindowNow(WindowRule Rule, string? Title, int Notifications = 0, NotificationSource Source = NotificationSource.None, string? Note = null)
+/// <param name="Handle">The open window (0: not open, or a demo).</param>
+public sealed record WindowNow(WindowRule Rule, string? Title, int Notifications = 0, NotificationSource Source = NotificationSource.None, string? Note = null, nint Handle = 0)
 {
     public bool IsOpen => Title is not null;
 }
@@ -69,4 +70,4 @@ public sealed record WindowNow(WindowRule Rule, string? Title, int Notifications
 public sealed record ScreenLayout(string Machine, string Screens, DateTimeOffset Saved, bool IsThisPc, bool IsCurrent);
 
 /// <summary>A window open now that belongs to no space (opened while no space was focused).</summary>
-public sealed record LooseWindow(AppKind Kind, string App, string Title);
+public sealed record LooseWindow(AppKind Kind, string App, string Title, nint Handle = 0, string Exe = "");

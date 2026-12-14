@@ -1,0 +1,155 @@
+using Helm.Sdk.Data;
+
+namespace Helm.Tools.Spaces;
+
+/// <summary>A space as it is synced: its look, hotkey, picture and the rules that find its windows.</summary>
+public sealed class SpaceRecord
+{
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#22D3EE";
+    public string Icon { get; set; } = "Folder";
+    public int Hotkey { get; set; }
+
+    /// <summary>A picture of the user's own (a small square PNG), synced with the record.</summary>
+    public ToolBlob? Avatar { get; set; }
+
+    public List<WindowRule> Windows { get; set; } = [];
+
+    /// <summary>Where it sits in the list (when it was made).</summary>
+    public long Order { get; set; }
+}
+
+/// <summary>Settings shared by every PC: the apps never hidden.</summary>
+public sealed class SpacesPrefs
+{
+    public List<string> Shared { get; set; } = [];
+}
+
+/// <summary>What Spaces keeps on this PC only (not synced).</summary>
+public sealed class SpacesSettings
+{
+    /// <summary>The overlay's top, in screen pixels (null: near the top of the main screen).</summary>
+    public int? OverlayY { get; set; }
+
+    public bool ShowOverlay { get; set; } = true;
+
+    public SpacesLocalState State { get; set; } = new();
+}
+
+/// <summary>
+/// The synced spaces ("spaces.spaces") and shared apps ("spaces.prefs"). Reads come from a snapshot that any thread
+/// may take; writes go to the collections (local and immediate, synced in the background).
+/// </summary>
+public sealed class SpacesStore : ISpaceDirectory
+{
+    private const string PrefsId = "prefs";
+    private static readonly string[] DefaultShared = ["Slack.exe", "Spotify.exe", "Helm.exe"];
+
+    private readonly IToolCollection<SpaceRecord> _spaces;
+    private readonly IToolCollection<SpacesPrefs> _prefs;
+    private volatile IReadOnlyList<(string Id, SpaceRecord Record, Space Space)> _snapshot = [];
+    private volatile HashSet<string> _shared = new(StringComparer.OrdinalIgnoreCase);
+
+    public SpacesStore(IToolData data)
+    {
+        _spaces = data.Collection(new ToolCollectionOptions<SpaceRecord>
+        {
+            Name = "spaces.spaces",
+            GuardDeletions = true,
+            BlobReferences = r => r.Avatar is { } a ? [a.Id] : [],
+        });
+        _prefs = data.Collection(new ToolCollectionOptions<SpacesPrefs> { Name = "spaces.prefs" });
+        Reload();
+        _spaces.Changed += (_, _) => Reload();
+        _prefs.Changed += (_, _) => Reload();
+    }
+
+    /// <summary>A space or a shared app changed, here or on another PC (any thread).</summary>
+    public event Action? Changed;
+
+    public IReadOnlyList<Space> Spaces => _snapshot.Select(s => s.Space).ToList();
+
+    public SpaceRecord? Record(string id) => _snapshot.FirstOrDefault(s => s.Id == id).Record;
+
+    public bool IsShared(string exe) => _shared.Contains(exe);
+
+    public IReadOnlyList<string> Shared => [.. _shared.Order(StringComparer.OrdinalIgnoreCase)];
+
+    public string Create(SpaceDraft draft)
+    {
+        var record = new SpaceRecord { Order = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        Apply(record, draft);
+        var id = _spaces.Add(record);
+        FreeHotkey(id, draft.Hotkey);
+        return id;
+    }
+
+    public void Update(string id, SpaceDraft draft)
+    {
+        if (_spaces.Get(id) is not { } record) return;
+        Apply(record, draft);
+        _spaces.Upsert(id, record);
+        FreeHotkey(id, draft.Hotkey);
+    }
+
+    public void Delete(string id) => _spaces.Delete(id);
+
+    public void AddRule(string spaceId, WindowRule rule) => Change(spaceId, r =>
+    {
+        if (!r.Windows.Any(w => w.Kind == rule.Kind && string.Equals(w.Match, rule.Match, StringComparison.OrdinalIgnoreCase))) r.Windows.Add(rule);
+    });
+
+    public void RemoveRule(string spaceId, string ruleId) => Change(spaceId, r => r.Windows.RemoveAll(w => w.Id == ruleId));
+
+    public void SetAvatar(string spaceId, ToolBlob? avatar) => Change(spaceId, r => r.Avatar = avatar);
+
+    public void AddShared(string exe) => ChangePrefs(p =>
+    {
+        if (!p.Shared.Contains(exe, StringComparer.OrdinalIgnoreCase)) p.Shared.Add(exe);
+    });
+
+    public void RemoveShared(string exe) => ChangePrefs(p => p.Shared.RemoveAll(e => string.Equals(e, exe, StringComparison.OrdinalIgnoreCase)));
+
+    private static void Apply(SpaceRecord r, SpaceDraft d)
+    {
+        r.Name = d.Name;
+        r.Color = d.Color;
+        r.Icon = d.Icon;
+        r.Hotkey = d.Hotkey;
+    }
+
+    /// <summary>One hotkey, one space: another space that had it loses it.</summary>
+    private void FreeHotkey(string id, int hotkey)
+    {
+        if (hotkey <= 0) return;
+        foreach (var other in _spaces.All().Where(s => s.Id != id && s.Value.Hotkey == hotkey))
+        {
+            other.Value.Hotkey = 0;
+            _spaces.Upsert(other.Id, other.Value);
+        }
+    }
+
+    private void Change(string id, Action<SpaceRecord> change)
+    {
+        if (_spaces.Get(id) is not { } record) return;
+        change(record);
+        _spaces.Upsert(id, record);
+    }
+
+    private void ChangePrefs(Action<SpacesPrefs> change)
+    {
+        var prefs = _prefs.Get(PrefsId) ?? new SpacesPrefs { Shared = [.. DefaultShared] };
+        change(prefs);
+        _prefs.Upsert(PrefsId, prefs);
+    }
+
+    private void Reload()
+    {
+        _snapshot = _spaces.All()
+            .OrderBy(s => s.Value.Order).ThenBy(s => s.Id, StringComparer.Ordinal)
+            .Select(s => (s.Id, s.Value, new Space(s.Id, s.Value.Name, s.Value.Color, s.Value.Hotkey, [.. s.Value.Windows], s.Value.Icon)))
+            .ToList();
+        _shared = new HashSet<string>(_prefs.Get(PrefsId)?.Shared ?? [.. DefaultShared], StringComparer.OrdinalIgnoreCase);
+        Changed?.Invoke();
+    }
+}

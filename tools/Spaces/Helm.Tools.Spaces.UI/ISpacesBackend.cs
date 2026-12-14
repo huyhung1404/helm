@@ -1,0 +1,58 @@
+using Avalonia.Media;
+
+namespace Helm.Tools.Spaces;
+
+/// <summary>A space's settings as the editor changes them.</summary>
+public sealed record SpaceDraft(string Name, string Color, string Icon, int Hotkey);
+
+/// <summary>
+/// What the page, the editor and the overlay need from Spaces: the real one runs the engine (the tool's Windows
+/// project), the Gallery uses <see cref="DemoSpacesBackend"/>. <see cref="Changed"/> is raised on the UI thread.
+/// </summary>
+public interface ISpacesBackend
+{
+    /// <summary>Every space, the focused one first, with its windows and their news.</summary>
+    IReadOnlyList<SpaceCard> Cards();
+
+    IReadOnlyList<SharedApp> Shared();
+
+    /// <summary>Open windows in no space.</summary>
+    IReadOnlyList<LooseWindow> Loose();
+
+    /// <summary>Something the page should say (hotkeys another app holds), or null.</summary>
+    string? Problem { get; }
+
+    /// <summary>How many windows the focused space hides.</summary>
+    int HiddenCount { get; }
+
+    event Action? Changed;
+
+    void Focus(string spaceId);
+
+    void Leave();
+
+    /// <summary>Makes a new space and returns its id.</summary>
+    string Create(SpaceDraft draft);
+
+    void Update(string spaceId, SpaceDraft draft);
+
+    void Delete(string spaceId);
+
+    /// <summary>Puts an open window in a space.</summary>
+    void AddWindow(string spaceId, nint handle);
+
+    /// <summary>Takes a window out of its space: by rule (and its open window), or by handle when it has no rule.</summary>
+    void RemoveWindow(string spaceId, string ruleId, nint handle);
+
+    /// <summary>A picture of the user's own for the space (any image: it is cropped square and made small).</summary>
+    Task SetAvatarAsync(string spaceId, byte[] png);
+
+    void ClearAvatar(string spaceId);
+
+    void AddShared(string exe);
+
+    void RemoveShared(string exe);
+
+    /// <summary>The picture of a space (null: none, or not downloaded yet).</summary>
+    IImage? AvatarOf(string spaceId);
+}

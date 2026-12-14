@@ -106,7 +106,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:DeckCard">
-                    <Canvas Classes="spacecard" Classes.lit="{Binding IsLit}" Width="172" Height="{Binding OpenHeight}"
+                    <Canvas Classes="spacecard" Classes.lit="{Binding IsLit}" Tag="{Binding}" Background="Transparent" Cursor="Hand" Width="172" Height="{Binding OpenHeight}"
                             HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransform="{Binding Shift}" Opacity="{Binding CardOpacity}">
                         <!-- The card: top cap, middle stretched to the height, bottom cap moved to the bottom -->
                         <Border Classes="piece top" />
@@ -118,9 +118,12 @@
                             <TextBlock Classes="moves" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" Margin="10,0,9,0" Opacity="{Binding NameOpacity}" />
                             <Panel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <Border Width="26" Height="26" CornerRadius="8" Background="{Binding Color}">
+                                <Border Width="26" Height="26" CornerRadius="8" Background="{Binding Color}" IsVisible="{Binding NoAvatar}">
                                     <ic:SymbolIcon Symbol="{Binding Icon}" IconVariant="Filled" FontSize="15" Foreground="#0B0C0F"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Border Width="26" Height="26" CornerRadius="8" ClipToBounds="True" IsVisible="{Binding HasAvatar}">
+                                    <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
                                 </Border>
                                 <Border Classes="count" IsVisible="{Binding HasCount}">
                                     <TextBlock Text="{Binding CountText}" />

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Helm.Core.Ui;
 
 namespace Helm.Tools.Spaces;
@@ -28,11 +29,42 @@ public partial class SpacesView : UserControl
     public void OpenEditor(SpaceCard? card)
     {
         _sheet?.Close();
-        var model = new SpaceEditorModel(card, Model.Loose.Select(l => l.Window).ToList());
+        var model = new SpaceEditorModel(Model.Backend, card);
         var view = new SpaceEditorView(model);
         var sheet = Sheet.Show(this, view, width: 520);
         model.CloseRequested += () => sheet?.Close();
         _sheet = sheet;
+    }
+
+    /// <summary>"Thêm vào…" on a loose window: a menu of the spaces.</summary>
+    private void AddLoose_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LooseRow row } button) return;
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        foreach (var space in Model.Spaces)
+        {
+            var item = new MenuItem { Header = space.Name };
+            item.Click += (_, _) => Model.AddLooseTo(row, space);
+            menu.Items.Add(item);
+        }
+        var create = new MenuItem { Header = "Space mới…" };
+        create.Click += (_, _) => OpenEditor(null);
+        menu.Items.Add(create);
+        menu.ShowAt(button);
+    }
+
+    /// <summary>"Thêm app": a menu of the apps of open windows.</summary>
+    private void AddShared_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var app in Model.SharedCandidates)
+        {
+            var item = new MenuItem { Header = app.Name };
+            item.Click += (_, _) => Model.AddSharedCommand.Execute(app);
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "Không có app nào khác đang mở", IsEnabled = false });
+        menu.ShowAt(AddSharedButton);
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)

@@ -64,42 +64,40 @@ public static class SpacesDemo
                 new(qdc.Windows[2], @"MCP Server - C:\Project\QDC\QDC_Android\Library\MCPForUnity"),
                 new(qdc.Windows[3], "4.0 Feedback - Hotpot Loop - Google Trang tính"),
                 new(qdc.Windows[4], null),
-            ], Layouts(), Now.AddMinutes(-90), Now),
+            ], null, Layouts(), Now.AddMinutes(-90), Now),
             new(helm, SpaceState.Running,
             [
                 new(helm.Windows[0], "Spaces demo - Helm (Workspace) - Visual Studio Code", 1, NotificationSource.Claude, "Claude đã xong: “Demo Gallery đã chạy”"),
                 new(helm.Windows[1], "Actions · Release v0.112.0", 1, NotificationSource.Flash),
                 new(helm.Windows[2], "pwsh - Helm"),
-            ], Layouts(), Now.AddMinutes(-25), Now),
+            ], null, Layouts(), Now.AddMinutes(-25), Now),
             new(studio, SpaceState.Running,
             [
                 new(studio.Windows[0], "Kịch bản test Bird Cube - GameStudio (Workspace) - Visual Studio Code"),
                 new(studio.Windows[1], "iKame Studio", 3, NotificationSource.Title),
                 new(studio.Windows[2], "Zego · Bird Cube · Issues", 1, NotificationSource.Flash),
-            ], Layouts(current: false), Now.AddHours(-3), Now),
+            ], null, Layouts(current: false), Now.AddHours(-3), Now),
             new(fairy, SpaceState.Closed,
             [
                 new(fairy.Windows[0], null),
                 new(fairy.Windows[1], null),
-            ], Layouts(), Now.AddDays(-1).AddHours(-2), Now),
+            ], null, Layouts(), Now.AddDays(-1).AddHours(-2), Now),
         ];
     }
 
     public static IReadOnlyList<SharedApp> Shared() =>
     [
-        new(AppKind.Chat, "Slack"),
-        new(AppKind.Other, "Helm"),
-        new(AppKind.Other, "Spotify"),
+        new(AppKind.Chat, "Slack", "Slack.exe"),
+        new(AppKind.Other, "Spotify", "Spotify.exe"),
     ];
 
     public static IReadOnlyList<LooseWindow> Loose() =>
     [
-        new(AppKind.Browser, "Edge", "YouTube - lofi hip hop radio"),
-        new(AppKind.Other, "Notepad", "ghi chú họp 14-12.txt"),
+        new(AppKind.Browser, "Edge", "YouTube - lofi hip hop radio", 501, "msedge.exe"),
+        new(AppKind.Other, "Notepad", "ghi chú họp 14-12.txt", 502, "notepad.exe"),
     ];
 
-    public static SpacesViewModel Page(SpacesDemoStage stage) =>
-        new(Spaces(stage), Shared(), stage == SpacesDemoStage.FirstRun ? [] : Loose(), hiddenOthers: 9);
+    public static SpacesViewModel Page(SpacesDemoStage stage) => new(new DemoSpacesBackend(stage));
 
     public static SpacesOverlayModel Overlay(OverlayMode mode) => mode switch
     {
@@ -109,5 +107,9 @@ public static class SpacesDemo
     };
 
     /// <summary>The editor sheet over QDC Android, with the windows that could be added.</summary>
-    public static SpaceEditorModel Editor() => new(Spaces(SpacesDemoStage.Focused)[0], Loose());
+    public static SpaceEditorModel Editor()
+    {
+        var backend = new DemoSpacesBackend(SpacesDemoStage.Focused);
+        return new(backend, backend.Cards()[0]);
+    }
 }

@@ -83,7 +83,8 @@ public sealed class WindowRow(WindowNow window)
     public Symbol Icon => SpaceText.Icon(Window.Rule.Kind);
     public string Title => Window.Title ?? Window.Rule.Match;
     public string RuleLine => SpaceText.Rule(Window.Rule);
-    public string? LaunchLine => Window.Rule.Launch is { } l ? "Mở lại bằng: " + l : "Chỉ gom khi đã mở (không tự mở được)";
+    public string LaunchLine => Window.Rule.Launch is { } l ? "Mở lại bằng: " + l
+        : Window.Rule.Kind is AppKind.Other or AppKind.Browser ? "Chỉ giữ khi đang mở" : "Helm nhận lại cửa sổ này khi nó mở lại";
     public bool IsOpen => Window.IsOpen;
     public string StateText => Window.IsOpen ? "" : "chưa mở";
     public int Badge => Window.Notifications;
@@ -93,29 +94,32 @@ public sealed class WindowRow(WindowNow window)
     public bool HasNote => Window.Note is not null;
 }
 
-/// <summary>One space on the page: its windows, state on this PC, notifications and layout.</summary>
-public sealed partial class SpaceCard : ObservableObject
+/// <summary>One space on the page: its windows, state on this PC, notifications, its picture.</summary>
+public sealed class SpaceCard
 {
-    public SpaceCard(Space space, SpaceState state, IReadOnlyList<WindowNow> windows, IReadOnlyList<ScreenLayout> layouts, DateTimeOffset lastUsed, DateTimeOffset now)
+    public SpaceCard(Space space, SpaceState state, IReadOnlyList<WindowNow> windows, IImage? avatar = null,
+        IReadOnlyList<ScreenLayout>? layouts = null, DateTimeOffset? lastUsed = null, DateTimeOffset? now = null)
     {
         Space = space;
         State = state;
+        Avatar = avatar;
         Windows = windows.Select(w => new WindowRow(w)).ToList();
-        Layouts = layouts;
+        Layouts = layouts ?? [];
         var open = windows.Count(w => w.IsOpen);
         StateLine = state switch
         {
             SpaceState.Focused => $"Đang tập trung · {open}/{windows.Count} cửa sổ",
             SpaceState.Running => $"Đang chạy, ẩn · {open}/{windows.Count} cửa sổ",
-            _ => $"Đã đóng · dùng {SpaceText.Ago(lastUsed, now)}",
+            _ when windows.Count == 0 => "Chưa có cửa sổ nào: bấm sửa để thêm",
+            _ when lastUsed is { } used && now is { } n => $"Đã đóng · dùng {SpaceText.Ago(used, n)}",
+            _ => "Đã đóng",
         };
-        var current = layouts.FirstOrDefault(l => l.IsCurrent);
-        LayoutLine = current is null
-            ? "Chưa có bố cục cho bộ màn hình này: lần đầu mở sẽ dùng bố cục gần nhất"
-            : $"Bố cục {current.Screens} · lưu {SpaceText.Ago(current.Saved, now)}";
+        var current = Layouts.FirstOrDefault(l => l.IsCurrent);
+        LayoutLine = current is null || now is null ? null : $"Bố cục {current.Screens} · lưu {SpaceText.Ago(current.Saved, now.Value)}";
     }
 
     public Space Space { get; }
+    public string Id => Space.Id;
     public SpaceState State { get; }
     public IReadOnlyList<WindowRow> Windows { get; }
     public IReadOnlyList<ScreenLayout> Layouts { get; }
@@ -124,20 +128,27 @@ public sealed partial class SpaceCard : ObservableObject
     public string Initial => SpaceText.Initial(Space.Name);
     public Symbol Icon => SpaceText.SpaceIcon(Space.Icon);
     public IBrush Color => SpaceText.Brush(Space.Color);
+
+    /// <summary>The user's own picture for the space (null: its icon shows).</summary>
+    public IImage? Avatar { get; }
+    public bool HasAvatar => Avatar is not null;
+    public bool NoAvatar => Avatar is null;
+
     public string HotkeyText => SpaceText.Hotkey(Space.Hotkey);
     public string StateLine { get; }
-    public string LayoutLine { get; }
+    public string? LayoutLine { get; }
+    public bool HasLayoutLine => LayoutLine is not null;
     public int Notifications => Windows.Sum(w => w.Badge);
     public bool HasNotifications => Notifications > 0;
     public bool IsFocused => State == SpaceState.Focused;
     public bool IsClosed => State == SpaceState.Closed;
-    public bool CanFocus => State != SpaceState.Focused;
+    public bool CanFocus => State != SpaceState.Focused && Windows.Any(w => w.IsOpen);
 
-    public string ActionText => State == SpaceState.Closed ? $"Mở {Windows.Count} cửa sổ" : "Tập trung";
+    public string ActionText => "Tập trung";
 }
 
 /// <summary>An app whose windows stay on screen whatever space is focused (Slack, Helm, music).</summary>
-public sealed record SharedApp(AppKind Kind, string Name)
+public sealed record SharedApp(AppKind Kind, string Name, string Exe = "")
 {
     public Symbol Icon => SpaceText.Icon(Kind);
 }
@@ -151,21 +162,34 @@ public sealed class LooseRow(LooseWindow window)
     public string App => Window.App;
 }
 
-/// <summary>The Spaces page.</summary>
+/// <summary>The Spaces page, over the backend (the engine, or the Gallery's demo).</summary>
 public sealed partial class SpacesViewModel : ObservableObject
 {
-    public SpacesViewModel(IReadOnlyList<SpaceCard> spaces, IReadOnlyList<SharedApp> shared, IReadOnlyList<LooseWindow> loose, int hiddenOthers)
+    public SpacesViewModel(ISpacesBackend backend)
     {
-        Spaces = new(spaces);
-        Shared = shared;
-        Loose = loose.Select(l => new LooseRow(l)).ToList();
-        HiddenOthers = hiddenOthers;
+        Backend = backend;
+        Refresh();
+        backend.Changed += Refresh;
     }
 
-    public ObservableCollection<SpaceCard> Spaces { get; }
-    public IReadOnlyList<SharedApp> Shared { get; }
-    public IReadOnlyList<LooseRow> Loose { get; }
-    public int HiddenOthers { get; }
+    public ISpacesBackend Backend { get; }
+
+    public ObservableCollection<SpaceCard> Spaces { get; } = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<SharedApp> _shared = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<LooseRow> _loose = [];
+
+    /// <summary>Apps of open windows that could join "always shown".</summary>
+    [ObservableProperty]
+    private IReadOnlyList<SharedApp> _sharedCandidates = [];
+
+    public int HiddenOthers => Backend.HiddenCount;
+
+    public string? Problem => Backend.Problem;
+    public bool HasProblem => Problem is not null;
 
     public bool IsFirstRun => Spaces.Count == 0;
     public bool HasSpaces => Spaces.Count > 0;
@@ -194,6 +218,20 @@ public sealed partial class SpacesViewModel : ObservableObject
     /// <summary>The editor sheet should open for this space (null: a new one).</summary>
     public event Action<SpaceCard?>? EditRequested;
 
+    public void Refresh()
+    {
+        Spaces.Clear();
+        foreach (var card in Backend.Cards()) Spaces.Add(card);
+        Shared = Backend.Shared();
+        var loose = Backend.Loose();
+        Loose = loose.Select(l => new LooseRow(l)).ToList();
+        SharedCandidates = loose.Where(l => l.Exe.Length > 0).GroupBy(l => l.Exe, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new SharedApp(g.First().Kind, g.First().App, g.Key)).ToList();
+        foreach (var name in new[] { nameof(IsFirstRun), nameof(HasSpaces), nameof(HasLoose), nameof(Focused), nameof(HasFocus), nameof(NoFocus),
+                     nameof(FocusLine), nameof(CountsLine), nameof(HiddenOthers), nameof(Problem), nameof(HasProblem) })
+            OnPropertyChanged(name);
+    }
+
     [RelayCommand]
     private void Edit(SpaceCard? card) => EditRequested?.Invoke(card);
 
@@ -201,13 +239,17 @@ public sealed partial class SpacesViewModel : ObservableObject
     private void NewSpace() => EditRequested?.Invoke(null);
 
     [RelayCommand]
-    private void Focus(SpaceCard card)
-    {
-        // Demo: the real page asks the engine; the overlay and this page follow its state.
-    }
+    private void Focus(SpaceCard card) => Backend.Focus(card.Id);
 
     [RelayCommand]
-    private void LeaveFocus()
-    {
-    }
+    private void LeaveFocus() => Backend.Leave();
+
+    [RelayCommand]
+    private void RemoveShared(SharedApp app) => Backend.RemoveShared(app.Exe);
+
+    [RelayCommand]
+    private void AddShared(SharedApp app) => Backend.AddShared(app.Exe);
+
+    /// <summary>Puts a loose window in a space (from its "Thêm vào…" menu).</summary>
+    public void AddLooseTo(LooseRow row, SpaceCard space) => Backend.AddWindow(space.Id, row.Window.Handle);
 }

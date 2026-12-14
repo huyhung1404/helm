@@ -73,6 +73,27 @@ public sealed class SpacesController
         Changed?.Invoke();
     }
 
+    /// <summary>How many windows Spaces hides now.</summary>
+    public int HiddenCount => _hidden.Count;
+
+    /// <summary>
+    /// The spaces changed (an edit here, a sync from another PC): windows of a deleted space leave it (the focused one
+    /// deleted: back to plain Windows), open windows are matched to the rules again.
+    /// </summary>
+    public void Refresh()
+    {
+        foreach (var (handle, space) in _members.ToList())
+            if (SpaceById(space) is null) _members.Remove(handle);
+        if (Focused is not null && SpaceById(Focused) is null)
+        {
+            Leave();
+            return;
+        }
+        foreach (var w in _desktop.Windows()) Assign(w, byRuleOnly: true);
+        Save();
+        Changed?.Invoke();
+    }
+
     /// <summary>The space of a window (null: none).</summary>
     public string? SpaceOf(nint handle) => _members.GetValueOrDefault(handle);
 

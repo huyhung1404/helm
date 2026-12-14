@@ -44,6 +44,9 @@ public sealed partial class DeckCard : ObservableObject
     public string Name => Space.Name;
     public Symbol Icon => Space.Icon;
     public IBrush Color => Space.Color;
+    public IImage? Avatar => Space.Avatar;
+    public bool HasAvatar => Space.HasAvatar;
+    public bool NoAvatar => Space.NoAvatar;
     public int Count => Space.Notifications;
     public bool HasCount => Count > 0;
     public string CountText => Count > 99 ? "99+" : Count.ToString();
@@ -106,25 +109,82 @@ public sealed partial class SpacesOverlayModel : ObservableObject
 
     public SpacesOverlayModel(IReadOnlyList<SpaceCard> spaces, OverlayMode mode, string? pulled = null, string? dragged = null)
     {
-        var running = spaces.Where(s => !s.IsClosed).OrderByDescending(s => s.IsFocused).ToList();
-        Cards = running.Select((s, i) => new DeckCard(s, mode == OverlayMode.Dropping && s.Space.Id == pulled, i)).ToList();
-        Dragged = dragged;
         _mode = mode;
-        DropLine = pulled is null || mode != OverlayMode.Dropping ? "Thả lên một space để chuyển cửa sổ sang đó"
-            : $"Thả để chuyển sang {Cards.First(c => c.IsTarget).Name}";
-        if (pulled is not null && Cards.FirstOrDefault(c => c.Space.Space.Id == pulled) is { } p) _open = p.Index;
+        _dragged = dragged;
+        _cards = Build(spaces, mode == OverlayMode.Dropping ? pulled : null);
+        if (pulled is not null && _cards.FirstOrDefault(c => c.Space.Id == pulled) is { } p) _open = p.Index;
         Arrange();
     }
 
-    public IReadOnlyList<DeckCard> Cards { get; }
-    public string? Dragged { get; }
-    public string DropLine { get; }
+    /// <summary>The running spaces, the focused one first.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<DeckCard> _cards;
+
+    /// <summary>The window being dragged onto the overlay (its title).</summary>
+    [ObservableProperty]
+    private string? _dragged;
+
+    public string DropLine => Cards.FirstOrDefault(c => c.IsTarget) is { } t ? $"Thả để chuyển sang {t.Name}" : "Thả lên một space để chuyển cửa sổ sang đó";
+
+    /// <summary>A card was clicked: focus its space.</summary>
+    public event Action<string>? FocusRequested;
+
+    private static List<DeckCard> Build(IReadOnlyList<SpaceCard> spaces, string? target) =>
+        spaces.Where(s => !s.IsClosed).OrderByDescending(s => s.IsFocused)
+            .Select((s, i) => new DeckCard(s, s.Id == target, i)).ToList();
+
+    /// <summary>The spaces changed (a focus, news, an edit): new cards, the open one kept open.</summary>
+    public void Update(IReadOnlyList<SpaceCard> spaces)
+    {
+        var open = _open >= 0 && _open < Cards.Count ? Cards[_open].Space.Id : null;
+        var target = Cards.FirstOrDefault(c => c.IsTarget)?.Space.Id;
+        Cards = Build(spaces, target);
+        _open = open is null ? -1 : Cards.FirstOrDefault(c => c.Space.Id == open)?.Index ?? -1;
+        OnPropertyChanged(nameof(DeckHeight));
+        OnPropertyChanged(nameof(DropLine));
+        Arrange();
+    }
+
+    public void Activate(DeckCard card) => FocusRequested?.Invoke(card.Space.Id);
+
+    /// <summary>A window is being dragged (null: the drag ended): the overlay opens and lights the card under the pointer.</summary>
+    public void Dragging(string? title, double? y)
+    {
+        Dragged = title;
+        Mode = title is null ? OverlayMode.Idle : OverlayMode.Dropping;
+        var target = title is not null && y is { } p ? CardAt(p) : -1;
+        var targetId = target >= 0 ? Cards[target].Space.Id : null;
+        if (Cards.Any(c => c.IsTarget) || targetId is not null)
+        {
+            Cards = Build(Cards.Select(c => c.Space).ToList(), targetId);
+            OnPropertyChanged(nameof(DropLine));
+        }
+        _open = target;
+        Arrange();
+    }
+
+    /// <summary>The space a window dropped at this height goes to (null: none).</summary>
+    public string? SpaceAt(double y) => CardAt(y) is var i and >= 0 ? Cards[i].Space.Id : null;
+
+    private int CardAt(double y)
+    {
+        var top = Top;
+        for (var i = 0; i < Cards.Count; i++)
+        {
+            var h = HeightOf(i);
+            if (y >= top - Gap / 2 && y < top + h + Gap / 2) return i;
+            top += h + Gap;
+        }
+        return -1;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDropping))]
     private OverlayMode _mode;
 
     public bool IsDropping => Mode == OverlayMode.Dropping;
+
+    partial void OnCardsChanged(IReadOnlyList<DeckCard> value) => OnPropertyChanged(nameof(DeckHeight));
 
     /// <summary>The deck's room: every card small and the tallest one open (the window never resizes).</summary>
     public double DeckHeight => Cards.Count == 0 ? 0
