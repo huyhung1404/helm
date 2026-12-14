@@ -102,9 +102,11 @@ public sealed class WindowRow(WindowNow window)
 /// <summary>One space on the page: its windows, state on this PC, notifications, its picture.</summary>
 public sealed class SpaceCard
 {
+    /// <param name="reopenable">Remembered windows closed now that Helm can open again on this PC.</param>
     public SpaceCard(Space space, SpaceState state, IReadOnlyList<WindowNow> windows, IImage? avatar = null,
-        IReadOnlyList<ScreenLayout>? layouts = null, DateTimeOffset? lastUsed = null, DateTimeOffset? now = null)
+        IReadOnlyList<ScreenLayout>? layouts = null, DateTimeOffset? lastUsed = null, DateTimeOffset? now = null, int reopenable = 0)
     {
+        Reopenable = reopenable;
         Space = space;
         State = state;
         Avatar = avatar;
@@ -148,9 +150,16 @@ public sealed class SpaceCard
     public bool IsFocused => State == SpaceState.Focused;
     public bool IsWindows => Space.Id == SpacesController.WindowsSpace;
     public bool IsClosed => State == SpaceState.Closed;
-    public bool CanFocus => State != SpaceState.Focused && Windows.Any(w => w.IsOpen);
+    public bool CanFocus => State != SpaceState.Focused && (Windows.Any(w => w.IsOpen) || Reopenable > 0);
 
-    public string ActionText => "Tập trung";
+    /// <summary>Remembered windows closed now that can be opened again on this PC.</summary>
+    public int Reopenable { get; }
+
+    /// <summary>Some windows are open, others can be opened again ("Mở lại 2 cửa sổ còn thiếu").</summary>
+    public bool CanReopen => Reopenable > 0 && Windows.Any(w => w.IsOpen);
+    public string ReopenText => $"Mở lại {Reopenable} cửa sổ còn thiếu";
+
+    public string ActionText => Windows.Any(w => w.IsOpen) ? "Tập trung" : $"Mở lại {Reopenable} cửa sổ";
 }
 
 /// <summary>An app whose windows stay on screen whatever space is focused (Slack, Helm, music).</summary>
@@ -277,6 +286,9 @@ public sealed partial class SpacesViewModel : ObservableObject
 
     [RelayCommand]
     private void LeaveFocus() => Backend.Leave();
+
+    [RelayCommand]
+    private void Reopen(SpaceCard card) => Backend.Reopen(card.Id);
 
     [RelayCommand]
     private void RemoveShared(SharedApp app) => Backend.RemoveShared(app.Exe);

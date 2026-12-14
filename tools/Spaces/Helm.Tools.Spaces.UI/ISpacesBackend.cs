@@ -47,6 +47,12 @@ public interface ISpacesBackend
 
     void Delete(string spaceId);
 
+    /// <summary>Opens the space's remembered windows that are closed now (VS Code, Unity, Explorer), as the user.</summary>
+    void Reopen(string spaceId);
+
+    /// <summary>Closes every window of the space (its layout saved first); apps may ask to save.</summary>
+    void CloseAll(string spaceId);
+
     /// <summary>Puts an open window in a space.</summary>
     void AddWindow(string spaceId, nint handle);
 

@@ -9,6 +9,13 @@ public sealed record EngineSnapshot(string? Focused, IReadOnlyDictionary<string,
     IReadOnlyList<WindowInfo> Loose, int Hidden)
 {
     public static EngineSnapshot Empty { get; } = new(null, new Dictionary<string, IReadOnlyList<SpaceWindow>>(), [], 0);
+
+    /// <summary>This PC's screen set (the key layouts are kept under).</summary>
+    public string Screens { get; init; } = "";
+
+    /// <summary>Per space: when its layout for these screens was saved, and how many closed windows can be reopened.</summary>
+    public IReadOnlyDictionary<string, (DateTimeOffset? Layout, int Reopenable)> Extras { get; init; } =
+        new Dictionary<string, (DateTimeOffset?, int)>();
 }
 
 /// <summary>
@@ -216,7 +223,11 @@ internal sealed class SpacesEngine : IDisposable
         var spaces = _directory.Spaces;
         var bySpace = spaces.ToDictionary(s => s.Id, s => c.WindowsOf(s.Id));
         bySpace[SpacesController.WindowsSpace] = c.WindowsOf(SpacesController.WindowsSpace);
-        SnapshotChanged?.Invoke(new EngineSnapshot(c.Focused, bySpace, c.LooseWindows(), c.HiddenCount));
+        SnapshotChanged?.Invoke(new EngineSnapshot(c.Focused, bySpace, c.LooseWindows(), c.HiddenCount)
+        {
+            Screens = _desktop?.Screens() ?? "",
+            Extras = spaces.ToDictionary(s => s.Id, s => (c.LayoutSaved(s.Id), c.Reopenable(s.Id).Count)),
+        });
     }
 
     private void Safely(Action action)

@@ -187,9 +187,20 @@
             </StackPanel>
         </Border>
 
-        <!-- Delete -->
+        <!-- Close all its windows, delete it -->
         <Border Classes="glass" IsVisible="{Binding !IsNew}">
             <StackPanel Spacing="8">
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseAllCommand}"
+                        IsEnabled="{Binding HasWindows}" AutomationProperties.Name="Đóng hết cửa sổ">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:SymbolIcon Symbol="DismissSquare" FontSize="15" Foreground="{DynamicResource HelmDanger}" />
+                        <Panel>
+                            <TextBlock Text="Đóng hết cửa sổ của space" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmClose}" />
+                            <TextBlock Text="Bấm lần nữa để đóng hết" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmClose}" />
+                        </Panel>
+                    </StackPanel>
+                </Button>
+                <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Lưu bố cục rồi đóng các cửa sổ (app có thể hỏi lưu). Lần sau mở space, Helm mở lại chúng ở đúng chỗ." />
                 <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding DeleteCommand}"
                         AutomationProperties.Name="Xoá space">
                     <StackPanel Orientation="Horizontal" Spacing="6">

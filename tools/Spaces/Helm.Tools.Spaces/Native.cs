@@ -82,6 +82,99 @@ internal static class Native
     public static extern bool QueryFullProcessImageName(nint process, int flags, StringBuilder name, ref int size);
     [DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPLACEMENT
+    {
+        public int length;
+        public int flags;
+        public int showCmd;
+        public POINT ptMinPosition, ptMaxPosition;
+        public RECT rcNormalPosition;
+    }
+
+    public const int SW_SHOWMAXIMIZED = 3, SW_SHOWMINIMIZED = 2, WPF_RESTORETOMAXIMIZED = 2;
+
+    [DllImport("user32")] public static extern bool GetWindowPlacement(nint hwnd, ref WINDOWPLACEMENT placement);
+    [DllImport("user32")] public static extern bool SetWindowPlacement(nint hwnd, ref WINDOWPLACEMENT placement);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    public delegate bool MonitorEnumProc(nint monitor, nint hdc, ref RECT rect, nint data);
+    [DllImport("user32")] public static extern bool EnumDisplayMonitors(nint hdc, nint clip, MonitorEnumProc proc, nint data);
+    [DllImport("user32")] public static extern bool GetMonitorInfoW(nint monitor, ref MONITORINFO info);
+    [DllImport("shcore")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct STARTUPINFO
+    {
+        public int cb;
+        public string? lpReserved, lpDesktop, lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2;
+        public nint lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROCESS_INFORMATION { public nint hProcess, hThread; public int dwProcessId, dwThreadId; }
+
+    public const uint TOKEN_QUERY = 0x8, TOKEN_DUPLICATE = 0x2, TOKEN_ASSIGN_PRIMARY = 0x1, TOKEN_ADJUST_DEFAULT = 0x80, TOKEN_ADJUST_SESSIONID = 0x100;
+
+    [DllImport("user32")] public static extern nint GetShellWindow();
+    [DllImport("advapi32", SetLastError = true)] public static extern bool OpenProcessToken(nint process, uint access, out nint token);
+    [DllImport("advapi32", SetLastError = true)]
+    public static extern bool DuplicateTokenEx(nint token, uint access, nint attributes, int impersonationLevel, int tokenType, out nint newToken);
+    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)]
+    public static extern bool CreateProcessWithTokenW(nint token, uint logonFlags, string? applicationName, StringBuilder commandLine, uint creationFlags,
+        nint environment, string? currentDirectory, ref STARTUPINFO startupInfo, out PROCESS_INFORMATION processInformation);
+
+    /// <summary>
+    /// Starts a program with the token of the desktop shell (explorer.exe, not elevated): Helm runs as administrator,
+    /// the apps it opens again for the user must not.
+    /// </summary>
+    public static bool StartAsShellUser(string commandLine, string? workingDirectory)
+    {
+        var shell = GetShellWindow();
+        if (shell == 0 || GetWindowThreadProcessId(shell, out var pid) == 0 || pid == 0) return false;
+        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process == 0) return false;
+        nint shellToken = 0, token = 0;
+        try
+        {
+            if (!OpenProcessToken(process, TOKEN_DUPLICATE, out shellToken)) return false;
+            const uint access = TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT | TOKEN_ADJUST_SESSIONID;
+            if (!DuplicateTokenEx(shellToken, access, 0, 2 /* SecurityImpersonation */, 1 /* TokenPrimary */, out token)) return false;
+            var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>() };
+            if (!CreateProcessWithTokenW(token, 0, null, new StringBuilder(commandLine), 0, 0, workingDirectory, ref si, out var pi)) return false;
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            return true;
+        }
+        finally
+        {
+            if (token != 0) CloseHandle(token);
+            if (shellToken != 0) CloseHandle(shellToken);
+            CloseHandle(process);
+        }
+    }
+
+    /// <summary>The process's exe full path, or "".</summary>
+    public static string ExePathOf(int pid)
+    {
+        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process == 0) return "";
+        try
+        {
+            var sb = new StringBuilder(1024);
+            var size = sb.Capacity;
+            return QueryFullProcessImageName(process, 0, sb, ref size) ? sb.ToString() : "";
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
+    }
+
     public static string Text(nint hwnd)
     {
         var sb = new StringBuilder(512);

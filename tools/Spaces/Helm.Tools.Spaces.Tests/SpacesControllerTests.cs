@@ -245,4 +245,106 @@ public sealed class SpacesControllerTests
         c.Refresh();
         Assert.True(_desktop.IsShown(music));
     }
+
+    [Fact]
+    public void A_space_comes_back_where_its_windows_were_on_this_screen_set()
+    {
+        _dir.Add("a", 1, Code("A"));
+        _dir.Add("b", 2, Code("B"));
+        var a = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        _desktop.Open("Code.exe", "x - B - Visual Studio Code");
+        var c = Start();
+        c.Focus("a");
+        var left = new Placement(0, 0, 960, 1080, false);
+        _desktop.MoveTo(a, left);
+        c.Focus("b"); // leaving A saves where its windows are
+        _desktop.MoveTo(a, new Placement(500, 500, 900, 900, false)); // something moved it meanwhile
+
+        c.Focus("a");
+        Assert.Equal(left, _desktop.PlacementNow(a));
+        Assert.NotNull(c.LayoutSaved("a"));
+    }
+
+    [Fact]
+    public void Each_screen_set_keeps_its_own_layout()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var a = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var c = Start();
+        c.Focus("a");
+        var laptop = new Placement(0, 0, 1920, 1080, true);
+        _desktop.MoveTo(a, laptop);
+        c.Leave();
+
+        // A second screen plugged in: no layout for it yet, the window is left where it is.
+        _desktop.ScreenKey = "0,0,1920,1080@96;1920,0,2560,1440@144";
+        var docked = new Placement(1920, 0, 4480, 1440, false);
+        _desktop.MoveTo(a, docked);
+        c.Focus("a");
+        Assert.Equal(docked, _desktop.PlacementNow(a));
+        c.Leave();
+
+        // Back on the laptop alone: the laptop's layout.
+        _desktop.ScreenKey = "0,0,1920,1080@96";
+        _desktop.MoveTo(a, new Placement(10, 10, 20, 20, false));
+        c.Focus("a");
+        Assert.Equal(laptop, _desktop.PlacementNow(a));
+    }
+
+    [Fact]
+    public void A_closed_space_opens_its_remembered_windows_again_and_places_them()
+    {
+        _dir.Add("a", 1);
+        var unity = _desktop.Open("Unity.exe", "Bird - Main - PC - Unity 6");
+        var c = Start();
+        c.AddWindow("a", unity);
+        c.Focus("a");
+        var spot = new Placement(100, 100, 1500, 900, false);
+        _desktop.MoveTo(unity, spot);
+        c.Leave();
+        _desktop.Close(unity);
+        c.WindowGone(unity);
+
+        nint reopened = 0;
+        _desktop.OnLaunch = cmd => reopened = _desktop.Open(cmd.File, cmd.Arguments + " - Main - PC - Unity 6");
+        c.Focus("a");
+        Assert.Equal(new LaunchCommand("Unity.exe", "Bird"), Assert.Single(_desktop.Launched));
+
+        c.WindowShown(reopened); // the window Unity opened shows up
+        Assert.Equal("a", c.SpaceOf(reopened));
+        Assert.Equal(spot, _desktop.PlacementNow(reopened));
+    }
+
+    [Fact]
+    public void A_space_with_windows_open_does_not_reopen_the_others_by_itself()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var unity = _desktop.Open("Unity.exe", "Bird - Main - PC - Unity 6");
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var c = Start();
+        c.AddWindow("a", unity);
+        _desktop.Close(unity);
+        c.WindowGone(unity);
+
+        c.Focus("a");
+        Assert.Empty(_desktop.Launched); // Code is open: Unity was closed on purpose
+        Assert.Single(c.Reopenable("a"));
+        Assert.Equal(1, c.Reopen("a"));
+        Assert.Single(_desktop.Launched);
+        Assert.NotEqual(0, code);
+    }
+
+    [Fact]
+    public void Close_all_closes_the_space_windows_only_after_saving_their_layout()
+    {
+        _dir.Add("a", 1, Code("A"));
+        var a = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var other = _desktop.Open("notepad.exe", "todo");
+        var c = Start();
+        c.Focus("a");
+        c.CloseAll("a");
+        Assert.Null(_desktop.Find(a));
+        Assert.NotNull(_desktop.Find(other));
+        Assert.NotNull(c.LayoutSaved("a"));
+    }
 }

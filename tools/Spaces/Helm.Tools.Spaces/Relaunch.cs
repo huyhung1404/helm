@@ -1,0 +1,140 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Helm.Tools.Spaces;
+
+/// <summary>
+/// How a window is opened again on this PC: VS Code from the folder or workspace file it had open (VS Code's own list of
+/// recent windows), Unity from the project in its command line (or Unity Hub's list of projects), Explorer from its path.
+/// </summary>
+internal static partial class Relaunch
+{
+    public static LaunchCommand? For(WindowRule rule, WindowInfo window)
+    {
+        switch (rule.Kind)
+        {
+            case AppKind.Explorer:
+                return Directory.Exists(rule.Match) ? new LaunchCommand("explorer.exe", Quote(rule.Match)) : null;
+            case AppKind.VsCode:
+            {
+                var exe = Native.ExePathOf(window.ProcessId);
+                return exe.Length > 0 && VsCodePath(Path.GetFileNameWithoutExtension(exe), rule.Match) is { } path
+                    ? new LaunchCommand(exe, Quote(path)) : null;
+            }
+            case AppKind.Unity:
+            {
+                var exe = Native.ExePathOf(window.ProcessId);
+                var project = ProjectFromCommandLine(CommandLineOf(window.ProcessId)) ?? UnityHubProject(rule.Match);
+                return exe.Length > 0 && project is not null ? new LaunchCommand(exe, "-projectPath " + Quote(project)) : null;
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static string Quote(string path) => "\"" + path + "\"";
+
+    /// <summary>
+    /// The folder or .code-workspace a VS Code title names ("Helm", "QDC_Android (Workspace)"), from the URIs in VS Code's
+    /// storage.json (open and recent windows).
+    /// </summary>
+    public static string? VsCodePath(string product, string titleKey)
+    {
+        var app = product.Equals("Cursor", StringComparison.OrdinalIgnoreCase) ? "Cursor"
+            : product.Contains("Insiders", StringComparison.OrdinalIgnoreCase) ? "Code - Insiders" : "Code";
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), app, "User", "globalStorage", "storage.json");
+        if (!File.Exists(file)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            return MatchUri(Uris(doc.RootElement), titleKey);
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The local path among <paramref name="uris"/> that the title key names, preferring one that exists.</summary>
+    public static string? MatchUri(IEnumerable<string> uris, string titleKey)
+    {
+        const string workspace = " (Workspace)";
+        var isWorkspace = titleKey.EndsWith(workspace, StringComparison.Ordinal);
+        var name = isWorkspace ? titleKey[..^workspace.Length] : titleKey;
+        var paths = uris.Where(u => u.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
+            // VS Code writes the drive's colon as %3A ("file:///c%3A/Project"): decode it first, or the drive is lost.
+            .Select(u => Uri.TryCreate(Uri.UnescapeDataString(u), UriKind.Absolute, out var uri) ? uri.LocalPath.TrimEnd('\\', '/') : null)
+            .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(p => isWorkspace
+                ? p.EndsWith(".code-workspace", StringComparison.OrdinalIgnoreCase) && string.Equals(Path.GetFileNameWithoutExtension(p), name, StringComparison.OrdinalIgnoreCase)
+                : !p.EndsWith(".code-workspace", StringComparison.OrdinalIgnoreCase) && string.Equals(Path.GetFileName(p), name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return paths.FirstOrDefault(p => File.Exists(p) || Directory.Exists(p)) ?? paths.FirstOrDefault();
+    }
+
+    private static IEnumerable<string> Uris(JsonElement e)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.String:
+                yield return e.GetString()!;
+                break;
+            case JsonValueKind.Object:
+                foreach (var p in e.EnumerateObject())
+                {
+                    yield return p.Name; // some lists are keyed by URI
+                    foreach (var u in Uris(p.Value)) yield return u;
+                }
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in e.EnumerateArray())
+                    foreach (var u in Uris(item)) yield return u;
+                break;
+        }
+    }
+
+    /// <summary>"-projectPath C:\Project\X" (quoted or not) from a Unity command line.</summary>
+    public static string? ProjectFromCommandLine(string? commandLine)
+    {
+        if (commandLine is null) return null;
+        var m = ProjectArg().Match(commandLine);
+        return m.Success ? (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) : null;
+    }
+
+    [GeneratedRegex("""-projectpath\s+(?:"([^"]+)"|(\S+))""", RegexOptions.IgnoreCase)]
+    private static partial Regex ProjectArg();
+
+    /// <summary>A process's command line (WMI; null when Windows does not tell).</summary>
+    private static string? CommandLineOf(int pid)
+    {
+        try
+        {
+            dynamic locator = Activator.CreateInstance(Type.GetTypeFromProgID("WbemScripting.SWbemLocator")!)!;
+            dynamic service = locator.ConnectServer(".", "root\\cimv2");
+            foreach (dynamic p in service.ExecQuery($"SELECT CommandLine FROM Win32_Process WHERE ProcessId = {pid}"))
+                return (string?)p.CommandLine;
+        }
+        catch
+        {
+            // No WMI (a locked-down PC): Unity Hub's list instead.
+        }
+        return null;
+    }
+
+    /// <summary>A Unity project by its folder name, from Unity Hub's list of projects.</summary>
+    private static string? UnityHubProject(string name)
+    {
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "UnityHub", "projects-v1.json");
+        if (!File.Exists(file)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            return Uris(doc.RootElement).Where(s => s.Contains('\\') || s.Contains('/'))
+                .FirstOrDefault(s => string.Equals(Path.GetFileName(s.TrimEnd('\\', '/')), name, StringComparison.OrdinalIgnoreCase) && Directory.Exists(s));
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+}

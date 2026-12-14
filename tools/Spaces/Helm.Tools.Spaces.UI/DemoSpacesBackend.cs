@@ -47,6 +47,11 @@ public sealed class DemoSpacesBackend : ISpacesBackend
 
     public Task<string> ImportAsync(Stream source) => Task.FromResult("Demo: không nhập gì.");
 
+    public void Reopen(string spaceId) { }
+
+    public void CloseAll(string spaceId) => Replace(spaceId, c => Rebuild(c, c.Space,
+        [.. c.Windows.Select(r => r.Window with { Title = null, Handle = 0 })], SpaceState.Closed));
+
     public void Focus(string spaceId)
     {
         _windowsFocused = spaceId == SpacesController.WindowsSpace;

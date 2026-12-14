@@ -114,6 +114,10 @@ public sealed partial class SpaceEditorModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<EditorCandidate> _available = [];
 
+    /// <summary>The first press of "close all" only asks; the second closes.</summary>
+    [ObservableProperty]
+    private bool _confirmClose;
+
     /// <summary>The first press of Delete only asks; the second deletes.</summary>
     [ObservableProperty]
     private bool _confirmDelete;
@@ -174,6 +178,18 @@ public sealed partial class SpaceEditorModel : ObservableObject
     public void AddWindow(LooseWindow window) => _backend.AddWindow(SpaceId, window.Handle);
 
     public void RemoveWindow(WindowRow row) => _backend.RemoveWindow(SpaceId, row.Window.Rule.Id, row.Window.Handle);
+
+    [RelayCommand]
+    private void CloseAll()
+    {
+        if (!ConfirmClose)
+        {
+            ConfirmClose = true;
+            return;
+        }
+        ConfirmClose = false;
+        _backend.CloseAll(SpaceId);
+    }
 
     [RelayCommand]
     private void Delete()

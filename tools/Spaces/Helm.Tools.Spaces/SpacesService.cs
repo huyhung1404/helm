@@ -89,7 +89,10 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
                 windows.Add(new WindowNow(rule, w.Info.Title, Handle: w.Handle));
             }
             var state = _snapshot.Focused == space.Id ? SpaceState.Focused : open.Count > 0 ? SpaceState.Running : SpaceState.Closed;
-            cards.Add(new SpaceCard(space, state, windows, AvatarOf(space.Id)));
+            var (layout, reopenable) = _snapshot.Extras.GetValueOrDefault(space.Id);
+            IReadOnlyList<ScreenLayout> layouts = layout is { } saved
+                ? [new ScreenLayout("Máy này", ScreenSet.Describe(_snapshot.Screens), saved, IsThisPc: true, IsCurrent: true)] : [];
+            cards.Add(new SpaceCard(space, state, windows, AvatarOf(space.Id), layouts, now: DateTimeOffset.Now, reopenable: reopenable));
         }
         return cards;
     }
@@ -124,6 +127,13 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     public void Update(string spaceId, SpaceDraft draft) => _store.Update(spaceId, draft);
 
     public void Delete(string spaceId) => _store.Delete(spaceId);
+
+    public void Reopen(string spaceId) => _engine?.Post(c =>
+    {
+        c.Reopen(spaceId);
+    });
+
+    public void CloseAll(string spaceId) => _engine?.Post(c => c.CloseAll(spaceId));
 
     public void AddWindow(string spaceId, nint handle) => _engine?.Post(c => c.AddWindow(spaceId, handle));
 

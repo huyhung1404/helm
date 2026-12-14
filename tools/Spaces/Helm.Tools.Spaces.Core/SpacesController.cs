@@ -125,8 +125,12 @@ public sealed class SpacesController
         }
         if (_desktop.Get(handle) is not { } w || SpaceById(spaceId) is not { } space) return;
         _members[handle] = spaceId;
-        if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule && !space.Windows.Any(r => r.Kind == rule.Kind && string.Equals(r.Match, rule.Match, StringComparison.OrdinalIgnoreCase)))
-            _directory.AddRule(spaceId, rule);
+        if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule)
+        {
+            var same = space.Windows.FirstOrDefault(r => r.Kind == rule.Kind && string.Equals(r.Match, rule.Match, StringComparison.OrdinalIgnoreCase));
+            if (same is null) _directory.AddRule(spaceId, rule);
+            Remember(same ?? rule, w);
+        }
         // A window put in a space that is not on screen goes away with it.
         if (Focused is not null && Focused != spaceId && !_hidden.ContainsKey(handle)) Hide(w);
         Save();
@@ -165,12 +169,15 @@ public sealed class SpacesController
     {
         var windows = _desktop.Windows();
         foreach (var w in windows) Assign(w, byRuleOnly: true);
+        if (Focused is { } old && old != spaceId) SaveLayout(old);
+        _placed.Clear();
 
         // Hide first, from the bottom of the z-order up, so nothing of the old space flashes over the new one.
         foreach (var w in windows.Reverse())
             if (!StaysOnScreen(w, spaceId) && !_hidden.ContainsKey(w.Handle)) Hide(w);
 
         var mine = windows.Where(w => InSpace(w, spaceId)).ToList();
+        foreach (var w in mine) PlaceFromLayout(spaceId, w);
         foreach (var w in mine.AsEnumerable().Reverse())
         {
             if (_hidden.ContainsKey(w.Handle)) Unhide(w.Handle, restore: true);
@@ -182,12 +189,15 @@ public sealed class SpacesController
         var front = _state.LastActive.TryGetValue(spaceId, out var last) && mine.Any(w => w.Handle == (nint)last) ? (nint)last
             : mine.FirstOrDefault()?.Handle ?? 0;
         if (front != 0) _desktop.Activate(front);
+        // A space with nothing open: open its remembered windows again (they join and take their places as they show).
+        if (mine.Count == 0) Reopen(spaceId);
         Save();
     }
 
     /// <summary>Back to plain Windows: every hidden window gets its button back, the ones Spaces minimized come back.</summary>
     public void Leave()
     {
+        if (Focused is { } focused) SaveLayout(focused);
         _busy = true;
         try
         {
@@ -226,6 +236,7 @@ public sealed class SpacesController
         Assign(w, byRuleOnly: Focused is null);
         if (_members.ContainsKey(handle))
         {
+            if (Focused is { } focused && _members[handle] == focused) PlaceFromLayout(focused, w);
             Save();
             Changed?.Invoke();
         }
@@ -273,6 +284,7 @@ public sealed class SpacesController
         Assign(w, byRuleOnly: true);
         if (!_members.ContainsKey(handle)) return;
         if (Focused is not null && _members[handle] != Focused && !_hidden.ContainsKey(handle)) Hide(w);
+        else if (Focused is { } focused && _members[handle] == focused) PlaceFromLayout(focused, w);
         Save();
         Changed?.Invoke();
     }
@@ -289,12 +301,89 @@ public sealed class SpacesController
     {
         if (w.ProcessId == _ownProcess || _members.ContainsKey(w.Handle) || _directory.IsShared(w.Exe)) return;
         var byRule = _directory.Spaces.FirstOrDefault(s => s.Windows.Any(r => WindowRules.Matches(r, w)));
-        if (byRule is not null) _members[w.Handle] = byRule.Id;
+        if (byRule is not null)
+        {
+            _members[w.Handle] = byRule.Id;
+            Remember(byRule.Windows.First(r => WindowRules.Matches(r, w)), w);
+        }
         else if (!byRuleOnly && Focused is not null && Focused != WindowsSpace)
         {
             _members[w.Handle] = Focused;
-            if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule) _directory.AddRule(Focused, rule);
+            if (WindowRules.RuleFor(w, Guid.NewGuid().ToString("N")[..8]) is { } rule)
+            {
+                _directory.AddRule(Focused, rule);
+                Remember(rule, w);
+            }
         }
+    }
+
+    /// <summary>Windows placed since the focus began (a window renamed later is not moved again).</summary>
+    private readonly HashSet<nint> _placed = [];
+
+    /// <summary>How this window opens on this PC, kept the first time it is seen (paths differ between PCs).</summary>
+    private void Remember(WindowRule rule, WindowInfo w)
+    {
+        if (_state.Launches.ContainsKey(rule.Id)) return;
+        if (_desktop.LaunchFor(rule, w) is { } command) _state.Launches[rule.Id] = command;
+    }
+
+    /// <summary>A window's key in a layout: its rule (found again after a restart) or its handle (only while open).</summary>
+    private string KeyOf(string spaceId, WindowInfo w) =>
+        SpaceById(spaceId)?.Windows.FirstOrDefault(r => WindowRules.Matches(r, w)) is { } rule ? rule.Id : "h:" + (long)w.Handle;
+
+    private string LayoutKey(string spaceId) => _desktop.Screens() + "|" + spaceId;
+
+    /// <summary>Remembers where the space's windows sit now, for this screen set (minimized ones keep their old place).</summary>
+    private void SaveLayout(string spaceId)
+    {
+        var layout = _state.Layouts.GetValueOrDefault(LayoutKey(spaceId)) ?? new SavedLayout();
+        var any = false;
+        foreach (var w in _desktop.Windows().Where(w => InSpace(w, spaceId) && !w.IsMinimized))
+        {
+            if (_desktop.PlacementOf(w.Handle) is not { } placement) continue;
+            layout.Windows[KeyOf(spaceId, w)] = placement;
+            any = true;
+        }
+        if (!any) return;
+        layout.Saved = DateTimeOffset.Now;
+        _state.Layouts[LayoutKey(spaceId)] = layout;
+    }
+
+    /// <summary>Puts a window where it sat last time on this screen set (once per focus).</summary>
+    private void PlaceFromLayout(string spaceId, WindowInfo w)
+    {
+        if (!_placed.Add(w.Handle)) return;
+        if (_state.Layouts.GetValueOrDefault(LayoutKey(spaceId))?.Windows.GetValueOrDefault(KeyOf(spaceId, w)) is { } placement)
+            _desktop.Place(w.Handle, placement);
+    }
+
+    /// <summary>When the space's layout for this screen set was saved (null: never).</summary>
+    public DateTimeOffset? LayoutSaved(string spaceId) => _state.Layouts.GetValueOrDefault(LayoutKey(spaceId))?.Saved;
+
+    /// <summary>The space's remembered windows that are closed now and can be opened again on this PC.</summary>
+    public IReadOnlyList<WindowRule> Reopenable(string spaceId)
+    {
+        if (SpaceById(spaceId) is not { } space) return [];
+        var open = _desktop.Windows();
+        return space.Windows.Where(r => _state.Launches.ContainsKey(r.Id) && !open.Any(w => WindowRules.Matches(r, w))).ToList();
+    }
+
+    /// <summary>Opens the space's remembered windows that are closed (as the user, never as administrator).</summary>
+    public int Reopen(string spaceId)
+    {
+        var started = 0;
+        foreach (var rule in Reopenable(spaceId))
+            if (_desktop.Launch(_state.Launches[rule.Id])) started++;
+        return started;
+    }
+
+    /// <summary>Closes every window of the space (its layout saved first); apps may ask to save their work.</summary>
+    public void CloseAll(string spaceId)
+    {
+        if (spaceId == WindowsSpace) return;
+        SaveLayout(spaceId);
+        foreach (var w in _desktop.Windows().Where(w => InSpace(w, spaceId))) _desktop.Close(w.Handle);
+        Save();
     }
 
     private void Hide(WindowInfo w)

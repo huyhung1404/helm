@@ -6,6 +6,12 @@ namespace Helm.Tools.Spaces;
 /// </summary>
 public sealed record WindowInfo(nint Handle, int ProcessId, string Exe, string Class, string Title, bool IsMinimized, string? ExplorerPath = null);
 
+/// <summary>Where a window sits when it is not minimized (screen pixels), and whether it is maximized there.</summary>
+public sealed record Placement(int Left, int Top, int Right, int Bottom, bool Maximized);
+
+/// <summary>How a window is opened again on this PC: a program and its arguments.</summary>
+public sealed record LaunchCommand(string File, string Arguments, string? WorkingDirectory = null);
+
 /// <summary>
 /// The desktop as Spaces needs it. The real one is Win32 (the tool's Windows project); tests use a fake one, so the
 /// logic never touches real windows.
@@ -34,6 +40,44 @@ public interface IDesktop
     bool Activate(nint handle);
 
     nint Foreground();
+
+    /// <summary>Where the window sits (its normal place, and whether it is maximized); null when gone.</summary>
+    Placement? PlacementOf(nint handle);
+
+    /// <summary>Puts the window there without activating it; a minimized window stays minimized and comes back there.</summary>
+    void Place(nint handle, Placement placement);
+
+    /// <summary>This PC's screens now, as a key ("0,0,2560,1440@144;2560,0,1920,1080@96"): a layout is kept per key.</summary>
+    string Screens();
+
+    /// <summary>How to open this window again on this PC (VS Code's folder, Unity's project…); null when it cannot be.</summary>
+    LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window);
+
+    /// <summary>Starts a program as the user (never as administrator); false when it could not start.</summary>
+    bool Launch(LaunchCommand command);
+
+    /// <summary>Asks the window to close (as its close button would: the app may ask to save).</summary>
+    void Close(nint handle);
+}
+
+/// <summary>The screens a layout was saved for, in words.</summary>
+public static class ScreenSet
+{
+    /// <summary>"2 màn hình (2560×1440 + 1920×1080)" from a <see cref="IDesktop.Screens"/> key.</summary>
+    public static string Describe(string key)
+    {
+        var sizes = key.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(m =>
+        {
+            var p = m.Split('@')[0].Split(',');
+            return p.Length == 4 ? $"{p[2]}×{p[3]}" : m;
+        }).ToList();
+        return sizes.Count switch
+        {
+            0 => "màn hình này",
+            1 => $"1 màn hình ({sizes[0]})",
+            _ => $"{sizes.Count} màn hình ({string.Join(" + ", sizes)})",
+        };
+    }
 }
 
 /// <summary>What Spaces keeps on this PC between runs (not synced: window handles mean nothing on another PC).</summary>
@@ -50,6 +94,19 @@ public sealed class SpacesLocalState
 
     /// <summary>The window last in front in each space.</summary>
     public Dictionary<string, long> LastActive { get; set; } = [];
+
+    /// <summary>How each remembered window (by rule id) opens on this PC: paths differ between PCs.</summary>
+    public Dictionary<string, LaunchCommand> Launches { get; set; } = [];
+
+    /// <summary>Where each space's windows sat, per screen set: "&lt;screens&gt;|&lt;space&gt;".</summary>
+    public Dictionary<string, SavedLayout> Layouts { get; set; } = [];
+}
+
+/// <summary>A space's windows' places on one screen set: by rule id, or "h:&lt;handle&gt;" for a window kept only while open.</summary>
+public sealed class SavedLayout
+{
+    public DateTimeOffset Saved { get; set; }
+    public Dictionary<string, Placement> Windows { get; set; } = [];
 }
 
 /// <param name="WasMinimized">It was minimized already: leaving focus gives the button back but leaves it minimized.</param>

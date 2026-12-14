@@ -72,6 +72,70 @@ internal sealed class Win32Desktop : IDesktop
 
     public nint Foreground() => GetForegroundWindow();
 
+    public Placement? PlacementOf(nint handle)
+    {
+        var wp = new WINDOWPLACEMENT { length = System.Runtime.InteropServices.Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!GetWindowPlacement(handle, ref wp)) return null;
+        var r = wp.rcNormalPosition;
+        var maximized = wp.showCmd == SW_SHOWMAXIMIZED || (IsIconic(handle) && (wp.flags & WPF_RESTORETOMAXIMIZED) != 0);
+        return new Placement(r.Left, r.Top, r.Right, r.Bottom, maximized);
+    }
+
+    public void Place(nint handle, Placement placement)
+    {
+        var wp = new WINDOWPLACEMENT { length = System.Runtime.InteropServices.Marshal.SizeOf<WINDOWPLACEMENT>() };
+        if (!GetWindowPlacement(handle, ref wp)) return;
+        wp.rcNormalPosition = new RECT { Left = placement.Left, Top = placement.Top, Right = placement.Right, Bottom = placement.Bottom };
+        if (IsIconic(handle))
+        {
+            // Stays minimized (hidden by Spaces); coming back it lands there, maximized when it was.
+            wp.showCmd = SW_SHOWMINNOACTIVE;
+            wp.flags = placement.Maximized ? wp.flags | WPF_RESTORETOMAXIMIZED : wp.flags & ~WPF_RESTORETOMAXIMIZED;
+        }
+        else wp.showCmd = placement.Maximized ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE;
+        SetWindowPlacement(handle, ref wp);
+    }
+
+    public string Screens()
+    {
+        var screens = new List<string>();
+        EnumDisplayMonitors(0, 0, (nint monitor, nint _, ref RECT _, nint _) =>
+        {
+            var info = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfoW(monitor, ref info))
+            {
+                var dpi = GetDpiForMonitor(monitor, 0, out var x, out _) == 0 ? x : 96;
+                var r = info.rcMonitor;
+                screens.Add($"{r.Left},{r.Top},{r.Right - r.Left},{r.Bottom - r.Top}@{dpi}");
+            }
+            return true;
+        }, 0);
+        return string.Join(';', screens.Order(StringComparer.Ordinal));
+    }
+
+    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => Relaunch.For(rule, window);
+
+    public bool Launch(LaunchCommand command)
+    {
+        var line = $"\"{command.File}\" {command.Arguments}".TrimEnd();
+        try
+        {
+            if (Environment.IsPrivilegedProcess) return StartAsShellUser(line, command.WorkingDirectory);
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(command.File, command.Arguments)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = command.WorkingDirectory ?? "",
+            });
+            return process is not null;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    public void Close(nint handle) => PostMessage(handle, WM_CLOSE, 0, 0);
+
     /// <summary>Where the window is now (screen pixels), to put it back after a drag onto the overlay.</summary>
     public static RECT? Rect(nint handle) => GetWindowRect(handle, out var r) ? r : null;
 

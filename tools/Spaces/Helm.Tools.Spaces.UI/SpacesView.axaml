@@ -260,6 +260,14 @@
                                                 <TextBlock Text="{Binding HotkeyText}" />
                                             </Border>
                                             <TextBlock Classes="muted" FontSize="12" Text="{Binding LayoutLine}" TextWrapping="Wrap" IsVisible="{Binding HasLayoutLine}" />
+                                            <Button Classes="ghost" HorizontalAlignment="Left" Margin="0,4,0,0" IsVisible="{Binding CanReopen}"
+                                                    Command="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).ReopenCommand}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Mở lại các cửa sổ đã nhớ mà đang đóng (VS Code, Unity, Explorer)" AutomationProperties.Name="Mở lại cửa sổ còn thiếu">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+                                                    <TextBlock Text="{Binding ReopenText}" />
+                                                </StackPanel>
+                                            </Button>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <Button Classes="chip" ToolTip.Tip="Sửa space: tên, phím, cửa sổ, bố cục" AutomationProperties.Name="Sửa space"

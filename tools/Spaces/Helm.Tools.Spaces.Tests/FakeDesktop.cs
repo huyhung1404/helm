@@ -9,7 +9,19 @@ public sealed class FakeDesktop : IDesktop
     {
         public required WindowInfo Info { get; set; }
         public bool HasButton { get; set; } = true;
+        public Placement Placement { get; set; } = new(0, 0, 800, 600, false);
     }
+
+    /// <summary>The screen set now (tests change it to plug in a second screen).</summary>
+    public string ScreenKey { get; set; } = "0,0,1920,1080@96";
+
+    /// <summary>What was started; <see cref="OnLaunch"/> may open the window it would make.</summary>
+    public List<LaunchCommand> Launched { get; } = [];
+    public Func<LaunchCommand, nint?>? OnLaunch { get; set; }
+
+    public void MoveTo(nint handle, Placement placement) => Find(handle)!.Placement = placement;
+
+    public Placement PlacementNow(nint handle) => Find(handle)!.Placement;
 
     public List<string> Log { get; } = [];
     public nint Front { get; set; }
@@ -20,8 +32,6 @@ public sealed class FakeDesktop : IDesktop
         _windows.Insert(0, new FakeWindow { Info = new WindowInfo(handle, pid, exe, cls, title, minimized, path) });
         return handle;
     }
-
-    public void Close(nint handle) => _windows.RemoveAll(w => w.Info.Handle == handle);
 
     public void Rename(nint handle, string title) => Find(handle)!.Info = Find(handle)!.Info with { Title = title };
 
@@ -70,6 +80,32 @@ public sealed class FakeDesktop : IDesktop
     }
 
     public nint Foreground() => Front;
+
+    public Placement? PlacementOf(nint handle) => Find(handle)?.Placement;
+
+    public void Place(nint handle, Placement placement)
+    {
+        Log.Add($"place {handle}");
+        Find(handle)!.Placement = placement;
+    }
+
+    public string Screens() => ScreenKey;
+
+    /// <summary>Opens again what has a key in its title: "<exe> <key>".</summary>
+    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => WindowRules.KeyOf(window) is { } key ? new(window.Exe, key) : null;
+
+    public bool Launch(LaunchCommand command)
+    {
+        Launched.Add(command);
+        OnLaunch?.Invoke(command);
+        return true;
+    }
+
+    public void Close(nint handle)
+    {
+        Log.Add($"close {handle}");
+        _windows.RemoveAll(w => w.Info.Handle == handle);
+    }
 }
 
 /// <summary>Spaces in memory.</summary>

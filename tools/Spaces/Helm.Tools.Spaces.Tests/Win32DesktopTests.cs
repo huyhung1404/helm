@@ -23,6 +23,12 @@ public sealed class Win32DesktopTests
         public void AddTaskbarButton(nint handle) => real.AddTaskbarButton(Check(handle));
         public bool Activate(nint handle) => Check(handle) != 0;
         public nint Foreground() => 0;
+        public Placement? PlacementOf(nint handle) => real.PlacementOf(Check(handle));
+        public void Place(nint handle, Placement placement) => real.Place(Check(handle), placement);
+        public string Screens() => real.Screens();
+        public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => null;
+        public bool Launch(LaunchCommand command) => false;
+        public void Close(nint handle) => real.Close(Check(handle));
         private nint Check(nint handle) => mine.Contains(handle) ? handle : throw new InvalidOperationException("not a test window");
     }
 
@@ -62,7 +68,46 @@ public sealed class Win32DesktopTests
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        Assert.Null(await done.Task);
+        var problem = await done.Task;
+        Assert.True(problem is null, problem);
+    }
+
+    [Fact]
+    public async Task A_window_goes_back_to_its_place_even_while_minimized()
+    {
+        if (!On) return;
+        var done = new TaskCompletionSource<string?>();
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var a = TestWindow("Helm Spaces test place");
+                // Minimized from the start: the test window never shows on the screen.
+                ShowWindow(a, SW_SHOWMINNOACTIVE);
+                var desktop = new Win32Desktop();
+                Assert.Matches(@"^-?\d+,-?\d+,\d+,\d+@\d+", desktop.Screens());
+
+                var spot = new Placement(100, 120, 700, 520, false);
+                desktop.Place(a, spot);
+                Assert.True(IsIconic(a)); // still minimized
+                Assert.Equal(spot, desktop.PlacementOf(a));
+
+                var big = spot with { Maximized = true };
+                desktop.Place(a, big);
+                Assert.True(IsIconic(a));
+                Assert.Equal(big, desktop.PlacementOf(a)); // comes back maximized
+                DestroyWindow(a);
+                done.SetResult(null);
+            }
+            catch (Exception ex)
+            {
+                done.SetResult(ex.ToString());
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        var problem = await done.Task;
+        Assert.True(problem is null, problem);
     }
 
     private static WndProc? _proc;
