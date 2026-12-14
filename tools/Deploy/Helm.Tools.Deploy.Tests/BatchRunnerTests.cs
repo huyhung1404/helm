@@ -58,8 +58,8 @@ public sealed class BatchRunnerTests : IDisposable
         }
     }
 
-    private BatchRunner Runner() => new(_gate, _shell, new DeployStore(Path.Combine(_root, "store")),
-        new PublicGitHub(new HttpClient(new FakeGitHub()), "o/helm"), TimeSpan.FromMilliseconds(20));
+    private BatchRunner Runner(int indexLag = 0) => new(_gate, _shell, new DeployStore(Path.Combine(_root, "store")),
+        new PublicGitHub(new HttpClient(new FakeGitHub(indexLag)), "o/helm"), TimeSpan.FromMilliseconds(20));
 
     private async Task<IReadOnlyList<CandidateRow>> Picked()
     {
@@ -97,6 +97,35 @@ public sealed class BatchRunnerTests : IDisposable
         Assert.All(runner.Current!.Progress.Items, i => Assert.Equal(ItemStage.Done, i.Stage));
         Assert.Contains(_shell.Notes, n => n.StartsWith("Deploy: lô đã xong", StringComparison.Ordinal));
         Assert.True(new DeployStore(Path.Combine(_root, "store")).History().Single().Ok);
+    }
+
+    [Fact]
+    public async Task A_tool_index_served_late_is_waited_for()
+    {
+        var runner = Runner(indexLag: 3);
+        Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+        Assert.All(runner.Current!.Progress.Items, i => Assert.Equal(ItemStage.Done, i.Stage));
+    }
+
+    [Fact]
+    public async Task A_tool_index_that_never_shows_the_version_fails_after_the_wait()
+    {
+        var wait = BatchRunner.IndexWait;
+        BatchRunner.IndexWait = TimeSpan.FromMilliseconds(200);
+        try
+        {
+            var runner = Runner(indexLag: int.MaxValue);
+            Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+            await Until(() => !runner.IsRunning);
+            var flow = runner.Current!.Progress.Items.Single(i => i.Key == "flow");
+            Assert.Equal(ItemStage.Failed, flow.Stage);
+            Assert.Contains("tool-index.json chưa có flow 0.1.0", flow.Note);
+        }
+        finally
+        {
+            BatchRunner.IndexWait = wait;
+        }
     }
 
     [Fact]
@@ -258,16 +287,21 @@ public sealed class BatchRunnerTests : IDisposable
         public void Dispose() => Close();
     }
 
-    private sealed class FakeGitHub : HttpMessageHandler
+    /// <param name="indexLag">How many reads of the tool index still serve the old one (GitHub's cache).</param>
+    private sealed class FakeGitHub(int indexLag = 0) : HttpMessageHandler
     {
+        private int _indexReads;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var url = request.RequestUri!.ToString();
+            if (url.Contains("/tool-index.json", StringComparison.Ordinal) && ++_indexReads <= indexLag)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"tools":{}}""", Encoding.UTF8, "application/json") });
             string? body = url switch
             {
                 _ when url.EndsWith("/releases/tags/v0.112.0", StringComparison.Ordinal) =>
                     """{"draft":false,"assets":[{"name":"Helm-win-Setup.exe","digest":"sha256:aa"},{"name":"Helm-android.apk","digest":"sha256:bb"}]}""",
-                _ when url.EndsWith("/tool-index.json", StringComparison.Ordinal) =>
+                _ when url.Contains("/tool-index.json", StringComparison.Ordinal) =>
                     """{"tools":{"flow":{"windows":{"preview":{"version":"0.1.0"}}}}}""",
                 _ => null,
             };

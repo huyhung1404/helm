@@ -51,9 +51,12 @@ public sealed class PublicGitHub(HttpClient http, string repository)
     }
 
     /// <summary>Each tool's Windows versions in the signed index (read, not verified: Helm verifies before installing).</summary>
-    public async Task<IReadOnlyList<PublishedTool>> ToolsAsync(CancellationToken ct = default)
+    /// <param name="fresh">Past the file cache in front of raw.githubusercontent.com (a URL it has not seen), to check a release just made.</param>
+    public async Task<IReadOnlyList<PublishedTool>> ToolsAsync(CancellationToken ct = default, bool fresh = false)
     {
-        using var doc = await GetAsync($"https://raw.githubusercontent.com/{Repository}/tool-packages/tool-index.json", ct).ConfigureAwait(false);
+        var url = $"https://raw.githubusercontent.com/{Repository}/tool-packages/tool-index.json";
+        if (fresh) url += "?t=" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var doc = await GetAsync(url, ct).ConfigureAwait(false);
         var list = new List<PublishedTool>();
         foreach (var tool in doc.RootElement.GetProperty("tools").EnumerateObject())
         {

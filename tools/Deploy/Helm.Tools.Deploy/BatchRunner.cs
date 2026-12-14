@@ -15,6 +15,10 @@ internal sealed class RunningItem(Candidate candidate, ReleaseLine line, string 
     public RunView? Run { get; set; }
     public IReadOnlyList<StepView> Steps { get; set; } = [];
     public string? Note { get; set; }
+
+    /// <summary>When the run finished and the check of the published result began.</summary>
+    public DateTimeOffset? CheckingSince { get; set; }
+
     public bool IsOver => Phase is ItemPhase.Done or ItemPhase.Failed or ItemPhase.Cancelled or ItemPhase.Refused;
 }
 
@@ -267,8 +271,17 @@ public sealed class BatchRunner : IToolBackground
     {
         if (item.Phase == ItemPhase.Checking)
         {
-            item.Note = await CheckAsync(item, ct).ConfigureAwait(false);
-            item.Phase = item.Note is null ? ItemPhase.Done : ItemPhase.Failed;
+            item.CheckingSince ??= DateTimeOffset.Now;
+            var problem = await CheckAsync(item, ct).ConfigureAwait(false);
+            // The tool index is a file GitHub serves through a cache: a new version can take minutes to show.
+            if (problem is not null && problem.StartsWith(IndexLag, StringComparison.Ordinal)
+                && DateTimeOffset.Now - item.CheckingSince < IndexWait)
+            {
+                item.Note = "Đợi tool-index.json cập nhật (GitHub có thể trễ vài phút)…";
+                return;
+            }
+            item.Note = problem;
+            item.Phase = problem is null ? ItemPhase.Done : ItemPhase.Failed;
             return;
         }
         if (open)
@@ -335,6 +348,11 @@ public sealed class BatchRunner : IToolBackground
         }
     }
 
+    private const string IndexLag = "tool-index.json chưa có";
+
+    /// <summary>How long a new version may take to show in the served tool index before the item fails.</summary>
+    public static TimeSpan IndexWait { get; set; } = TimeSpan.FromMinutes(10);
+
     /// <summary>After a successful run: the release is really out (null), or why not.</summary>
     private async Task<string?> CheckAsync(RunningItem item, CancellationToken ct)
     {
@@ -347,10 +365,10 @@ public sealed class BatchRunner : IToolBackground
                 default:
                     var id = item.Line.Key.Split(':')[0];
                     var version = item.Candidate.To.Split(' ')[0];
-                    var tool = (await _github.ToolsAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Id == id);
+                    var tool = (await _github.ToolsAsync(ct, fresh: true).ConfigureAwait(false)).FirstOrDefault(t => t.Id == id);
                     var wantStable = item.Line.Kind == ReleaseKind.ToolPromote || item.Line.Title.EndsWith("stable", StringComparison.Ordinal);
-                    if (tool?.Preview != version && item.Line.Kind == ReleaseKind.ToolPublish) return $"tool-index.json chưa có {id} {version} (preview).";
-                    if (wantStable && tool?.Stable != version) return $"tool-index.json chưa có {id} {version} (stable).";
+                    if (tool?.Preview != version && item.Line.Kind == ReleaseKind.ToolPublish) return $"{IndexLag} {id} {version} (preview).";
+                    if (wantStable && tool?.Stable != version) return $"{IndexLag} {id} {version} (stable).";
                     return null;
             }
         }
