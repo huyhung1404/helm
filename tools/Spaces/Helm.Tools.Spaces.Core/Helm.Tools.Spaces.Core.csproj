@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Spaces' logic: a space (one project's windows), how a window is found again and reopened, notifications per
+       window, layouts per PC and screen set. Portable, no UI and no Win32 (the entry project does the windows). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.Spaces</RootNamespace>
+  </PropertyGroup>
+
+</Project>

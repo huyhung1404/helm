@@ -1,0 +1,304 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:s="using:Helm.Tools.Spaces"
+             x:Class="Helm.Tools.Spaces.SpacesView"
+             x:DataType="s:SpacesViewModel">
+
+    <!-- Spaces: the focused space (or plain Windows), every space as a card with its windows and their news, the apps
+         shown in every space, and windows that are in no space yet. One adaptive view: below 720 px "narrow". -->
+    <UserControl.Styles>
+        <Style Selector="Border.tile">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="Border.tile > TextBlock">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#0B0C0F" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource HelmPillBackground}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.badge > TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmPillForeground}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.space.focused">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
+        </Style>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,28,0,10" />
+        </Style>
+        <Style Selector="Grid.closedwin">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow StackPanel#Page">
+            <Setter Property="Margin" Value="16,18,16,28" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow UniformGrid.cards">
+            <Setter Property="Columns" Value="1" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow TextBlock.label">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <core:Backdrop />
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Page" Margin="40,28,40,40">
+
+                <!-- Counts, and the settings -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" VerticalAlignment="Center"
+                               TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <Button Grid.Column="1" Classes="chip" ToolTip.Tip="Cài đặt Spaces" AutomationProperties.Name="Cài đặt">
+                        <ic:SymbolIcon Symbol="Settings" FontSize="16" />
+                    </Button>
+                </Grid>
+                <TextBlock Classes="display" Text="Spaces" Margin="0,6,0,4" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Mỗi dự án một space gồm các cửa sổ của nó. Bấm phím của space: chỉ còn cửa sổ của dự án đó trên màn hình và taskbar, các cửa sổ khác được ẩn đi." />
+
+                <!-- ================= FIRST RUN ================= -->
+                <Border Classes="glass hero" Padding="22,20" Margin="0,22,0,0" IsVisible="{Binding IsFirstRun}">
+                    <StackPanel Spacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="eyebrow" Text="START HERE" />
+                            <TextBlock FontSize="20" FontWeight="SemiBold" Text="Gom cửa sổ của một dự án thành space đầu tiên" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <UniformGrid x:Name="Steps" Columns="3">
+                            <Border Classes="glass" Margin="0,0,8,0" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="eyebrow" Text="1" />
+                                    <TextBlock FontWeight="SemiBold" Text="Đặt tên dự án" />
+                                    <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" Text="Chọn màu và phím, ví dụ Ctrl+Alt+1." />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="glass" Margin="4,0" Opacity="0.55">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="eyebrow" Text="2" />
+                                    <TextBlock FontWeight="SemiBold" Text="Chọn cửa sổ" />
+                                    <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" Text="VS Code, Unity, Explorer, một cửa sổ Edge… đang mở." />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="glass" Margin="8,0,0,0" Opacity="0.55">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="eyebrow" Text="3" />
+                                    <TextBlock FontWeight="SemiBold" Text="Bấm phím để tập trung" />
+                                    <TextBlock Classes="muted" FontSize="12.5" TextWrapping="Wrap" Text="Ctrl+Alt+0 trả mọi cửa sổ về như cũ." />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding NewSpaceCommand}"
+                                Content="Tạo space đầu tiên" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ================= FOCUS ================= -->
+                <Border Classes="glass" Padding="18,16" Margin="0,22,0,0" IsVisible="{Binding HasFocus}" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
+                    <Grid x:Name="FocusGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" DataContext="{Binding Focused}" x:DataType="s:SpaceCard">
+                        <Border Classes="tile" Background="{Binding Color}" Width="48" Height="48" CornerRadius="12" Margin="0,0,14,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Initial}" FontSize="20" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Classes="eyebrow" Text="ĐANG TẬP TRUNG" FontSize="11" />
+                            <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                       Text="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).FocusLine}" />
+                        </StackPanel>
+                        <Button x:Name="LeaveButton" Grid.Column="2" Classes="ghost" VerticalAlignment="Center" Margin="12,0,0,0"
+                                ToolTip.Tip="Trả mọi cửa sổ về như bình thường (không tắt app nào) · Ctrl+Alt+0" AutomationProperties.Name="Thoát tập trung"
+                                Command="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).LeaveFocusCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="ArrowExit" FontSize="16" />
+                                <TextBlock Text="Thoát tập trung" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+                <Border Classes="glass" Padding="16,12" Margin="0,22,0,0" IsVisible="{Binding NoFocus}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ic:SymbolIcon Symbol="Desktop" FontSize="20" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Text="Đang ở Windows bình thường: mọi cửa sổ đều hiện. Bấm phím của một space để tập trung vào nó." />
+                    </Grid>
+                </Border>
+
+                <!-- ================= SPACES ================= -->
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasSpaces}">
+                    <TextBlock Classes="section" Text="Dự án" />
+                    <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Bottom" Margin="0,0,0,10" Command="{Binding NewSpaceCommand}"
+                            ToolTip.Tip="Tạo space mới" AutomationProperties.Name="Space mới">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="Add" FontSize="16" />
+                            <TextBlock Classes="label" Text="Space mới" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Spaces}" Margin="0,0,-12,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Classes="cards" Columns="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="s:SpaceCard">
+                            <Border Classes="glass lift space" Classes.focused="{Binding IsFocused}" Padding="16,14" Margin="0,0,12,12">
+                                <StackPanel Spacing="12">
+                                    <!-- Head: tile, name and state, count -->
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Border Classes="tile" Background="{Binding Color}" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Initial}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted" FontSize="12.5" Text="{Binding StateLine}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Classes="badge" IsVisible="{Binding HasNotifications}" Margin="8,0,0,0"
+                                                ToolTip.Tip="Thông báo của các cửa sổ trong space">
+                                            <TextBlock Text="{Binding Notifications}" />
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- Its windows -->
+                                    <ItemsControl ItemsSource="{Binding Windows}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="s:WindowRow">
+                                                <Border Background="{DynamicResource HelmGlassHover}" CornerRadius="8" Padding="10,7">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto" Classes.closedwin="{Binding !IsOpen}">
+                                                        <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="15" Margin="0,1,10,0" VerticalAlignment="Top"
+                                                                       Foreground="{DynamicResource HelmSecondaryText}" />
+                                                        <StackPanel Grid.Column="1" Spacing="2">
+                                                            <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RuleLine}" />
+                                                            <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource HelmEyebrow}" TextWrapping="Wrap"
+                                                                       IsVisible="{Binding HasNote}" />
+                                                        </StackPanel>
+                                                        <Panel Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Top">
+                                                            <Border Classes="badge" IsVisible="{Binding HasBadge}">
+                                                                <TextBlock Text="{Binding BadgeText}" />
+                                                            </Border>
+                                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding StateText}" IsVisible="{Binding !IsOpen}" />
+                                                        </Panel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Foot: hotkey, layout, actions -->
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Spacing="4" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <Border Classes="tag" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding HotkeyText}" />
+                                            </Border>
+                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding LayoutLine}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Classes="chip" ToolTip.Tip="Sửa space: tên, phím, cửa sổ, bố cục" AutomationProperties.Name="Sửa space"
+                                                    Command="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).EditCommand}" CommandParameter="{Binding}">
+                                                <ic:SymbolIcon Symbol="Edit" FontSize="16" />
+                                            </Button>
+                                            <Button Classes="pill" IsVisible="{Binding CanFocus}" Content="{Binding ActionText}"
+                                                    ToolTip.Tip="{Binding HotkeyText}"
+                                                    Command="{Binding $parent[UserControl].((s:SpacesViewModel)DataContext).FocusCommand}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- ================= SHOWN IN EVERY SPACE ================= -->
+                <StackPanel IsVisible="{Binding HasSpaces}">
+                    <TextBlock Classes="section" Text="Luôn hiện" Margin="0,16,0,4" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Cửa sổ của các app này không bao giờ bị ẩn, dù đang tập trung vào space nào." />
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Shared}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="s:SharedApp">
+                                    <Button Classes="chip" Margin="0,0,8,8" ToolTip.Tip="Bỏ khỏi Luôn hiện">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="15" />
+                                            <TextBlock Text="{Binding Name}" />
+                                            <ic:SymbolIcon Symbol="Dismiss" FontSize="11" Foreground="{DynamicResource HelmSecondaryText}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="ghost" HorizontalAlignment="Left" ToolTip.Tip="Chọn một app đang mở" AutomationProperties.Name="Thêm app luôn hiện">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Add" FontSize="15" />
+                                <TextBlock Text="Thêm app" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ================= LOOSE WINDOWS ================= -->
+                <StackPanel IsVisible="{Binding HasLoose}">
+                    <TextBlock Classes="section" Text="Chưa thuộc space nào" Margin="0,16,0,4" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Mở lúc không tập trung vào space nào. Kéo cửa sổ thả lên overlay, hoặc chọn space ở đây." />
+                    <ItemsControl ItemsSource="{Binding Loose}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="s:LooseRow">
+                                <Border Classes="glass" Padding="14,8">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource HelmSecondaryText}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding App}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="ghost" Margin="10,0,0,0" ToolTip.Tip="Đưa cửa sổ này vào một space"
+                                                AutomationProperties.Name="Thêm vào space">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="Thêm vào…" />
+                                                <ic:SymbolIcon Symbol="ChevronDown" FontSize="12" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>
