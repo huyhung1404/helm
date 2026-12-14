@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-14T09:28:22.7155452+00:00",
+  "updated": "2026-12-14T09:31:04.6273689+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -63,20 +63,20 @@
     "deploy": {
       "windows": {
         "preview": {
-          "version": "0.1.1",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/deploy-0.1.1-windows.zip",
-          "sha256": "sha256:1b483054608a9f50c5fb67fe7ca76cf1e3d719cf2f8acc71067aec71a3d87e99",
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/deploy-0.1.2-windows.zip",
+          "sha256": "sha256:19b2a55bf423f5b3126ab73687a301da03214ba84b4f74a05b84886fd28b4676",
           "sdk": "1.4",
-          "commit": "c6e19d702faab461d306cfa257ef61eb4a7b2637",
-          "builtAt": "2026-12-14T07:59:55.2575987+00:00"
+          "commit": "539514b0fda234c6367e32dead365c3ae4f407aa",
+          "builtAt": "2026-12-14T09:30:58.8298216+00:00"
         },
         "stable": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/deploy-0.1.0-windows.zip",
-          "sha256": "sha256:39372cebc3fe93b0d49abe10f06b2f3c9f1d7ac801788d6862ca84468496b962",
+          "version": "0.1.2",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/deploy-0.1.2-windows.zip",
+          "sha256": "sha256:19b2a55bf423f5b3126ab73687a301da03214ba84b4f74a05b84886fd28b4676",
           "sdk": "1.4",
-          "commit": "569e8e6f9809af29a212b3d1aa88d897953aefca",
-          "builtAt": "2026-12-10T06:51:52.5263573+00:00"
+          "commit": "539514b0fda234c6367e32dead365c3ae4f407aa",
+          "builtAt": "2026-12-14T09:30:58.8298216+00:00"
         }
       }
     },
