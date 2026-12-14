@@ -13,11 +13,15 @@ using Helm.Modules.Vocab.Ui;
 namespace Helm.Ui.Tests;
 
 /// <summary>The shared Vocabulary page (Helm.Modules.Vocab.UI) with its real view models over the Gallery's in-memory data.</summary>
-public sealed class VocabViewTests : IDisposable
+public sealed class VocabViewTests
 {
     private readonly FakeModule _module = new("vocab", "Vocabulary");
 
-    public void Dispose()
+    /// <summary>
+    /// Closes the sheets an earlier test left open. Done here, not in a Dispose: the headless runner sets up a fresh
+    /// application to dispose a test class, and that set-up sometimes fails on the render loop's thread (CI, 14/12).
+    /// </summary>
+    public VocabViewTests()
     {
         while (Sheet.CloseTopmost()) { }
     }

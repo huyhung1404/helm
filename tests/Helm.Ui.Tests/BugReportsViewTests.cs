@@ -15,9 +15,13 @@ using Helm.Shell.BugReports;
 namespace Helm.Ui.Tests;
 
 /// <summary>The shared Bug reports page and report form (Helm.Shell.UI) with their real view models over in-memory stores.</summary>
-public sealed class BugReportsViewTests : IDisposable
+public sealed class BugReportsViewTests
 {
-    public void Dispose()
+    /// <summary>
+    /// Closes the sheets an earlier test left open. Done here, not in a Dispose: the headless runner sets up a fresh
+    /// application to dispose a test class, and that set-up sometimes fails on the render loop's thread (CI, 14/12).
+    /// </summary>
+    public BugReportsViewTests()
     {
         while (Sheet.CloseTopmost()) { }
     }

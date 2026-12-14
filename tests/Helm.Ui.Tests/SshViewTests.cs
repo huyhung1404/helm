@@ -11,11 +11,15 @@ using Helm.Modules.Ssh.Ui;
 namespace Helm.Ui.Tests;
 
 /// <summary>The shared SSH page (Helm.Modules.Ssh.UI) with its real view model over the Gallery's fake servers (nothing connects).</summary>
-public sealed class SshViewTests : IDisposable
+public sealed class SshViewTests
 {
     private readonly FakeModule _module = new("ssh", "SSH");
 
-    public void Dispose()
+    /// <summary>
+    /// Closes the sheets an earlier test left open. Done here, not in a Dispose: the headless runner sets up a fresh
+    /// application to dispose a test class, and that set-up sometimes fails on the render loop's thread (CI, 14/12).
+    /// </summary>
+    public SshViewTests()
     {
         while (Sheet.CloseTopmost()) { }
     }

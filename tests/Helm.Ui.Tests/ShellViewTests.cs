@@ -12,9 +12,13 @@ using Helm.Shell.Views;
 namespace Helm.Ui.Tests;
 
 /// <summary>The shared shell (Helm.Shell.UI ShellView: menu, tabs, search, title bar) around the Gallery's made-up Helm.</summary>
-public sealed class ShellViewTests : IDisposable
+public sealed class ShellViewTests
 {
-    public void Dispose()
+    /// <summary>
+    /// Closes the sheets an earlier test left open. Done here, not in a Dispose: the headless runner sets up a fresh
+    /// application to dispose a test class, and that set-up sometimes fails on the render loop's thread (CI, 14/12).
+    /// </summary>
+    public ShellViewTests()
     {
         while (Sheet.CloseTopmost()) { }
     }
