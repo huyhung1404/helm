@@ -202,9 +202,11 @@ public sealed class FlowViewTests(ITestOutputHelper output)
         var worst = frames[^1];
         output.WriteLine($"1,000 nodes: open {open.TotalMilliseconds:0} ms; {frames.Count} frames scrolling, median {median:0.0} ms, worst {worst:0.0} ms");
 
-        // Headless rendering on a CI runner is slow; these bounds catch a control per node, not a few milliseconds.
-        Assert.True(open < TimeSpan.FromSeconds(3), $"open took {open.TotalMilliseconds:0} ms");
-        Assert.True(median < 60, $"median frame {median:0.0} ms");
+        // Headless rendering on a CI runner is slow, and slower still while the other test projects run beside it (the
+        // first open also loads and compiles the view): these bounds catch a control per node (tens of times slower),
+        // not a busy machine. The count of drawn controls above is the real check.
+        Assert.True(open < TimeSpan.FromSeconds(10), $"open took {open.TotalMilliseconds:0} ms");
+        Assert.True(median < 150, $"median frame {median:0.0} ms");
         window.Close();
     }
 }
