@@ -57,6 +57,9 @@ public sealed partial class VaultCardViewModel(VaultEntry entry, IVaultPlatform 
 
     public string Uid { get; } = entry.Uid;
 
+    /// <summary>The item this card shows; the list keeps the card while the item is unchanged.</summary>
+    internal VaultEntry Entry => entry;
+
     public VaultItemKind Kind => _item.Kind;
 
     public VaultItemType Type => TypeOf(_item.Kind);
@@ -138,10 +141,18 @@ public sealed partial class VaultCardViewModel(VaultEntry entry, IVaultPlatform 
     public bool HasTotp => _totp is not null;
 
     /// <summary>Called every second while the list is shown.</summary>
+    private long _totpCounter = -1;
+
     internal void Tick(DateTimeOffset now)
     {
         if (_totp is null) return;
-        TotpCode = Totp.Group(_totp.Code(now));
+        // The code changes once a period: work it out (an HMAC) only then, not at every tick.
+        var counter = now.ToUnixTimeSeconds() / _totp.Period;
+        if (counter != _totpCounter)
+        {
+            _totpCounter = counter;
+            TotpCode = Totp.Group(_totp.Code(counter));
+        }
         TotpSecondsLeft = _totp.SecondsLeft(now);
         TotpProgress = 100.0 * TotpSecondsLeft / _totp.Period;
     }

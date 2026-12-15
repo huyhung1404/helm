@@ -47,6 +47,9 @@ public static class Sheet
     /// <summary>Below this screen width a sheet comes from the bottom (a phone).</summary>
     public const double PhoneBelow = 720;
 
+    /// <summary>Below this screen height (and wider than a phone: a phone sideways) a card takes nearly all the height.</summary>
+    public const double ShortBelow = 560;
+
     private static (Control Screen, TopLevel Top)? Find(Control anchor)
     {
         if (TopLevel.GetTopLevel(anchor) is not { } top) return null;
@@ -107,12 +110,14 @@ public static class Sheet
         var at = screen.TranslatePoint(default, top) ?? default;
         var size = screen.Bounds.Size;
         var phone = size.Width < PhoneBelow;
+        // A short screen (a phone held sideways): the card uses nearly all the height, or a form shows two fields.
+        var shortScreen = !phone && size.Height < ShortBelow;
         var handle = new SheetHandle { CanClose = canClose };
 
         var card = new Border
         {
             Classes = { "sheet" },
-            Padding = phone ? new Thickness(18, 10, 18, 24) : new Thickness(22),
+            Padding = phone ? new Thickness(18, 10, 18, 24) : shortScreen ? new Thickness(18, 12) : new Thickness(22),
             Width = phone ? double.NaN : width,
             VerticalAlignment = phone ? VerticalAlignment.Bottom : VerticalAlignment.Center,
             HorizontalAlignment = phone ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
@@ -122,7 +127,7 @@ public static class Sheet
                 Children =
                 {
                     phone ? new Border { Width = 36, Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Center, Background = new SolidColorBrush(Colors.Gray, 0.5) } : new Panel { Height = 0 },
-                    Scroller(body, size.Height - 96),
+                    Scroller(body, size.Height - (shortScreen ? 56 : 96)),
                 },
             },
         };

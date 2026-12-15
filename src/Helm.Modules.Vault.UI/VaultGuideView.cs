@@ -79,6 +79,8 @@ public sealed class VaultGuideView : UserControl
             _ => new Thickness(0, 16, 0, 6),
         });
         text.FontSize = heading.Level switch { 1 => 24, 2 => 19, _ => 16 };
+        // Body text has a fixed line height (21); a heading's is its own, or a 24 px heading loses its top (and its accents).
+        text.LineHeight = double.NaN;
         text.FontWeight = FontWeight.SemiBold;
         _anchors[heading.Anchor] = text;
         return text;

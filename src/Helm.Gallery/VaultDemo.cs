@@ -25,6 +25,8 @@ internal enum VaultStage
     Items,
     /// <summary>Unlocked, nothing saved yet.</summary>
     Empty,
+    /// <summary>Unlocked, 500 items (for timing the list and search).</summary>
+    Many,
 }
 
 /// <summary>What auto-type's picker (Windows) shows in a Gallery entry.</summary>
@@ -81,6 +83,7 @@ internal static class VaultDemo
             return;
         }
         if (stage != VaultStage.Empty) Seed(store);
+        if (stage == VaultStage.Many) SeedMany(store, 500);
         if (stage != VaultStage.Locked) return;
         session.Lock("demo");
         // The lock screen forgets what was typed when it appears: type it in after.
@@ -144,6 +147,26 @@ internal static class VaultDemo
             Fields = [F("Username", "hungnh", VaultFieldKind.Username), F("Password", "forum-demo-pass-5", VaultFieldKind.Password)],
         });
         store.MoveToTrash(trashed);
+    }
+
+    /// <summary>Many pretend logins and notes (a big vault), some with one-time codes and tags.</summary>
+    public static void SeedMany(VaultStore store, int count)
+    {
+        string[] sites = ["Shop", "Bank", "Forum", "Cloud", "Game", "Mail", "News", "Travel", "Studio", "School"];
+        for (var i = 0; i < count; i++)
+        {
+            var site = $"{sites[i % sites.Length]} {i:000}";
+            var item = i % 7 == 6
+                ? VaultItem.New(VaultItemKind.Note, site + " notes") with { Notes = $"Line one of {site}\nLine two" }
+                : VaultItem.New(VaultItemKind.Login, site) with
+                {
+                    Fields = i % 5 == 0
+                        ? [new("Username", $"user{i}@example.com", VaultFieldKind.Username), new("Password", $"demo-pass-{i}", VaultFieldKind.Password), new("2FA", "JBSWY3DPEHPK3PXP", VaultFieldKind.Totp)]
+                        : [new("Username", $"user{i}@example.com", VaultFieldKind.Username), new("Password", $"demo-pass-{i}", VaultFieldKind.Password)],
+                    Tags = i % 3 == 0 ? ["work"] : [],
+                };
+            store.Add(item);
+        }
     }
 
     /// <summary>Auto-type's picker over pretend logins, as it floats over the app to type into.</summary>

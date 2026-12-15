@@ -35,6 +35,7 @@ public sealed partial class VaultAppViewModel : ObservableObject
     private readonly IUiDispatcher _ui;
     // Kept so the timer is not collected; the view model lives as long as the app.
     private readonly Timer _totpTimer;
+    private int _refreshQueued;
     private readonly ILogger _logger;
 
     [ObservableProperty] private VaultScreen _screen;
@@ -88,10 +89,17 @@ public sealed partial class VaultAppViewModel : ObservableObject
 
         session.PropertyChanged += OnSessionChanged;
         session.Locking += (_, _) => _ui.Post(Items.Clear);
-        store.Changed += (_, _) => _ui.Post(() =>
+        // A restore or a big sync changes hundreds of records one by one: one refresh for all the changes waiting,
+        // not one per record (each reads the whole vault).
+        store.Changed += (_, _) =>
         {
-            if (Screen == VaultScreen.Items) Items.Refresh();
-        });
+            if (Interlocked.Exchange(ref _refreshQueued, 1) == 1) return;
+            _ui.Post(() =>
+            {
+                Volatile.Write(ref _refreshQueued, 0);
+                if (Screen == VaultScreen.Items) Items.Refresh();
+            });
+        };
         engine.StatusChanged += (_, _) => _ui.Post(RaiseWarnings);
         backup.Completed += (_, _) => _ui.Post(RaiseWarnings);
         UpdateScreen();

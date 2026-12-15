@@ -22,6 +22,9 @@ public sealed record VaultEntry(
     public override string ToString() => $"VaultEntry({Uid})";
 }
 
+/// <summary>What the list shows, read at once (<see cref="VaultStore.Snapshot"/>).</summary>
+public sealed record VaultSnapshot(IReadOnlyList<VaultEntry> Items, IReadOnlyList<VaultEntry> Trash, int UnreadableCount);
+
 /// <summary>A record that does not open with this vault's key: shown as a problem, never dropped or overwritten.</summary>
 public sealed record VaultUnreadable(string RecordId, string Uid, string Reason);
 
@@ -75,6 +78,19 @@ public sealed class VaultStore : IDisposable
     public IReadOnlyList<VaultEntry> Trash() => Entries().Where(e => e.Trashed).OrderByDescending(e => e.TrashedAt).ToList();
 
     public VaultEntry? Get(string uid) => Entries().FirstOrDefault(e => e.Uid == uid);
+
+    /// <summary>
+    /// Live items (by title), trashed items (most recently trashed first) and how many records cannot be opened, read in
+    /// one pass over the collection: what the list needs after a change, for the price of one read instead of three.
+    /// </summary>
+    public VaultSnapshot Snapshot()
+    {
+        var entries = Entries(out var unreadable);
+        return new VaultSnapshot(
+            entries.Where(e => !e.Trashed).ToList(),
+            entries.Where(e => e.Trashed).OrderByDescending(e => e.TrashedAt).ToList(),
+            unreadable);
+    }
 
     /// <summary>Records of this vault that cannot be opened, and records of other vaults (to merge).</summary>
     public IReadOnlyList<VaultUnreadable> Unreadable()
@@ -259,17 +275,23 @@ public sealed class VaultStore : IDisposable
         _session.Touch();
     }
 
-    private List<VaultEntry> Entries()
+    private List<VaultEntry> Entries() => Entries(out _);
+
+    /// <param name="unreadable">Records that do not open: of another vault, or failing to decrypt (as <see cref="Unreadable"/> counts them).</param>
+    private List<VaultEntry> Entries(out int unreadable)
     {
         var key = _session.Key;
         var vaultId = _session.VaultId;
         var entries = new List<VaultEntry>();
-        foreach (var group in _records.All().Where(r => r.Value.Vault == vaultId).GroupBy(r => r.Value.Uid))
+        var all = _records.All();
+        var failed = all.Count(r => r.Value.Vault != vaultId);
+        foreach (var group in all.Where(r => r.Value.Vault == vaultId).GroupBy(r => r.Value.Uid))
         {
             var opened = group
                 .Select(r => (Record: r, Item: TryOpen(key, r.Id, r.Value, out var item, out _) ? item : null))
-                .Where(v => v.Item is not null)
                 .ToList();
+            failed += opened.Count(v => v.Item is null);
+            opened.RemoveAll(v => v.Item is null);
             if (opened.Count == 0) continue;
             var primary = opened.FirstOrDefault(v => v.Record.Id == group.Key);
             if (primary.Item is null) primary = opened.OrderBy(v => v.Record.UpdatedAt).First();
@@ -279,6 +301,7 @@ public sealed class VaultStore : IDisposable
             entries.Add(new VaultEntry(group.Key, primary.Item!, value.Trashed,
                 value.TrashedAtMs is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : null, primary.Record.UpdatedAt, conflicts, primary.Record.Id));
         }
+        unreadable = failed;
         return entries.OrderBy(e => e.Item.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(e => e.Uid, StringComparer.Ordinal).ToList();
     }
 

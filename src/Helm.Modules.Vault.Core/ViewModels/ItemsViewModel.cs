@@ -79,6 +79,10 @@ public sealed partial class ItemsViewModel : ObservableObject
     private readonly IVaultPlatform _platform;
     private bool _refreshing;
     private bool _quietSection;
+    // What was last read from the store; typing and switching sections filter this, they do not read again.
+    private VaultSnapshot? _data;
+    // Every card made since the last read, shown or filtered out, so typing and clearing a search reuse them.
+    private readonly Dictionary<string, VaultCardViewModel> _cardCache = new(StringComparer.Ordinal);
 
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private VaultSection _section;
@@ -161,7 +165,7 @@ public sealed partial class ItemsViewModel : ObservableObject
         if (oldValue is not null) oldValue.IsSelected = false;
         newValue.IsSelected = true;
         OnPropertyChanged(nameof(IsTrash));
-        if (!_quietSection) Refresh();
+        if (!_quietSection) Apply();
     }
 
     /// <summary>Changes the section from inside <see cref="Refresh"/> (no second refresh).</summary>
@@ -178,14 +182,14 @@ public sealed partial class ItemsViewModel : ObservableObject
         }
     }
 
-    partial void OnSearchChanged(string value) => Refresh();
+    partial void OnSearchChanged(string value) => Apply();
 
     partial void OnSelectedCardChanged(VaultCardViewModel? oldValue, VaultCardViewModel? newValue)
     {
         if (oldValue is not null) oldValue.IsSelected = false;
         if (newValue is not null) newValue.IsSelected = true;
         if (_refreshing) return;
-        Detail = newValue is null ? null : DetailFor(newValue.Uid);
+        Detail = newValue is null ? null : DetailFor(newValue.Entry);
         _session.Touch();
     }
 
@@ -203,43 +207,104 @@ public sealed partial class ItemsViewModel : ObservableObject
             Editor = null;
     }
 
-    /// <summary>Rebuilds the list and the counts from the store (after a save here or a sync), keeping the selection.</summary>
+    /// <summary>
+    /// Reads the vault again (after a save here, a sync, an unlock) and rebuilds the counts and the list, keeping the
+    /// selection. One read of the store; cards and the open item that did not change are kept as they are.
+    /// </summary>
     public void Refresh()
     {
+        if (!Reload()) return;
+        Apply();
+    }
+
+    /// <summary>Reads the store once into <see cref="_data"/> and updates the sections; false (and cleared) when locked.</summary>
+    private bool Reload()
+    {
+        if (_session.State != VaultState.Unlocked)
+        {
+            Clear();
+            return false;
+        }
+        _data = _store.Snapshot();
+        var live = _data.Items.Concat(_data.Trash).Select(e => e.Uid).ToHashSet(StringComparer.Ordinal);
+        foreach (var uid in _cardCache.Keys.Where(k => !live.Contains(k)).ToList()) _cardCache.Remove(uid);
+        RefreshSections(_data.Items, _data.Trash);
+        UnreadableCount = _data.UnreadableCount;
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the cards of the current section that match the search, from what was last read (typing and switching
+    /// sections read nothing). Cards are reused, moved and added in place, so the list does not rebuild.
+    /// </summary>
+    private void Apply()
+    {
+        if (_data is null)
+        {
+            Refresh();
+            return;
+        }
         if (_session.State != VaultState.Unlocked)
         {
             Clear();
             return;
         }
-        var items = _store.Items();
-        var trash = _store.Trash();
-        RefreshSections(items, trash);
-
         var query = Search.Trim();
         var selected = SelectedCard?.Uid;
+        var source = IsTrash ? _data.Trash : _data.Items.Where(e => Section.Contains(e.Item));
+        var wanted = source.Where(e => Matches(e, query)).OrderBy(e => Title(e), StringComparer.CurrentCultureIgnoreCase).ToList();
         _refreshing = true;
         try
         {
-            Cards.Clear();
-            var entries = IsTrash ? trash : items.Where(e => Section.Contains(e.Item));
-            foreach (var entry in entries.Where(e => Matches(e, query)).OrderBy(e => Title(e), StringComparer.CurrentCultureIgnoreCase))
-                Cards.Add(new VaultCardViewModel(entry, _platform, _session));
+            SyncCards(wanted);
             SelectedCard = selected is null ? null : Cards.FirstOrDefault(c => c.Uid == selected);
         }
         finally
         {
             _refreshing = false;
         }
-        UnreadableCount = _store.Unreadable().Count;
 
         if (SelectedCard is null && AutoSelectFirst) SelectedCard = Cards.FirstOrDefault(); // its detail opens
-        else if (SelectedCard is { } card) Detail = DetailFor(card.Uid); // what changed shows (e.g. a sync)
+        else if (SelectedCard is { } card)
+        {
+            // What changed shows (e.g. a sync); an unchanged item keeps its detail (and what was revealed in it).
+            if (Detail is not { IsEditing: false, Entry: { } shown } || !SameEntry(shown, card.Entry)) Detail = DetailFor(card.Entry);
+        }
         else Detail = null;
         TickTotp(DateTimeOffset.UtcNow);
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(CanSearchEverywhere));
     }
+
+    /// <summary>Makes <see cref="Cards"/> show <paramref name="wanted"/> in order, keeping each card whose item did not change.</summary>
+    private void SyncCards(List<VaultEntry> wanted)
+    {
+        var cards = new List<VaultCardViewModel>(wanted.Count);
+        foreach (var entry in wanted)
+        {
+            if (!_cardCache.TryGetValue(entry.Uid, out var card) || !SameEntry(card.Entry, entry))
+                _cardCache[entry.Uid] = card = new VaultCardViewModel(entry, _platform, _session);
+            cards.Add(card);
+        }
+
+        var keep = new HashSet<VaultCardViewModel>(cards);
+        for (var i = Cards.Count - 1; i >= 0; i--)
+            if (!keep.Contains(Cards[i])) Cards.RemoveAt(i);
+        for (var i = 0; i < cards.Count; i++)
+        {
+            if (i < Cards.Count && ReferenceEquals(Cards[i], cards[i])) continue;
+            var at = Cards.IndexOf(cards[i]);
+            if (at >= 0) Cards.Move(at, i);
+            else Cards.Insert(i, cards[i]);
+        }
+    }
+
+    /// <summary>The same version of an item: nothing a card or the detail shows can differ.</summary>
+    private static bool SameEntry(VaultEntry a, VaultEntry b) =>
+        a.Uid == b.Uid && a.RecordId == b.RecordId && ReferenceEquals(a.Item, b.Item) && a.Trashed == b.Trashed
+        && a.TrashedAt == b.TrashedAt && a.UpdatedAt == b.UpdatedAt && a.Conflicts.Count == b.Conflicts.Count
+        && a.Conflicts.Zip(b.Conflicts).All(p => p.First.RecordId == p.Second.RecordId && ReferenceEquals(p.First.Item, p.Second.Item));
 
     private void RefreshSections(IReadOnlyList<VaultEntry> items, IReadOnlyList<VaultEntry> trash)
     {
@@ -272,6 +337,8 @@ public sealed partial class ItemsViewModel : ObservableObject
     /// <summary>Drops everything decrypted (the vault locked), the editor too.</summary>
     public void Clear()
     {
+        _data = null;
+        _cardCache.Clear();
         _refreshing = true;
         try
         {
@@ -292,7 +359,7 @@ public sealed partial class ItemsViewModel : ObservableObject
     /// <summary>Hides every secret shown with "Show" (the open item and the editor): the page was left or hidden.</summary>
     public void HideRevealed()
     {
-        foreach (var card in Cards) card.IsRevealed = false;
+        foreach (var card in _cardCache.Values) card.IsRevealed = false; // the ones filtered out too
         foreach (var detail in new[] { Detail, Editor })
             if (detail is not null)
                 foreach (var field in detail.Fields) field.IsRevealed = false;
@@ -332,7 +399,7 @@ public sealed partial class ItemsViewModel : ObservableObject
     private void Open(VaultCardViewModel? card)
     {
         if (card is null) return;
-        if (ReferenceEquals(card, SelectedCard)) Detail ??= DetailFor(card.Uid);
+        if (ReferenceEquals(card, SelectedCard)) Detail ??= DetailFor(card.Entry);
         else SelectedCard = card;
     }
 
@@ -372,9 +439,9 @@ public sealed partial class ItemsViewModel : ObservableObject
         }
     }
 
-    /// <summary>The detail of an existing item; null when it is gone (e.g. deleted on another device).</summary>
-    private ItemDetailViewModel? DetailFor(string uid) =>
-        _store.Get(uid) is { } entry ? new ItemDetailViewModel(_store, _files, _session, _platform, entry, entry.Item.Kind, OnDetailChanged, EditItem, ToggleFavorite) : null;
+    /// <summary>The detail of an item as the list last read it.</summary>
+    private ItemDetailViewModel DetailFor(VaultEntry entry) =>
+        new(_store, _files, _session, _platform, entry, entry.Item.Kind, OnDetailChanged, EditItem, ToggleFavorite);
 
     /// <summary>The editor saved (uid) or was cancelled (null): it closes, and a saved item is selected where it now is.</summary>
     private void OnEditorSaved(string? uid)
@@ -398,9 +465,10 @@ public sealed partial class ItemsViewModel : ObservableObject
     /// <summary>Selects an item, moving to a section that shows it when the current one does not.</summary>
     private void ShowItem(string uid)
     {
-        if (_store.Get(uid) is not { } entry)
+        if (!Reload()) return;
+        if (_data!.Items.Concat(_data.Trash).FirstOrDefault(e => e.Uid == uid) is not { } entry)
         {
-            Refresh();
+            Apply();
             return;
         }
         var wanted = entry.Trashed ? TrashSection : Section.Kind != VaultSectionKind.Trash && Section.Contains(entry.Item) ? Section : Sections[0];
@@ -414,8 +482,8 @@ public sealed partial class ItemsViewModel : ObservableObject
         {
             _refreshing = false;
         }
-        if (!ReferenceEquals(wanted, Section)) Section = wanted; // refreshes
-        else Refresh();
+        if (!ReferenceEquals(wanted, Section)) Section = wanted; // shows it
+        else Apply();
         SelectedCard = Cards.FirstOrDefault(c => c.Uid == uid);
     }
 
