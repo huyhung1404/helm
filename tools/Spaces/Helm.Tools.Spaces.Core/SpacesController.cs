@@ -350,7 +350,14 @@ public sealed class SpacesController
 
     private void Assign(WindowInfo w, bool byRuleOnly)
     {
-        if (w.ProcessId == _ownProcess || _members.ContainsKey(w.Handle) || _directory.IsShared(w.Exe)) return;
+        if (w.ProcessId == _ownProcess || _directory.IsShared(w.Exe)) return;
+        if (_members.TryGetValue(w.Handle, out var known))
+        {
+            // A member from before (kept across a restart, or from a Spaces that did not remember launches yet): learn
+            // how it opens, once per window, so the space can open it again after it is closed.
+            if (_learned.Add(w.Handle) && SpaceById(known)?.Windows.FirstOrDefault(r => WindowRules.Matches(r, w)) is { } rule) Remember(rule, w);
+            return;
+        }
         var byRule = _directory.Spaces.FirstOrDefault(s => s.Windows.Any(r => WindowRules.Matches(r, w)));
         if (byRule is not null)
         {
@@ -433,6 +440,20 @@ public sealed class SpacesController
     /// <summary>Apps whose notifications are off because of Spaces.</summary>
     public IReadOnlyList<string> MutedApps => _state.Muted.Select(m => m.App).ToList();
 
+    /// <summary>Members asked once how they open (<see cref="Assign"/>).</summary>
+    private readonly HashSet<nint> _learned = [];
+
+    /// <summary>Launches found from a rule alone this session (null: none), so the page does not look again on every refresh.</summary>
+    private readonly Dictionary<string, LaunchCommand?> _fromRule = [];
+
+    /// <summary>How a closed window of the space opens: as it was seen opened on this PC, else from its rule alone.</summary>
+    private LaunchCommand? LaunchOf(WindowRule rule)
+    {
+        if (_state.Launches.TryGetValue(rule.Id, out var seen)) return seen;
+        if (!_fromRule.TryGetValue(rule.Id, out var guessed)) _fromRule[rule.Id] = guessed = _desktop.LaunchFor(rule, null);
+        return guessed;
+    }
+
     /// <summary>Windows placed since the focus began (a window renamed later is not moved again).</summary>
     private readonly HashSet<nint> _placed = [];
 
@@ -486,7 +507,7 @@ public sealed class SpacesController
         var openBrowsers = open.Select(w => _state.BrowserRules.GetValueOrDefault(w.Handle)).OfType<string>().ToHashSet();
         return space.Windows.Where(r => r.Kind == AppKind.Browser
                 ? !openBrowsers.Contains(r.Id) && _directory.TabsOf(spaceId, r.Id).Count > 0
-                : _state.Launches.ContainsKey(r.Id) && !open.Any(w => WindowRules.Matches(r, w)))
+                : !open.Any(w => WindowRules.Matches(r, w)) && LaunchOf(r) is not null)
             .ToList();
     }
 
@@ -507,7 +528,7 @@ public sealed class SpacesController
                 _pendingBrowsers.Enqueue((rule.Id, spaceId, DateTimeOffset.Now + PendingBrowserFor));
                 started++;
             }
-            else if (_desktop.Launch(_state.Launches[rule.Id])) started++;
+            else if (LaunchOf(rule) is { } launch && _desktop.Launch(launch)) started++;
         }
         return started;
     }

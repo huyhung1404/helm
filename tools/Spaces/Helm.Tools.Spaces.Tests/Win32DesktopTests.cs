@@ -26,7 +26,7 @@ public sealed class Win32DesktopTests(ITestOutputHelper output)
         public Placement? PlacementOf(nint handle) => real.PlacementOf(Check(handle));
         public void Place(nint handle, Placement placement) => real.Place(Check(handle), placement);
         public string Screens() => real.Screens();
-        public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => null;
+        public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo? window) => null;
         public bool Launch(LaunchCommand command) => false;
         public void Close(nint handle) => real.Close(Check(handle));
         public IReadOnlyList<string> ProjectFolders(LaunchCommand command) => [];

@@ -50,8 +50,11 @@ public interface IDesktop
     /// <summary>This PC's screens now, as a key ("0,0,2560,1440@144;2560,0,1920,1080@96"): a layout is kept per key.</summary>
     string Screens();
 
-    /// <summary>How to open this window again on this PC (VS Code's folder, Unity's project…); null when it cannot be.</summary>
-    LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window);
+    /// <summary>
+    /// How to open this window again on this PC (VS Code's folder, Unity's project…); null when it cannot be. Without a
+    /// window (it is closed and was never seen open here) from the rule alone: the app where it is usually installed.
+    /// </summary>
+    LaunchCommand? LaunchFor(WindowRule rule, WindowInfo? window);
 
     /// <summary>Starts a program as the user (never as administrator); false when it could not start.</summary>
     bool Launch(LaunchCommand command);

@@ -92,7 +92,11 @@ public sealed class FakeDesktop : IDesktop
     public string Screens() => ScreenKey;
 
     /// <summary>Opens again what has a key in its title: "<exe> <key>".</summary>
-    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => WindowRules.KeyOf(window) is { } key ? new(window.Exe, key) : null;
+    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo? window) =>
+        window is null ? RuleLaunches.GetValueOrDefault(rule.Match) : WindowRules.KeyOf(window) is { } key ? new(window.Exe, key) : null;
+
+    /// <summary>What the rule alone opens (a window never seen open on this PC), by the rule's match.</summary>
+    public Dictionary<string, LaunchCommand> RuleLaunches { get; } = [];
 
     public bool Launch(LaunchCommand command)
     {

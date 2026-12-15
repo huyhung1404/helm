@@ -113,7 +113,7 @@ internal sealed class Win32Desktop : IDesktop
         return string.Join(';', screens.Order(StringComparer.Ordinal));
     }
 
-    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo window) => Relaunch.For(rule, window);
+    public LaunchCommand? LaunchFor(WindowRule rule, WindowInfo? window) => Relaunch.For(rule, window);
 
     public bool Launch(LaunchCommand command)
     {

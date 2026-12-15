@@ -338,6 +338,35 @@ public sealed class SpacesControllerTests
     }
 
     [Fact]
+    public void A_member_kept_from_before_learns_how_it_opens_and_opens_again_once_closed()
+    {
+        // A Spaces without launches put the window in the space and saved it (0.1.0); this one starts with that state.
+        _dir.Add("a", 1, Code("A"));
+        var code = _desktop.Open("Code.exe", "x - A - Visual Studio Code");
+        var w = _desktop.Find(code)!;
+        var c = Start(new SpacesLocalState { Members = [new Membership(code, w.Info.ProcessId, "a")] });
+        Assert.Equal("a", c.SpaceOf(code));
+
+        _desktop.Close(code);
+        c.WindowGone(code);
+        Assert.Single(c.Reopenable("a"));
+        Assert.Equal(1, c.Reopen("a"));
+    }
+
+    [Fact]
+    public void A_window_never_seen_open_here_opens_from_its_rule()
+    {
+        _dir.Add("a", 1, Code("GameStudio (Workspace)"));
+        var c = Start();
+        Assert.Empty(c.Reopenable("a")); // nothing knows how to open it
+
+        _desktop.RuleLaunches["GameStudio (Workspace)"] = new LaunchCommand("Code.exe", "GameStudio.code-workspace");
+        var c2 = Start();
+        c2.Focus("a"); // a space with nothing open opens its windows
+        Assert.Equal(new LaunchCommand("Code.exe", "GameStudio.code-workspace"), Assert.Single(_desktop.Launched));
+    }
+
+    [Fact]
     public void Close_all_closes_the_space_windows_only_after_saving_their_layout()
     {
         _dir.Add("a", 1, Code("A"));

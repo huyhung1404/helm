@@ -9,31 +9,56 @@ namespace Helm.Tools.Spaces;
 /// </summary>
 internal static partial class Relaunch
 {
-    public static LaunchCommand? For(WindowRule rule, WindowInfo window)
+    public static LaunchCommand? For(WindowRule rule, WindowInfo? window)
     {
+        var exe = window is null ? "" : Native.ExePathOf(window.ProcessId);
         switch (rule.Kind)
         {
             case AppKind.Browser:
-            {
-                var exe = Native.ExePathOf(window.ProcessId);
                 return exe.Length > 0 ? new LaunchCommand(exe, "") : null;
-            }
             case AppKind.Explorer:
                 return Directory.Exists(rule.Match) ? new LaunchCommand("explorer.exe", Quote(rule.Match)) : null;
             case AppKind.VsCode:
             {
-                var exe = Native.ExePathOf(window.ProcessId);
+                if (exe.Length == 0) exe = InstalledVsCode() ?? "";
                 return exe.Length > 0 && VsCodePath(Path.GetFileNameWithoutExtension(exe), rule.Match) is { } path
                     ? new LaunchCommand(exe, Quote(path)) : null;
             }
             case AppKind.Unity:
             {
-                var exe = Native.ExePathOf(window.ProcessId);
-                var project = ProjectFromCommandLine(CommandLineOf(window.ProcessId)) ?? UnityHubProject(rule.Match);
+                var project = (window is null ? null : ProjectFromCommandLine(CommandLineOf(window.ProcessId))) ?? UnityHubProject(rule.Match);
+                if (exe.Length == 0 && project is not null) exe = UnityEditorFor(project) ?? "";
                 return exe.Length > 0 && project is not null ? new LaunchCommand(exe, "-projectPath " + Quote(project)) : null;
             }
             default:
                 return null;
+        }
+    }
+
+    /// <summary>VS Code where its installers put it (per user, then for everyone).</summary>
+    private static string? InstalledVsCode() =>
+        new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Microsoft VS Code", "Code.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft VS Code", "Code.exe"),
+        }.FirstOrDefault(File.Exists);
+
+    /// <summary>The Unity editor a project was last opened with (ProjectSettings/ProjectVersion.txt), where Unity Hub installs it.</summary>
+    private static string? UnityEditorFor(string project)
+    {
+        try
+        {
+            var file = Path.Combine(project, "ProjectSettings", "ProjectVersion.txt");
+            if (!File.Exists(file)) return null;
+            var version = File.ReadLines(file).Select(l => l.Trim())
+                .FirstOrDefault(l => l.StartsWith("m_EditorVersion:", StringComparison.Ordinal))?["m_EditorVersion:".Length..].Trim();
+            if (string.IsNullOrEmpty(version)) return null;
+            var editor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Unity", "Hub", "Editor", version, "Editor", "Unity.exe");
+            return File.Exists(editor) ? editor : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
