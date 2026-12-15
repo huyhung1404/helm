@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-15T03:31:23.1520357+00:00",
+  "updated": "2026-12-15T04:03:29.9998004+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -83,20 +83,20 @@
     "spaces": {
       "windows": {
         "preview": {
-          "version": "0.1.4",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/spaces-0.1.4-windows.zip",
-          "sha256": "sha256:ddcca2c40db1a4c7a26ff7cc7b028e6030165350d6b9124fab3b3e22754774cd",
+          "version": "0.1.5",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/spaces-0.1.5-windows.zip",
+          "sha256": "sha256:b0e16cf151b2216e43a24ec6ace4574578f9841d3b1a7a2aa7c25dc07cc6cacf",
           "sdk": "1.4",
-          "commit": "587ff7d564da46370ddf109079290abcb498e2ba",
-          "builtAt": "2026-12-15T03:31:17.7235708+00:00"
+          "commit": "f690ab925e4bc350053599ec156601a9b728f962",
+          "builtAt": "2026-12-15T04:03:23.4915079+00:00"
         },
         "stable": {
-          "version": "0.1.4",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/spaces-0.1.4-windows.zip",
-          "sha256": "sha256:ddcca2c40db1a4c7a26ff7cc7b028e6030165350d6b9124fab3b3e22754774cd",
+          "version": "0.1.5",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/spaces-0.1.5-windows.zip",
+          "sha256": "sha256:b0e16cf151b2216e43a24ec6ace4574578f9841d3b1a7a2aa7c25dc07cc6cacf",
           "sdk": "1.4",
-          "commit": "587ff7d564da46370ddf109079290abcb498e2ba",
-          "builtAt": "2026-12-15T03:31:17.7235708+00:00"
+          "commit": "f690ab925e4bc350053599ec156601a9b728f962",
+          "builtAt": "2026-12-15T04:03:23.4915079+00:00"
         }
       }
     }
