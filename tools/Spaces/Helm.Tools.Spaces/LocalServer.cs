@@ -124,7 +124,9 @@ internal sealed class LocalServer : IAsyncDisposable
                 return (200, "{}", null);
             case ("OPTIONS", _) when fromExtension:
                 return (204, "", origin);
-            case ("GET", "/helm/spaces/ping") when fromExtension:
+            // An extension's GET carries no Origin (its host permission makes it same-origin): the ping answers anyone,
+            // it only says that Spaces listens here. What the extension sends (POST) still needs the extension's origin.
+            case ("GET", "/helm/spaces/ping") when origin is null || fromExtension:
                 return (200, "\"helm-spaces\"", origin);
             case ("POST", "/helm/spaces/browser") when fromExtension:
                 Parse(r.Body, _onBrowser);

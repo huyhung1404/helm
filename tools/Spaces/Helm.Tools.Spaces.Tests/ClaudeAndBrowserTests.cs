@@ -81,6 +81,18 @@ public sealed class ClaudeAndBrowserTests
         Assert.Equal(HttpStatusCode.OK, await Post("/helm/spaces/browser", origin: "chrome-extension://abcdef"));
         Assert.Single(hooks);
         Assert.Single(tabs);
+
+        // The extension finds Helm with a GET that carries no Origin (Edge 159, seen 15/12): the ping must answer it.
+        async Task<HttpStatusCode> Ping(string? origin)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/helm/spaces/ping");
+            if (origin is not null) request.Headers.Add("Origin", origin);
+            using var response = await http.SendAsync(request, ct);
+            return response.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.OK, await Ping(null));
+        Assert.Equal(HttpStatusCode.OK, await Ping("chrome-extension://abcdef"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Ping("https://evil.example"));
     }
 
     [Theory]
