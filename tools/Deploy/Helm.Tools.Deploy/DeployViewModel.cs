@@ -60,7 +60,10 @@ public sealed class ItemRow(ItemProgress item)
         _ => Symbol.ArrowSync,
     };
 
-    public bool IsSpinning => Item.Stage is ItemStage.Building or ItemStage.Publishing && !Item.Stalled;
+    /// <summary>
+    /// The icon breathes (opacity) while CI works on the item. It does not turn: a turning arrow looked silly (Anh, 15/12).
+    /// </summary>
+    public bool IsWorking => Item.Stage is ItemStage.Building or ItemStage.Publishing && !Item.Stalled;
 
     public bool IsDone => Item.Stage == ItemStage.Done;
 
