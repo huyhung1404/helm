@@ -23,8 +23,10 @@ public partial class SpacesSettingsView : UserControl
         MuteSwitch.IsChecked = backend.MuteHidden;
         ClaudeSwitch.IsChecked = backend.ClaudeHooks;
         ExtensionPath.Text = backend.ExtensionFolder ?? "";
-        ExtensionState.Text = backend.ExtensionSeen is { } seen && DateTimeOffset.Now - seen < TimeSpan.FromMinutes(3) ? "Đã kết nối" : "Chưa kết nối";
-        ExtensionState.Foreground = backend.ExtensionSeen is null ? (Avalonia.Media.IBrush?)this.FindResource("HelmSecondaryText") : (Avalonia.Media.IBrush?)this.FindResource("HelmSuccess");
+        var connected = backend.ExtensionSeen is { } seen && DateTimeOffset.Now - seen < TimeSpan.FromMinutes(3);
+        ExtensionState.Text = connected ? "Đã kết nối" : "Chưa kết nối";
+        // A resource is looked up once the view is in the window: before that FindResource gives UnsetValue (crashed 0.1.2).
+        ExtensionState.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(connected ? "HelmSuccess" : "HelmSecondaryText"));
         AttachedToVisualTree += (_, _) =>
         {
             _loading = true;
