@@ -36,7 +36,7 @@ public sealed class SpacesTool : IHelmTool
         services.AddSingleton(_ => new SpacesStore(context.Data));
         services.AddSingleton(sp => new SpacesService(sp.GetRequiredService<SpacesStore>(), sp.GetRequiredService<IToolBlobs>(), context.Shell, settings,
             (sp.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance).CreateLogger("Helm.Tools.Spaces"),
-            sp.GetService<IToolFiles>()?.PathOf("BrowserExtension"), sp.GetService<IToolStorage>()?.Directory));
+            sp.GetService<IToolStorage>()?.Directory));
         // Removing Spaces takes its hooks out of Claude's settings.
         services.AddToolRemoval<SpacesRemoval>();
         services.AddSingleton<ISpacesBackend>(sp => sp.GetRequiredService<SpacesService>());

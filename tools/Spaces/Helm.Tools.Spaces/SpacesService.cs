@@ -25,9 +25,8 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
     private LocalServer? _server;
 
     public SpacesService(SpacesStore store, IToolBlobs blobs, IToolShell shell, IToolSettingsStore<SpacesSettings> settings, ILogger logger,
-        string? extensionSource = null, string? dataFolder = null)
+        string? dataFolder = null)
     {
-        _extensionSource = extensionSource;
         ExtensionFolder = dataFolder is null ? null : Path.Combine(dataFolder, "browser-extension");
         _store = store;
         _blobs = blobs;
@@ -188,28 +187,37 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         }
     }
 
-    private readonly string? _extensionSource;
-
     public string? ExtensionFolder { get; }
 
     public DateTimeOffset? ExtensionSeen { get; private set; }
 
     public void OpenFolder(string folder)
     {
+        if (!Directory.Exists(folder) && folder == ExtensionFolder) CopyExtension();
         if (Directory.Exists(folder)) _engine?.Post(_ => Native.StartAsShellUser($"explorer.exe \"{folder}\"", null));
     }
 
-    /// <summary>Puts the shipped browser extension where it stays (the package folder changes with each version).</summary>
+    private const string ExtensionPrefix = "BrowserExtension/";
+
+    /// <summary>
+    /// Writes the browser extension carried in this DLL where it stays (the package folder changes with each version, and
+    /// a package carries only assemblies, so it is not a folder there).
+    /// </summary>
     private void CopyExtension()
     {
-        if (_extensionSource is null || ExtensionFolder is null || !Directory.Exists(_extensionSource)) return;
+        if (ExtensionFolder is null) return;
         try
         {
             Directory.CreateDirectory(ExtensionFolder);
-            foreach (var file in Directory.GetFiles(_extensionSource))
-                File.Copy(file, Path.Combine(ExtensionFolder, Path.GetFileName(file)), overwrite: true);
+            var assembly = typeof(SpacesService).Assembly;
+            foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(ExtensionPrefix, StringComparison.Ordinal)))
+            {
+                using var source = assembly.GetManifestResourceStream(name)!;
+                using var target = File.Create(Path.Combine(ExtensionFolder, name[ExtensionPrefix.Length..]));
+                source.CopyTo(target);
+            }
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(e, "Spaces: the browser extension could not be copied");
         }

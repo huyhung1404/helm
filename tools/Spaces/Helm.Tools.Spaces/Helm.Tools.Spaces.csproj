@@ -27,9 +27,10 @@
     <InternalsVisibleTo Include="Helm.Tools.Spaces.Tests" />
   </ItemGroup>
 
-  <!-- The browser extension ships inside the package; Spaces copies it to its own folder, where it is loaded once. -->
+  <!-- The browser extension ships inside the tool's DLL (a package carries only assemblies); Spaces writes it out to its
+       own folder, where the browser loads it once. -->
   <ItemGroup>
-    <None Include="BrowserExtension\**" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="BrowserExtension\*" LogicalName="BrowserExtension/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
