@@ -23,21 +23,36 @@ public partial class SpacesSettingsView : UserControl
         MuteSwitch.IsChecked = backend.MuteHidden;
         ClaudeSwitch.IsChecked = backend.ClaudeHooks;
         ExtensionPath.Text = backend.ExtensionFolder ?? "";
-        var connected = backend.ExtensionSeen is { } seen && DateTimeOffset.Now - seen < TimeSpan.FromMinutes(3);
-        ExtensionState.Text = connected ? "Đã kết nối" : "Chưa kết nối";
-        // A resource is looked up once the view is in the window: before that FindResource gives UnsetValue (crashed 0.1.2).
-        ExtensionState.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(connected ? "HelmSuccess" : "HelmSecondaryText"));
+        ShowExtensionState();
+        // The extension may be added while the sheet is open: its state is read again every couple of seconds.
+        var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) => ShowExtensionState();
         AttachedToVisualTree += (_, _) =>
         {
             _loading = true;
             ScreenBox.ItemsSource = ScreenNames();
             ScreenBox.SelectedIndex = Math.Min(backend.OverlayScreen, ScreenBox.ItemCount - 1);
             _loading = false;
+            timer.Start();
         };
+        DetachedFromVisualTree += (_, _) => timer.Stop();
         _loading = false;
     }
 
     public event Action? CloseRequested;
+
+    private bool? _connected;
+
+    /// <summary>"Đã kết nối" while the extension reported in the last 3 minutes (it reports at least once a minute).</summary>
+    private void ShowExtensionState()
+    {
+        var connected = Model.Backend.ExtensionSeen is { } seen && DateTimeOffset.Now - seen < TimeSpan.FromMinutes(3);
+        if (_connected == connected) return;
+        _connected = connected;
+        ExtensionState.Text = connected ? "Đã kết nối" : "Chưa kết nối";
+        // A resource is looked up once the view is in the window: before that FindResource gives UnsetValue (crashed 0.1.2).
+        ExtensionState.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(connected ? "HelmSuccess" : "HelmSecondaryText"));
+    }
 
     private SpacesViewModel Model => (SpacesViewModel)DataContext!;
 

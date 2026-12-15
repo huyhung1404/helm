@@ -259,7 +259,9 @@ internal sealed class SpacesService : ISpacesBackend, IDisposable
         {
             var first = ExtensionSeen is null;
             ExtensionSeen = DateTimeOffset.Now;
-            if (first) Raise();
+            if (!first) return;
+            _logger.LogInformation("Spaces: the browser extension reports ({Browser}, {Windows} windows)", exe ?? "unknown browser", windows.Count);
+            Raise();
         });
     }
 
