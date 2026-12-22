@@ -1,24 +1,24 @@
 {
   "schema": 1,
-  "updated": "2026-12-15T04:03:29.9998004+00:00",
+  "updated": "2026-12-22T13:34:58.4611401+00:00",
   "tools": {
     "keyboard": {
       "windows": {
         "preview": {
-          "version": "0.1.4",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.4-windows.zip",
-          "sha256": "sha256:35f38d61bb387a728c433ead9eb28f64c8dab3e5be49fad1edef8f67e710472e",
-          "sdk": "1.2",
-          "commit": "70736151cd4c59cc072d3e3aa2a82eac1bebf55a",
-          "builtAt": "2026-12-09T08:35:14.3816018+00:00"
+          "version": "0.2.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.2.0-windows.zip",
+          "sha256": "sha256:bc28932f539280d95a1705bba47634569c45a4b6b041b21e4e9c56f07dfa9fcf",
+          "sdk": "1.4",
+          "commit": "2ef863ee4fa1e4d7c2a0f6007b01f8e16942d347",
+          "builtAt": "2026-12-22T13:34:52.626941+00:00"
         },
         "stable": {
-          "version": "0.1.4",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.1.4-windows.zip",
-          "sha256": "sha256:35f38d61bb387a728c433ead9eb28f64c8dab3e5be49fad1edef8f67e710472e",
-          "sdk": "1.2",
-          "commit": "70736151cd4c59cc072d3e3aa2a82eac1bebf55a",
-          "builtAt": "2026-12-09T08:35:14.3816018+00:00"
+          "version": "0.2.0",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/keyboard-0.2.0-windows.zip",
+          "sha256": "sha256:bc28932f539280d95a1705bba47634569c45a4b6b041b21e4e9c56f07dfa9fcf",
+          "sdk": "1.4",
+          "commit": "2ef863ee4fa1e4d7c2a0f6007b01f8e16942d347",
+          "builtAt": "2026-12-22T13:34:52.626941+00:00"
         }
       }
     },
