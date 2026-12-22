@@ -157,6 +157,39 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Typing reports: say what went wrong right after it did; the report keeps the last ~100 typed keys -->
+                <Border Classes="glass">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Typing reports" Classes="head" />
+                                <TextBlock Classes="secondary" TextWrapping="Wrap"
+                                           Text="Typing went wrong? Say what you meant and make a report: it keeps the last 100 keys you typed, with their timing, so Helm Keyboard can be fixed. Keys stay in memory until you make one; password boxes are never written down." />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding TraceTyping}" OnContent="" OffContent=""
+                                          AutomationProperties.Name="Write down what I type" ToolTip.Tip="Write down what I type" />
+                        </Grid>
+                        <TextBox Classes="glass" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" VerticalContentAlignment="Top"
+                                 Text="{Binding ReportNote}" IsEnabled="{Binding TraceTyping}" AutomationProperties.Name="What went wrong"
+                                 PlaceholderText="What went wrong, and what you meant to type (e.g. typed một fast, got mjoot)" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="{Binding ReportResult}" Classes="secondary" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       IsVisible="{Binding HasReportResult}" core:Motion.EnterOnShow="True" />
+                            <Button Grid.Column="1" Classes="pill" Content="Make report" Command="{Binding CreateReportCommand}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Reports}" IsVisible="{Binding HasReports}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:TypingReportRow">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding When}" Classes="secondary" VerticalAlignment="Top" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Note}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <!-- Excluded apps -->
                 <Border Classes="glass">
                     <StackPanel Spacing="10">
