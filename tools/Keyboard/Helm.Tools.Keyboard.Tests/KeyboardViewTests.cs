@@ -111,8 +111,11 @@ public sealed class KeyboardViewTests
     [AvaloniaFact]
     public async Task Make_report_needs_a_note_then_lists_the_report()
     {
-        var (window, _, vm, _) = Show(KeyboardDemoStage.Installed, 1200);
+        var (window, _, vm, tool) = Show(KeyboardDemoStage.Installed, 1200);
         window.Height = 2200;
+        Assert.Equal(100, vm.ReportKeys);
+        vm.ReportKeys = 1000;
+        Assert.Equal(1000, tool.Settings.ReportKeys);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(2, vm.Reports.Count);
         Assert.False(vm.CreateReportCommand.CanExecute(null));

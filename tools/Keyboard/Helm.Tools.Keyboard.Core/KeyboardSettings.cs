@@ -47,6 +47,12 @@ public sealed class KeyboardSettings
     /// </summary>
     public bool TraceTyping { get; set; } = true;
 
+    /// <summary>How many typed keys a typing report goes back over (<see cref="ReportKeyChoices"/>).</summary>
+    public int ReportKeys { get; set; } = 100;
+
+    /// <summary>The lengths offered; the trace holds a little more than the longest.</summary>
+    public static IReadOnlyList<int> ReportKeyChoices { get; } = [100, 500, 1000, 2000, 5000];
+
     /// <summary>Apps Helm never switches: their keyboard stays as the user leaves it.</summary>
     public List<string> ExcludedApps { get; set; } = [];
 

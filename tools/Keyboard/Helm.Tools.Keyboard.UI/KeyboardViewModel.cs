@@ -54,6 +54,7 @@ public sealed partial class KeyboardViewModel : ObservableObject
     [ObservableProperty] private bool _modernToneStyle;
     [ObservableProperty] private bool _spellCheck;
     [ObservableProperty] private bool _traceTyping;
+    [ObservableProperty] private int _reportKeys;
     [ObservableProperty] private string _excludedApps = string.Empty;
 
     [ObservableProperty] private string _installDescription = string.Empty;
@@ -179,6 +180,7 @@ public sealed partial class KeyboardViewModel : ObservableObject
     partial void OnModernToneStyleChanged(bool value) => Save(s => s.ModernToneStyle = value);
     partial void OnSpellCheckChanged(bool value) => Save(s => s.SpellCheck = value);
     partial void OnTraceTypingChanged(bool value) => Save(s => s.TraceTyping = value);
+    partial void OnReportKeysChanged(int value) => Save(s => s.ReportKeys = value);
     partial void OnExcludedAppsChanged(string value) => Save(s => s.ExcludedApps = ProcessExclusions.ParseLines(value));
 
     private void Load(KeyboardSettings s)
@@ -192,6 +194,7 @@ public sealed partial class KeyboardViewModel : ObservableObject
         ModernToneStyle = s.ModernToneStyle;
         SpellCheck = s.SpellCheck;
         TraceTyping = s.TraceTyping;
+        ReportKeys = KeyboardSettings.ReportKeyChoices.Contains(s.ReportKeys) ? s.ReportKeys : KeyboardSettings.ReportKeyChoices[0];
         ExcludedApps = string.Join(Environment.NewLine, s.ExcludedApps);
         _loading = false;
     }
@@ -237,6 +240,8 @@ public sealed partial class KeyboardViewModel : ObservableObject
     private bool _isMakingReport;
 
     public bool HasReportResult => ReportResult.Length > 0;
+
+    public IReadOnlyList<Choice<int>> ReportKeyChoices { get; } = KeyboardSettings.ReportKeyChoices.Select(n => new Choice<int>(n, $"{n:N0} keys")).ToList();
 
     /// <summary>The last few reports, newest first.</summary>
     public ObservableCollection<TypingReportRow> Reports { get; } = [];
@@ -319,7 +324,7 @@ public interface IKeyboardTool
     event EventHandler? AppsChanged;
 
     /// <summary>
-    /// Writes down what the input method did for the last ~100 typed keys, with the user's note; null when the trace is
+    /// Writes down what the input method did for the last typed keys (as many as the settings say), with the user's note; null when the trace is
     /// off or empty.
     /// </summary>
     Task<TypingReportInfo?> CreateReportAsync(string note);

@@ -157,17 +157,31 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Typing reports: say what went wrong right after it did; the report keeps the last ~100 typed keys -->
+                <!-- Typing reports: say what went wrong right after it did; the report keeps the last N typed keys (a setting) -->
                 <Border Classes="glass">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                 <TextBlock Text="Typing reports" Classes="head" />
                                 <TextBlock Classes="secondary" TextWrapping="Wrap"
-                                           Text="Typing went wrong? Say what you meant and make a report: it keeps the last 100 keys you typed, with their timing, so Helm Keyboard can be fixed. Keys stay in memory until you make one; password boxes are never written down." />
+                                           Text="Typing went wrong? Say what you meant and make a report: it keeps every key of the last ones you typed, with their timing, so Helm Keyboard can be fixed. Keys stay in memory until you make one; password boxes are never written down." />
                             </StackPanel>
                             <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding TraceTyping}" OnContent="" OffContent=""
                                           AutomationProperties.Name="Write down what I type" ToolTip.Tip="Write down what I type" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Keys in a report" />
+                                <TextBlock Text="How far back a report goes, counted in typed keys." Classes="secondary" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" Classes="glass" MinWidth="140" VerticalAlignment="Center" AutomationProperties.Name="Keys in a report"
+                                      ItemsSource="{Binding ReportKeyChoices}" SelectedValueBinding="{ReflectionBinding Value}" SelectedValue="{Binding ReportKeys}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="vm:IChoice">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </Grid>
                         <TextBox Classes="glass" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" VerticalContentAlignment="Top"
                                  Text="{Binding ReportNote}" IsEnabled="{Binding TraceTyping}" AutomationProperties.Name="What went wrong"

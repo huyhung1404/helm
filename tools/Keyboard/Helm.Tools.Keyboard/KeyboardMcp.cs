@@ -30,7 +30,7 @@ internal static class KeyboardMcp
             (args, _) => Task.FromResult(Read(holder, Str(args, "id")))) { ReadOnly = true });
 
         mcp.Add(new ToolMcpTool("keyboard_report_create",
-            "Makes a typing report now from the keys the user typed last (about the last 100), with a note of what went wrong. Use when the user says in the chat that typing just went wrong.",
+            "Makes a typing report now from the keys the user typed last (as many as the user set, 100 by default), with a note of what went wrong. Use when the user says in the chat that typing just went wrong.",
             Schema(("note", "string", "What went wrong and what the user meant to type, in their words.", true)),
             (args, _) => CreateAsync(holder, Str(args, "note") ?? "")));
     }

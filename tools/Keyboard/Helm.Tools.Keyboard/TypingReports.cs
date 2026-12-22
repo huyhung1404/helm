@@ -8,16 +8,12 @@ namespace Helm.Tools.Keyboard;
 
 /// <summary>
 /// Reports of typing problems: the user says what went wrong, and the report keeps what Helm Keyboard's input method did
-/// for the last ~100 typed keys (<see cref="TypingTrace"/>, read from memory at that moment), with the time of each key,
+/// for the last typed keys (KeyboardSettings.ReportKeys) (<see cref="TypingTrace"/>, read from memory at that moment), with the time of each key,
 /// for an agent to read (keyboard_reports, keyboard_report) and turn into a test. Kept in the tool's own folder, never
 /// synced.
 /// </summary>
 public sealed class TypingReports : IDisposable
 {
-    /// <summary>How many typed keys a report goes back over.</summary>
-    public const int TypedKeysKept = 100;
-
-    private static readonly TimeSpan LongestBack = TimeSpan.FromMinutes(30);
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
@@ -71,7 +67,7 @@ public sealed class TypingReports : IDisposable
             if (_trace is null) return null;
             events = _trace.Read();
         }
-        var kept = LastTyped(events, DateTime.UtcNow);
+        var kept = LastTyped(events, Math.Clamp(settings.ReportKeys, 1, KeyboardSettings.ReportKeyChoices[^1]));
         if (kept.Count == 0) return null;
         var created = DateTimeOffset.Now;
         var id = created.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture);
@@ -126,12 +122,12 @@ public sealed class TypingReports : IDisposable
         }
     }
 
-    /// <summary>The events since the <see cref="TypedKeysKept"/>-th last typed key (at most half an hour back).</summary>
-    internal static List<TraceEvent> LastTyped(IReadOnlyList<TraceEvent> events, DateTime now)
+    /// <summary>Every event since the <paramref name="keys"/>-th last typed key (or all the trace holds).</summary>
+    internal static List<TraceEvent> LastTyped(IReadOnlyList<TraceEvent> events, int keys)
     {
         var start = events.Count;
         var typed = 0;
-        while (start > 0 && typed < TypedKeysKept && now - events[start - 1].Time <= LongestBack)
+        while (start > 0 && typed < keys)
         {
             start--;
             if (IsTypedKey(events[start])) typed++;

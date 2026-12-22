@@ -97,8 +97,9 @@ public sealed record TraceEvent
 /// </summary>
 public sealed unsafe class TypingTrace : IDisposable
 {
-    public const string Name = @"Local\HelmKeyboardTrace-1";
-    public const int Capacity = 4096;
+    public const string Name = @"Local\HelmKeyboardTrace-2";
+    /// <summary>About five events a key (test down, down, test up, up, the app's text): over 6000 keys, ~10 MB.</summary>
+    public const int Capacity = 32768;
 
     private const uint Magic = 0x4B544D48; // "HMTK"
     private const int HeaderSize = 64;

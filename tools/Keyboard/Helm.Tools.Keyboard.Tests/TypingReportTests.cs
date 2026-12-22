@@ -59,9 +59,10 @@ public sealed class TypingReportTests : IDisposable
             events.Add(new TraceEvent { Kind = TraceKind.KeyDown, Key = 'A', Time = now.AddSeconds(i - 150) });
             events.Add(new TraceEvent { Kind = TraceKind.KeyUp, Key = 'A', Time = now.AddSeconds(i - 150) });
         }
-        var kept = TypingReports.LastTyped(events, now);
+        var kept = TypingReports.LastTyped(events, 100);
         Assert.Equal(100, kept.Count(TypingReports.IsTypedKey));
         Assert.Equal(TraceKind.KeyDown, kept[0].Kind);
+        Assert.Equal(150, TypingReports.LastTyped(events, 1000).Count(TypingReports.IsTypedKey));
     }
 
     [Fact]
