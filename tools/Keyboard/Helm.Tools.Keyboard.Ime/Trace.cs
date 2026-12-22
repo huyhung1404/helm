@@ -11,7 +11,8 @@ internal static class Trace
     private const long RetryMilliseconds = 5000;
     private static readonly object Gate = new();
     private static TypingTrace? _trace;
-    private static long _triedAt = long.MinValue;
+    private static bool _tried;
+    private static long _triedAt;
 
     public static readonly string Exe = Path.GetFileName(Environment.ProcessPath ?? "?");
 
@@ -24,11 +25,12 @@ internal static class Trace
             if (trace is null)
             {
                 var now = Environment.TickCount64;
-                if (now - _triedAt < RetryMilliseconds) return null;
+                if (_tried && now - _triedAt < RetryMilliseconds) return null;
                 lock (Gate)
                 {
-                    if (_trace is null && now - _triedAt >= RetryMilliseconds)
+                    if (_trace is null && (!_tried || now - _triedAt >= RetryMilliseconds))
                     {
+                        _tried = true;
                         _triedAt = now;
                         try
                         {
@@ -56,10 +58,11 @@ internal static class Trace
         return flags;
     }
 
-    public static TraceFlags FromLParam(nint lParam)
+    /// <summary>Auto-repeat (only for a key going down: a key going up always says it was down) and the extended bit.</summary>
+    public static TraceFlags FromLParam(nint lParam, bool down)
     {
         var flags = TraceFlags.None;
-        if ((lParam & (1 << 30)) != 0) flags |= TraceFlags.Repeat;
+        if (down && (lParam & (1 << 30)) != 0) flags |= TraceFlags.Repeat;
         if ((lParam & (1 << 24)) != 0) flags |= TraceFlags.Extended;
         return flags;
     }

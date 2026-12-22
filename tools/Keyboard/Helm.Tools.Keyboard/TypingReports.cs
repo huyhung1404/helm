@@ -228,7 +228,11 @@ public sealed class TypingReports : IDisposable
             line.Append(CultureInfo.InvariantCulture, $"  {row.App,-14} {row.Kind,-11}");
             if (row.Key.Length > 0) line.Append(CultureInfo.InvariantCulture, $" {row.Key,-9}");
             if (row.Step is { } step) line.Append(CultureInfo.InvariantCulture, $" {step}");
-            if (row.Before is not null || row.After is not null) line.Append(CultureInfo.InvariantCulture, $"  '{row.Before}' → '{row.After}'");
+            var isKey = row.Kind is nameof(TraceKind.TestKeyDown) or nameof(TraceKind.KeyDown) or nameof(TraceKind.TestKeyUp) or nameof(TraceKind.KeyUp);
+            if (isKey && row.Kind.EndsWith("Down", StringComparison.Ordinal) && (row.Before is not null || row.After is not null))
+                line.Append(CultureInfo.InvariantCulture, $"  '{row.Before}' → '{row.After}'");
+            else if (!isKey && row.Before is not null)
+                line.Append(CultureInfo.InvariantCulture, $"  word '{row.Before}'");
             if (row.AppText is { } app) line.Append(CultureInfo.InvariantCulture, $"  app: \"{app}\"");
             if (row.Result is { } result) line.Append(CultureInfo.InvariantCulture, $"  {result}");
             if (row.Flags is { } flags) line.Append(CultureInfo.InvariantCulture, $"  [{flags}]");

@@ -288,7 +288,7 @@ internal sealed unsafe partial class TextService
         try
         {
             if (Trace.On is not { } trace) return;
-            var flags = StateFlags() | Trace.FromLParam(lParam);
+            var flags = StateFlags() | Trace.FromLParam(lParam, kind is TraceKind.TestKeyDown or TraceKind.KeyDown);
             if (eaten != 0) flags |= TraceFlags.Eaten;
             if (own) flags |= TraceFlags.Own;
             var virtualKey = (int)wParam;
