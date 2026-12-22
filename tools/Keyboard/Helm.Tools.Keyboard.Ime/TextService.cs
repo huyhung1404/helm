@@ -93,6 +93,7 @@ internal sealed unsafe partial class TextService
             _modeButton = new ModeButton(Flip);
             _modeButton.Show(_vietnamese);
             ((ITfLangBarItemMgr)threadMgr).AddItem(_modeButton);
+            TraceEvent(TraceKind.Activated);
             Log.Info($"activated in {Environment.ProcessPath} ({Exports.ModulePath()}), Vietnamese {(_vietnamese ? "on" : "off")}");
             return TsfIds.S_OK;
         }
@@ -137,12 +138,20 @@ internal sealed unsafe partial class TextService
     public int OnTestKeyDown(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
-        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
+        if (IsOwnKey((int)wParam, lParam))
+        {
+            TraceKey(TraceKind.TestKeyDown, wParam, lParam, null, "", masked: false, 0, own: true);
+            return TsfIds.S_OK;
+        }
+        var before = _word.Text;
+        KeyStep? traced = null;
+        var masked = false;
         try
         {
             WatchKeyDown((int)wParam, "test key down");
-            if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
+            if (context is null || (masked = TakesNoTyping(context))) return TsfIds.S_OK;
             var step = Route((int)wParam, out _);
+            traced = step;
             // Hand the word over now, so the app gets it before the key (a space, a comma, Enter, an arrow…).
             if (step == KeyStep.Commit) Commit(context);
             eaten = KeyRoute.Eats(step) ? 1 : 0;
@@ -151,19 +160,33 @@ internal sealed unsafe partial class TextService
         {
             Log.Error("test key down", ex);
         }
+        finally
+        {
+            _masked = masked;
+            TraceKey(TraceKind.TestKeyDown, wParam, lParam, traced, before, masked, eaten);
+        }
         return TsfIds.S_OK;
     }
 
     public int OnKeyDown(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
-        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
+        if (IsOwnKey((int)wParam, lParam))
+        {
+            TraceKey(TraceKind.KeyDown, wParam, lParam, null, "", masked: false, 0, own: true);
+            return TsfIds.S_OK;
+        }
+        var before = _word.Text;
+        KeyStep? traced = null;
+        var masked = false;
         try
         {
             WatchKeyDown((int)wParam, "key down");
-            if (context is null || TakesNoTyping(context)) return TsfIds.S_OK;
+            if (context is null || (masked = TakesNoTyping(context))) return TsfIds.S_OK;
             var virtualKey = (int)wParam;
-            switch (Route(virtualKey, out var letter))
+            var routed = Route(virtualKey, out var letter);
+            traced = routed;
+            switch (routed)
             {
                 case KeyStep.Type:
                     if (!_kindKnown) Edit(context, ec => LearnKind(context, ec), sync: true);
@@ -210,26 +233,98 @@ internal sealed unsafe partial class TextService
         {
             Log.Error("key down", ex);
         }
+        finally
+        {
+            _masked = masked;
+            TraceKey(TraceKind.KeyDown, wParam, lParam, traced, before, masked, eaten);
+        }
         return TsfIds.S_OK;
     }
 
     public int OnTestKeyUp(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
-        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
-        eaten = _eatenKeys.Contains((int)wParam) ? 1 : 0;
-        WatchKeyUp((int)wParam, lParam, "test key up");
+        var own = IsOwnKey((int)wParam, lParam);
+        if (!own)
+        {
+            eaten = _eatenKeys.Contains((int)wParam) ? 1 : 0;
+            WatchKeyUp((int)wParam, lParam, "test key up");
+        }
+        TraceKey(TraceKind.TestKeyUp, wParam, lParam, null, _word.Text, _masked && !own, eaten, own);
         return TsfIds.S_OK;
     }
 
     public int OnKeyUp(ITfContext? context, nuint wParam, nint lParam, out int eaten)
     {
         eaten = 0;
-        if (IsOwnKey((int)wParam, lParam)) return TsfIds.S_OK;
-        eaten = _eatenKeys.Remove((int)wParam) ? 1 : 0;
-        WatchKeyUp((int)wParam, lParam, "key up");
+        var own = IsOwnKey((int)wParam, lParam);
+        if (!own)
+        {
+            eaten = _eatenKeys.Remove((int)wParam) ? 1 : 0;
+            WatchKeyUp((int)wParam, lParam, "key up");
+        }
+        TraceKey(TraceKind.KeyUp, wParam, lParam, null, _word.Text, _masked && !own, eaten, own);
         return TsfIds.S_OK;
     }
+
+    // The typing trace (TypingTrace): what happened to each key, for a report of a typing problem.
+
+    /// <summary>The last key went down where nothing may be typed (a password box): its key-up is masked too.</summary>
+    private bool _masked;
+
+    private TraceFlags StateFlags()
+    {
+        var flags = Trace.Modifiers();
+        if (_vietnamese) flags |= TraceFlags.Vietnamese;
+        if (_composition is not null) flags |= TraceFlags.Composing;
+        if (_composeOnly) flags |= TraceFlags.ComposeOnly;
+        if (_asKeys) flags |= TraceFlags.AsKeys;
+        if (_transitory) flags |= TraceFlags.Transitory;
+        return flags;
+    }
+
+    private void TraceKey(TraceKind kind, nuint wParam, nint lParam, KeyStep? step, string before, bool masked, int eaten, bool own = false)
+    {
+        try
+        {
+            if (Trace.On is not { } trace) return;
+            var flags = StateFlags() | Trace.FromLParam(lParam);
+            if (eaten != 0) flags |= TraceFlags.Eaten;
+            if (own) flags |= TraceFlags.Own;
+            var virtualKey = (int)wParam;
+            // Never what was typed into a password box, nor the text another tool sends as Unicode keys.
+            var hide = (masked && !IsModifier(virtualKey)) || virtualKey == Native.VK_PACKET;
+            if (masked) flags |= TraceFlags.Masked;
+            trace.Write(kind, Trace.Exe, hide && virtualKey != Native.VK_PACKET ? 0 : virtualKey, hide ? 0 : Trace.Scan(lParam), flags, step,
+                before: hide ? null : before, after: hide ? null : _word.Text);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("trace", ex);
+        }
+    }
+
+    private void TraceEvent(TraceKind kind, int result = 0, string? app = null)
+    {
+        try
+        {
+            Trace.On?.Write(kind, Trace.Exe, flags: StateFlags(), result: result, before: _word.Text, app: app);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("trace", ex);
+        }
+    }
+
+    /// <summary>The app's text around the caret, as it is after an edit (inside the edit session).</summary>
+    private void TraceAppText(ITfContext context, uint ec)
+    {
+        if (Trace.On is null) return;
+        TraceEvent(TraceKind.AppText, app: Around(context, ec));
+    }
+
+    private static bool IsModifier(int virtualKey) => virtualKey is Native.VK_SHIFT or Native.VK_CONTROL or Native.VK_MENU or Native.VK_CAPITAL
+        or Native.VK_LWIN or Native.VK_RWIN or >= Native.VK_LSHIFT and <= Native.VK_RMENU;
 
     public int OnPreservedKey(ITfContext? context, in Guid guid, out int eaten)
     {
@@ -245,6 +340,7 @@ internal sealed unsafe partial class TextService
         {
             if (guid != KeyboardIds.VietnameseSwitch) return TsfIds.S_OK;
             _vietnamese = ReadSwitch();
+            TraceEvent(TraceKind.Switch);
             if (!_vietnamese) CommitLater();
             _modeButton?.Show(_vietnamese);
             if (Log.IsVerbose) Log.Info($"Vietnamese {(_vietnamese ? "on" : "off")}");
@@ -266,6 +362,7 @@ internal sealed unsafe partial class TextService
     {
         try
         {
+            TraceEvent(TraceKind.Focus);
             CommitLater();
             _composeOnly = false;
             _transitory = false;
@@ -302,6 +399,7 @@ internal sealed unsafe partial class TextService
     public int OnCompositionTerminated(uint ec, ITfComposition? composition)
     {
         if (Log.IsVerbose) Log.Info($"the app ended the word '{_word.Text}'");
+        TraceEvent(TraceKind.Terminated);
         _composition = null;
         _compositionContext = null;
         Forget();
@@ -478,6 +576,7 @@ internal sealed unsafe partial class TextService
         _word.Type(letter);
         if (range is not null && Replace(context, ec, range, _word.Text))
         {
+            TraceAppText(context, ec);
             if (Log.IsVerbose) Log.Info($"now '{Around(context, ec)}'");
             return;
         }
@@ -548,6 +647,7 @@ internal sealed unsafe partial class TextService
         {
             _word.Backspace();
             Replace(context, ec, range, _word.Text);
+            TraceAppText(context, ec);
             return;
         }
         // The caret moved off the word: this Backspace is an ordinary one.
@@ -555,6 +655,7 @@ internal sealed unsafe partial class TextService
         if (RangeAtCaret(context, ec) is not { } caret) return;
         if (caret.IsEmpty(ec, out var empty) >= 0 && empty != 0) caret.ShiftStart(ec, -1, out _, 0);
         caret.SetText(ec, 0, null, 0);
+        TraceAppText(context, ec);
     }
 
     /// <summary>The range over the word before the caret, typed again into <see cref="_word"/>; null when there is none.</summary>
@@ -614,6 +715,7 @@ internal sealed unsafe partial class TextService
         // Only IMM32 apps lose the word to a click; the others take the composition into their text as it is.
         if (!_transitory || _composition is null || _compositionContext is not { } context) return false;
         var text = _word.Text;
+        TraceEvent(TraceKind.Click);
         Forget();
         var session = new EditSession(ec => SetText(context, ec, text, end: true));
         var hr = context.RequestEditSession(_clientId, session, TsfIds.TF_ES_SYNC | TsfIds.TF_ES_READWRITE, out var result);
@@ -645,6 +747,7 @@ internal sealed unsafe partial class TextService
         change();
         var edit = KeyEdit.Between(before, _word.Text, stepOver: !Native.IsDown(Native.VK_SHIFT));
         if (Log.IsVerbose) Log.Info($"as keys: keep {edit.Keep}, {edit.Backspaces} back, '{edit.Text}'");
+        TraceEvent(TraceKind.AsKeys, app: $"keep {edit.Keep}, {edit.Backspaces} back, '{edit.Text}'");
         Native.SendEdit(edit.Keep, edit.Backspaces, edit.Text);
     }
 
@@ -687,6 +790,7 @@ internal sealed unsafe partial class TextService
         var hr = context.RequestEditSession(_clientId, session, TsfIds.TF_ES_SYNC | TsfIds.TF_ES_READWRITE, out var result);
         if (Log.IsVerbose && (hr < 0 || result < 0)) Log.Info($"edit session 0x{hr:X8}, result 0x{result:X8}");
         if ((hr >= 0 && result != TsfIds.TF_E_SYNCHRONOUS) || sync) return;
+        TraceEvent(TraceKind.EditQueued, result: hr < 0 ? hr : result);
         // The app is busy with its text: TSF runs the edit as soon as it may.
         context.RequestEditSession(_clientId, session, TsfIds.TF_ES_ASYNC | TsfIds.TF_ES_READWRITE, out _);
     }
@@ -713,6 +817,7 @@ internal sealed unsafe partial class TextService
             else SetLook(context, ec, range);
             range.Collapse(ec, TsfIds.TF_ANCHOR_END);
             PutCaret(context, ec, range);
+            TraceAppText(context, ec);
         }
         if (!end) return;
         composition.EndComposition(ec);

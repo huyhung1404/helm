@@ -73,6 +73,23 @@ public static class KeyboardDemo
             return new KeyboardCleanUp(removed, _old, _old > 0 ? ["Code", "explorer"] : []);
         }
 
+        private readonly List<TypingReportInfo> _reports =
+        [
+            new("2026-12-22-201512", new DateTimeOffset(2026, 12, 22, 20, 15, 12, TimeSpan.FromHours(7)), "Gõ \"một\" nhanh ra \"mjoot\"", 412, 100),
+            new("2026-12-21-093001", new DateTimeOffset(2026, 12, 21, 9, 30, 1, TimeSpan.FromHours(7)), "Zalo: mất chữ \"học\" khi gõ nhanh rồi Enter", 388, 100),
+        ];
+
+        public Task<TypingReportInfo?> CreateReportAsync(string note)
+        {
+            var report = new TypingReportInfo(DateTimeOffset.Now.ToString("yyyy-MM-dd-HHmmss"), DateTimeOffset.Now, note.Trim(), 402, 100);
+            _reports.Insert(0, report);
+            return Task.FromResult<TypingReportInfo?>(report);
+        }
+
+        public IReadOnlyList<TypingReportInfo> Reports() => _reports;
+
+        public string ReportsDirectory => @"C:\Users\you\AppData\Local\Helm\tool-data\keyboard\typing-reports";
+
         public Task<bool> InstallAsync() => Change(KeyboardInstallState.Installed);
 
         public Task<bool> UninstallAsync() => Change(KeyboardInstallState.NotInstalled);

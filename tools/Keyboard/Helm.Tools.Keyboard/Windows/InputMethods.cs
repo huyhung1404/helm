@@ -141,7 +141,18 @@ internal sealed class InputMethods : IInputMethods
         }
     }
 
-    public bool SetDefaultInputMethod(string inputMethod) => SetDefaultLayoutOrTip(inputMethod, 0);
+    /// <summary>
+    /// SetDefaultLayoutOrTip says yes but leaves Settings' "Override for default input method" as it was (every start
+    /// logged "0409:00000409 → done", and new windows kept opening with the plain US keyboard until Helm ran). The
+    /// override is that registry value, as Set-WinDefaultInputMethodOverride writes it: set it too, and read it back.
+    /// </summary>
+    public bool SetDefaultInputMethod(string inputMethod)
+    {
+        SetDefaultLayoutOrTip(inputMethod, 0);
+        using (var key = Registry.CurrentUser.CreateSubKey(@"Control Panel\International\User Profile"))
+            key.SetValue("InputMethodOverride", inputMethod, RegistryValueKind.String);
+        return string.Equals(DefaultInputMethod, inputMethod, StringComparison.OrdinalIgnoreCase);
+    }
 
     [DllImport("input.dll", CharSet = CharSet.Unicode, EntryPoint = "SetDefaultLayoutOrTip")]
     [return: MarshalAs(UnmanagedType.Bool)]

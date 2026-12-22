@@ -251,4 +251,19 @@ public interface IKeyboardTool
 
     /// <summary>The keyboard of an app or site changed, here or on another PC (any thread).</summary>
     event EventHandler? AppsChanged;
+
+    /// <summary>
+    /// Writes down what the input method did for the last ~100 typed keys, with the user's note; null when the trace is
+    /// off or empty.
+    /// </summary>
+    Task<TypingReportInfo?> CreateReportAsync(string note);
+
+    /// <summary>The typing reports, newest first.</summary>
+    IReadOnlyList<TypingReportInfo> Reports();
+
+    /// <summary>The folder the reports are in.</summary>
+    string ReportsDirectory { get; }
 }
+
+/// <summary>A report of a typing problem: its id (the file name), when, the user's note, how much it holds.</summary>
+public sealed record TypingReportInfo(string Id, DateTimeOffset Created, string Note, int Events, int TypedKeys);

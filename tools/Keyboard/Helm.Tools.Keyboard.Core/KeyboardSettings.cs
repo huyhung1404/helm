@@ -41,6 +41,12 @@ public sealed class KeyboardSettings
     /// <summary>Words that cannot be Vietnamese stay as typed (windows, class).</summary>
     public bool SpellCheck { get; set; } = true;
 
+    /// <summary>
+    /// The input method writes down the last few thousand keys in memory (<see cref="TypingTrace"/>), so a typing
+    /// problem can be reported after it happened. Nothing reaches the disk until a report is made.
+    /// </summary>
+    public bool TraceTyping { get; set; } = true;
+
     /// <summary>Apps Helm never switches: their keyboard stays as the user leaves it.</summary>
     public List<string> ExcludedApps { get; set; } = [];
 
