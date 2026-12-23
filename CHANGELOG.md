@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.114.0] - 2026-12-23
 
 ### Added
 - Developer mode can run a tool's build on its real data instead of a copy (General → Tools → Develop… asks; AI agents
