@@ -74,6 +74,11 @@ public static class Telex
         public char Key = char.ToLowerInvariant(key);
         public readonly bool Upper = char.IsUpper(key);
         public Mark Mark = mark;
+        /// <summary>
+        /// A tone key typed before the word's vowel ("mjoot", typed fast for "mootj"): shown as the letter until a
+        /// vowel comes, then taken as the word's tone.
+        /// </summary>
+        public bool HeldTone;
 
         public readonly bool IsVowel => VietnameseLetters.IsVowel(Key);
     }
@@ -83,6 +88,8 @@ public static class Telex
         NotApplicable,
         Applied,
         Undone,
+        /// <summary>A tone key kept as a letter until the vowel comes (<see cref="Letter.HeldTone"/>).</summary>
+        Held,
     }
 
     private sealed class Word(TelexOptions options)
@@ -119,8 +126,44 @@ public static class Telex
                 _tone = toneBefore;
                 outcome = Outcome.NotApplicable;
             }
-            if (outcome == Outcome.NotApplicable) _letters.Add(new Letter(key));
+            if (outcome == Outcome.NotApplicable)
+            {
+                _letters.Add(new Letter(key));
+                PlaceHeldTone();
+            }
             _lastTelexKey = outcome == Outcome.Applied ? lower : '\0';
+        }
+
+        /// <summary>
+        /// A tone key with no vowel to sit on yet holds back as a plain letter, when that letter cannot be part of the
+        /// word's first consonants: f and j never are, s, r and x only at the start or as "tr" ("mjoot", "ngsay";
+        /// but "tra", "sa", and "fix", "js" typed in English stay as they are).
+        /// </summary>
+        private bool HoldTone(char key)
+        {
+            if (!options.SpellCheck || _letters.Count == 0 || _letters.Exists(l => l.HeldTone)) return false;
+            var before = Render(keepTone: false, keepCase: false);
+            if (!Syllables.IsPrefix(before) || Syllables.IsPrefix(before + char.ToLowerInvariant(key))) return false;
+            _letters.Add(new Letter(key) { HeldTone = true });
+            return true;
+        }
+
+        /// <summary>The vowel came: a held tone key leaves the letters and becomes the tone, when the word still reads.</summary>
+        private void PlaceHeldTone()
+        {
+            var held = _letters.FindIndex(l => l.HeldTone);
+            if (held < 0) return;
+            var (start, end) = Cluster();
+            if (start == end) return;
+            var letter = _letters[held];
+            var toneBefore = _tone;
+            _letters.RemoveAt(held);
+            if (_tone == Tone.None) _tone = ToneOf(letter.Key);
+            if (IsAcceptable()) return;
+            // Not Vietnamese that way: it was a letter after all.
+            _tone = toneBefore;
+            letter.HeldTone = false;
+            _letters.Insert(held, letter);
         }
 
         private bool Repeats(char key) => _lastTelexKey == char.ToLowerInvariant(key);
@@ -134,16 +177,18 @@ public static class Telex
                 var final = string.Concat(_letters.Skip(end).Select(l => l.Key));
                 if (final is "c" or "ch" or "p" or "t") return false;
             }
-            return Syllables.IsPrefix(Render(keepTone: false, keepCase: false));
+            // A held tone key waits outside the word: "dfd" may still become đ.
+            return Syllables.IsPrefix(Render(keepTone: false, keepCase: false, skipHeld: true));
         }
 
-        public string Render(bool keepTone, bool keepCase)
+        public string Render(bool keepTone, bool keepCase, bool skipHeld = false)
         {
             var tonePosition = keepTone ? TonePosition() : -1;
             var text = new StringBuilder(_letters.Count);
             for (var i = 0; i < _letters.Count; i++)
             {
                 var letter = _letters[i];
+                if (skipHeld && letter.HeldTone) continue;
                 var mark = letter.Mark;
                 // ươ with nothing after it is uơ (thuở, huơ): typing w on "uo" marks both, before the final is known.
                 if (mark == Mark.Horn && letter.Key == 'u' && i == _letters.Count - 2 && _letters[i + 1] is { Key: 'o', Mark: Mark.Horn })
@@ -166,7 +211,7 @@ public static class Telex
         private Outcome SetTone(Tone tone, char key)
         {
             var (start, end) = Cluster();
-            if (start == end) return Outcome.NotApplicable;
+            if (start == end) return HoldTone(key) ? Outcome.Held : Outcome.NotApplicable;
             if (_tone == tone)
             {
                 if (!Repeats(key)) return Outcome.NotApplicable;

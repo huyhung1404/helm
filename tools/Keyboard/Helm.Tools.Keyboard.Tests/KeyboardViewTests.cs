@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -107,6 +108,35 @@ public sealed class KeyboardViewTests
         Assert.Equal(new Thickness(16, 18, 16, 28), Named<StackPanel>(view, "Page").Margin);
         window.Close();
     }
+    [AvaloniaFact]
+    public async Task Make_report_needs_a_note_then_lists_the_report()
+    {
+        var (window, _, vm, tool) = Show(KeyboardDemoStage.Installed, 1200);
+        window.Height = 2200;
+        Assert.Equal(100, vm.ReportKeys);
+        vm.ReportKeys = 1000;
+        Assert.Equal(1000, tool.Settings.ReportKeys);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, vm.Reports.Count);
+        Assert.False(vm.CreateReportCommand.CanExecute(null));
+
+        vm.ReportNote = "Zalo: gõ được ra đươc";
+        Assert.True(vm.CreateReportCommand.CanExecute(null));
+        await vm.CreateReportCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(3, vm.Reports.Count);
+        Assert.Equal("Zalo: gõ được ra đươc", vm.Reports[0].Note);
+        Assert.Equal("", vm.ReportNote);
+        Assert.StartsWith("Saved: 100 typed keys.", vm.ReportResult);
+        if (Environment.GetEnvironmentVariable("KEYBOARD_SHOT") is { Length: > 0 } folder)
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "keyboard-reports.png"));
+        }
+        window.Close();
+    }
+
 }
 
 /// <summary>The settings of the built-in Helm Keyboard read as the tool's (Helm wrote them camelCase, enums as camelCase strings).</summary>

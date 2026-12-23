@@ -111,6 +111,45 @@ public sealed class TelexTests
         Assert.Equal("clá", Type("clas", new TelexOptions { SpellCheck = false }));
 
     [Theory]
+    [InlineData("mjoot", "một")]
+    [InlineData("nfgay", "ngày")]
+    [InlineData("ngfay", "ngày")]
+    [InlineData("tfoi", "tòi")]
+    [InlineData("ngsay", "ngáy")]
+    [InlineData("hroi", "hỏi")]
+    [InlineData("dfdi", "đì")]
+    [InlineData("Mjoot", "Một")]
+    [InlineData("bjaan", "bận")]
+    public void A_tone_typed_before_the_vowel_waits_for_it(string keys, string expected) => Assert.Equal(expected, Type(keys));
+
+    [Theory]
+    [InlineData("tra", "tra")]
+    [InlineData("sa", "sa")]
+    [InlineData("xa", "xa")]
+    [InlineData("fo", "fo")]
+    [InlineData("js", "js")]
+    [InlineData("html", "html")]
+    [InlineData("drive", "drive")]
+    [InlineData("mj", "mj")]
+    [InlineData("python", "python")]
+    [InlineData("chrome", "chrome")]
+    [InlineData("first", "first")]
+    public void Letters_that_are_not_a_held_tone_stay(string keys, string expected) => Assert.Equal(expected, Type(keys));
+
+    [Fact]
+    public void A_held_tone_shows_as_its_letter_until_the_vowel()
+    {
+        var word = new TelexWord(TelexOptions.Default);
+        var shown = new List<string>();
+        foreach (var key in "mjoot")
+        {
+            word.Type(key);
+            shown.Add(word.Text);
+        }
+        Assert.Equal(["m", "mj", "mọ", "mộ", "một"], shown);
+    }
+
+    [Theory]
     [InlineData("cats", "cát")]
     [InlineData("hocj", "học")]
     [InlineData("catf", "catf")]

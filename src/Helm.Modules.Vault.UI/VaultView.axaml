@@ -22,6 +22,11 @@
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
+        <!-- A short window (a phone held sideways): warnings keep to two lines, so the items get the room -->
+        <Style Selector="UserControl.short TextBlock.warn">
+            <Setter Property="MaxLines" Value="2" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
         <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
             <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
@@ -33,29 +38,26 @@
         <Grid x:Name="Page" RowDefinitions="Auto,*" Margin="40,28,40,24">
 
             <!-- Where we are, and what can be done: the guide, lock, the settings (the gear) -->
-            <StackPanel Grid.Row="0" Margin="0,0,0,18">
-                <!-- A phone's page has no app bar: the menu button opens the drawer -->
-                <StackPanel x:Name="MenuRow" IsVisible="False" Margin="0,0,0,12">
-                    <Button Classes="chip" HorizontalAlignment="Left" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Open navigation">
-                        <ic:SymbolIcon Symbol="Navigation" FontSize="16" />
-                    </Button>
-                </StackPanel>
+            <StackPanel x:Name="Header" Grid.Row="0" Margin="0,0,0,18">
+                <!-- Wide: the state line and the title on the left, the actions top right. A phone: the state line, then the
+                     title with the actions beside it (one row, not two), the menu button (no app bar there) before it. -->
                 <Grid x:Name="TopBar" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                    <StackPanel>
-                        <TextBlock x:Name="Eyebrow" Classes="eyebrow" TextWrapping="Wrap" Margin="0,0,12,0" />
-                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
-                            <Image x:Name="Logo" Width="38" Height="38" VerticalAlignment="Center" />
-                            <TextBlock Classes="display" Text="Vault" VerticalAlignment="Center" />
-                        </StackPanel>
+                    <TextBlock x:Name="Eyebrow" Classes="eyebrow" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <StackPanel x:Name="TitleRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                        <Button x:Name="MenuButton" Classes="chip" IsVisible="False" VerticalAlignment="Center" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Open navigation">
+                            <ic:SymbolIcon Symbol="Navigation" FontSize="16" />
+                        </Button>
+                        <Image x:Name="Logo" Width="38" Height="38" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TitleText" Classes="display" Text="Vault" VerticalAlignment="Center" />
                     </StackPanel>
-                    <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <StackPanel x:Name="Actions" Grid.Column="1" Grid.RowSpan="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" HorizontalAlignment="Right">
                         <Button Classes="chip" Click="Guide_Click" ToolTip.Tip="How the vault works" AutomationProperties.Name="User guide">
                             <ic:SymbolIcon Symbol="QuestionCircle" FontSize="16" />
                         </Button>
-                        <Button Classes="ghost" IsVisible="{Binding IsItems}" Command="{Binding LockCommand}" ToolTip.Tip="Lock" AutomationProperties.Name="Lock">
+                        <Button x:Name="LockButton" Classes="ghost" IsVisible="{Binding IsItems}" Command="{Binding LockCommand}" ToolTip.Tip="Lock" AutomationProperties.Name="Lock">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:SymbolIcon Symbol="LockClosed" FontSize="14" />
-                                <TextBlock Classes="label" Text="Lock" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LockLabel" Classes="label" Text="Lock" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button Classes="chip" Click="Settings_Click" ToolTip.Tip="Vault settings" AutomationProperties.Name="Vault settings">
@@ -82,11 +84,11 @@
                                 <StackPanel Spacing="12">
                                     <StackPanel Spacing="6">
                                         <TextBlock Classes="eyebrow" Text="START HERE" />
-                                        <TextBlock Text="Create your vault" FontSize="24" FontWeight="SemiBold" />
+                                        <TextBlock Text="Create your vault" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                                         <TextBlock Classes="secondary" TextWrapping="Wrap"
                                                    Text="Choose a vault password you will remember. It is different from your sync passphrase, and nobody can reset it. You also get a recovery key to keep safe." />
                                     </StackPanel>
-                                    <TextBox Classes="glass" PasswordChar="•" PlaceholderText="Vault password (at least 14 characters)" Text="{Binding NewPassword}" AutomationProperties.Name="Vault password" />
+                                    <TextBox Classes="glass" PasswordChar="•" PlaceholderText="Vault password" Text="{Binding NewPassword}" AutomationProperties.Name="Vault password" />
                                     <TextBlock Classes="secondary" Text="{Binding PasswordStrength}" Margin="2,-4,0,0" />
                                     <TextBox Classes="glass" PasswordChar="•" PlaceholderText="Type it again" Text="{Binding ConfirmPassword}" AutomationProperties.Name="Type it again">
                                         <TextBox.KeyBindings>
@@ -125,7 +127,7 @@
                                     <ic:SymbolIcon Symbol="LockClosed" FontSize="26" Foreground="{DynamicResource HelmEyebrow}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Vault is locked" FontSize="24" FontWeight="SemiBold" />
+                                    <TextBlock Text="Vault is locked" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Your passwords and documents are encrypted on this device." />
                                 </StackPanel>
                                 <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="{Binding CanUseDeviceUnlock}" Command="{Binding QuickUnlockCommand}">
@@ -170,7 +172,7 @@
                             <StackPanel Spacing="12">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="eyebrow" Text="ONE MORE STEP" />
-                                    <TextBlock Text="Set a new vault password" FontSize="24" FontWeight="SemiBold" />
+                                    <TextBlock Text="Set a new vault password" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     <TextBlock Classes="secondary" TextWrapping="Wrap" Text="You unlocked with the recovery key. Choose a new password; the recovery key keeps working." />
                                 </StackPanel>
                                 <TextBox Classes="glass" PasswordChar="•" PlaceholderText="New password" Text="{Binding NewPassword}" AutomationProperties.Name="New password" />
@@ -185,7 +187,7 @@
                             <StackPanel Spacing="12">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="eyebrow" Text="STEP 2 · RECOVERY KEY" />
-                                    <TextBlock Text="Save your Emergency Kit" FontSize="24" FontWeight="SemiBold" />
+                                    <TextBlock Text="Save your Emergency Kit" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     <TextBlock Classes="secondary" TextWrapping="Wrap"
                                                Text="This recovery key is the only way back in if you forget the vault password. It is shown only now. Save it, keep it offline, then type it below." />
                                 </StackPanel>
@@ -219,10 +221,10 @@
 
                 <!-- The vault: warnings that must not be missed, then the items -->
                 <Grid x:Name="ItemsHost" RowDefinitions="Auto,*" IsVisible="False">
-                    <StackPanel Spacing="8" Margin="0,0,0,12">
+                    <StackPanel x:Name="Warnings" Spacing="8" Margin="0,0,0,12">
                         <Border Classes="glass" BorderBrush="{DynamicResource HelmDanger}" IsVisible="{Binding HeldWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" core:Motion.EnterOnShow="True">
                             <StackPanel Spacing="10">
-                                <TextBlock TextWrapping="Wrap" Text="{Binding HeldWarning}" />
+                                <TextBlock Classes="warn" TextWrapping="Wrap" Text="{Binding HeldWarning}" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                     <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Keep my items" Command="{Binding KeepHeldCommand}" />
                                     <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ApplyHeldCommand}">
@@ -234,18 +236,20 @@
                         <Border Classes="glass" IsVisible="{Binding BackupWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" core:Motion.EnterOnShow="True">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                 <ic:SymbolIcon Symbol="Warning" FontSize="18" Foreground="{DynamicResource HelmEyebrow}" VerticalAlignment="Top" />
-                                <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding BackupWarning}" />
+                                <TextBlock Grid.Column="1" Classes="warn" TextWrapping="Wrap" Text="{Binding BackupWarning}" />
                             </Grid>
                         </Border>
                         <Border Classes="glass" IsVisible="{Binding WeakPasswordWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" core:Motion.EnterOnShow="True">
                             <StackPanel Spacing="10">
-                                <TextBlock TextWrapping="Wrap" Text="{Binding WeakPasswordWarning}" />
+                                <TextBlock Classes="warn" TextWrapping="Wrap" Text="{Binding WeakPasswordWarning}" />
                                 <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change the password…" Click="Settings_Click" />
                             </StackPanel>
                         </Border>
                         <Border Classes="glass" BorderBrush="{DynamicResource HelmDanger}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" core:Motion.EnterOnShow="True">
                             <TextBlock TextWrapping="Wrap" Text="{Binding Error}" />
                         </Border>
+                        <TextBlock Classes="muted" Margin="4,0" TextWrapping="Wrap" IsVisible="{Binding Items.HasUnreadable}"
+                                   Text="{Binding Items.UnreadableCount, StringFormat='{}{0} records cannot be opened with this vault key; they are kept, not deleted.'}" />
                     </StackPanel>
                     <local:VaultItemsView x:Name="ItemsView" Grid.Row="1" DataContext="{Binding Items}" />
                 </Grid>

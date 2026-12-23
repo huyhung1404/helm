@@ -685,10 +685,89 @@ public sealed class VaultViewModelTests : IDisposable
         Assert.Equal("Unlock the vault first (Open vault).", settings.Error);
     }
 
+    [Fact]
+    public async Task The_list_keeps_unchanged_cards_and_the_open_item_and_follows_every_change()
+    {
+        var (app, session, store) = NewApp();
+        await session.CreateAsync(Password);
+        var github = store.Add(VaultItem.New(VaultItemKind.Login, "GitHub") with { Fields = [new("Password", "one", VaultFieldKind.Password)] });
+        var gmail = store.Add(VaultItem.New(VaultItemKind.Login, "Gmail"));
+        store.Add(VaultItem.New(VaultItemKind.Note, "Wi-Fi"));
+        var items = app.Items;
+        Assert.Equal(["GitHub", "Gmail", "Wi-Fi"], items.Cards.Select(c => c.Title));
+        var cards = items.Cards.ToList();
+
+        // Typing filters what was read: the same cards, nothing rebuilt; clearing brings the others back in order.
+        items.Search = "g";
+        Assert.Equal(["GitHub", "Gmail"], items.Cards.Select(c => c.Title));
+        Assert.Same(cards[0], items.Cards[0]);
+        items.Search = "";
+        Assert.Equal(cards, items.Cards);
+
+        // An open item keeps its detail (and what was revealed in it) when something else changes...
+        items.OpenCommand.Execute(cards[0]);
+        var detail = items.Detail!;
+        detail.Fields[0].IsRevealed = true;
+        store.Save(gmail, store.Get(gmail)!.Item with { Title = "Gmail (work)" });
+        Assert.Same(detail, items.Detail);
+        Assert.True(detail.Fields[0].IsRevealed);
+        Assert.Same(cards[0], items.Cards[0]);
+        Assert.NotSame(cards[1], items.Cards[1]);
+        Assert.Equal("Gmail (work)", items.Cards[1].Title);
+
+        // ...and shows the new version when the item itself changes (e.g. edited on another device).
+        store.Save(github, store.Get(github)!.Item with { Fields = [new("Password", "two", VaultFieldKind.Password)] });
+        Assert.NotSame(detail, items.Detail);
+        Assert.Equal("two", items.Detail!.Fields[0].Value);
+
+        // Trashing it here: the card leaves the list, the trash shows it, counts follow.
+        store.MoveToTrash(gmail);
+        Assert.Equal(["GitHub", "Wi-Fi"], items.Cards.Select(c => c.Title));
+        Assert.Equal(1, items.TrashSection.Count);
+        Assert.Equal(2, items.Sections[0].Count);
+        items.ShowSectionCommand.Execute(items.TrashSection);
+        Assert.Equal(["Gmail (work)"], items.Cards.Select(c => c.Title));
+        Assert.Equal(store.Unreadable().Count, items.UnreadableCount);
+    }
+
+    [Fact]
+    public async Task Many_changes_at_once_refresh_the_list_once_they_are_applied()
+    {
+        var posted = new List<Action>();
+        var (app, session, store) = NewApp(out _, new QueueDispatcher(posted));
+        await session.CreateAsync(Password);
+        foreach (var action in posted.ToList()) action();
+        posted.Clear();
+
+        // A restore or a first sync: hundreds of records, one change each.
+        for (var i = 0; i < 50; i++) store.Add(VaultItem.New(VaultItemKind.Note, $"Note {i:00}"));
+        Assert.Single(posted);
+        posted[0]();
+        Assert.Equal(50, app.Items.Cards.Count);
+
+        // A change after that refresh is not lost.
+        store.Add(VaultItem.New(VaultItemKind.Note, "Late"));
+        Assert.Equal(2, posted.Count);
+        posted[1]();
+        Assert.Equal(51, app.Items.Cards.Count);
+    }
+
+    private sealed class QueueDispatcher(List<Action> posted) : IUiDispatcher
+    {
+        public bool CheckAccess() => true;
+        public void Post(Action action) => posted.Add(action);
+        public Task InvokeAsync(Action action)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+    }
+
     private (VaultAppViewModel App, VaultSession Session, VaultStore Store) NewApp() => NewApp(out _);
 
-    private (VaultAppViewModel App, VaultSession Session, VaultStore Store) NewApp(out VaultSettingsViewModel settingsViewModel)
+    private (VaultAppViewModel App, VaultSession Session, VaultStore Store) NewApp(out VaultSettingsViewModel settingsViewModel, IUiDispatcher? ui = null)
     {
+        ui ??= new ImmediateDispatcher();
         var paths = new HelmPaths(Path.Combine(_dir, "pc"));
         var db = Own(new SyncDatabase(paths.SyncDatabaseFile, TestKeys.Local));
         var blobs = new BlobStore(db, new NullBlobTransport(), paths.SyncBlobsDirectory);
@@ -700,8 +779,8 @@ public sealed class VaultViewModelTests : IDisposable
         var store = Own(new VaultStore(records, session));
         var files = _files = new VaultFiles(store, blobs, session);
         var backup = new VaultBackupService(session, store, blobs, new FolderBackupLocation(), settings);
-        var app = new VaultAppViewModel(session, store, files, backup, engine, _platform, new ImmediateDispatcher());
-        settingsViewModel = new VaultSettingsViewModel(session, store, files, backup, app, new NoDeviceUnlock(), _platform, new ImmediateDispatcher(), settings);
+        var app = new VaultAppViewModel(session, store, files, backup, engine, _platform, ui);
+        settingsViewModel = new VaultSettingsViewModel(session, store, files, backup, app, new NoDeviceUnlock(), _platform, ui, settings);
         return (app, session, store);
     }
 

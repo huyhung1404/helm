@@ -3,6 +3,19 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- Vault with many items: opening it, typing a search and clearing it no longer wait on the whole vault each time
+  (a list of 500 items took minutes to appear after a restore or a big sync, one refresh per record; a cleared search
+  took 2.6 s). The list builds only the rows in view and keeps the open item while something else changes.
+- Vault on a phone: the header is one row (the buttons beside the title), an open item gets the whole page (no
+  sections or warnings above it), the chosen section stays in view (the trash was off screen), long titles wrap
+  ("Save your Emergency Kit" was cut), a field's type no longer reads "Usernam", "Remove icon" shows only when there
+  is an icon, and the guide's headings are no longer cut at the top. Held sideways, the header shrinks and warnings
+  keep to two lines.
+- Sheets on a short screen (a phone held sideways) use nearly all the height, in every tool.
+
 ## [0.112.0] - 2026-12-14
 
 ### Removed

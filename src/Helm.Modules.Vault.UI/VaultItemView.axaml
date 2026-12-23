@@ -129,17 +129,18 @@
                     </Button>
                 </Grid>
 
-                <!-- Editing: icon, kind of an existing item, favourite -->
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsEditing}">
-                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ChooseIconCommand}">
+                <!-- Editing: icon (Remove only when there is one: a phone has no room for a greyed-out button), kind of an
+                     existing item, favourite -->
+                <DockPanel IsVisible="{Binding IsEditing}">
+                    <Button DockPanel.Dock="Right" Classes="ghost" Margin="8,0,0,0" HorizontalContentAlignment="Center" Content="Remove icon"
+                            Command="{Binding RemoveIconCommand}" IsVisible="{Binding HasIcon}" AutomationProperties.Name="Remove icon" />
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ChooseIconCommand}" AutomationProperties.Name="Choose icon">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ic:SymbolIcon Symbol="ImageAdd" FontSize="16" />
                             <TextBlock Text="Choose icon…" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Remove icon"
-                            Command="{Binding RemoveIconCommand}" IsEnabled="{Binding HasIcon}" />
-                </Grid>
+                </DockPanel>
                 <StackPanel Spacing="6">
                     <StackPanel.IsVisible>
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -263,7 +264,7 @@
                                 </Grid>
                                 <!-- Edited: type and name on one line, then the value with its buttons (three buttons beside the name
                                      left it no room on a phone: B3) -->
-                                <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="6" IsVisible="{Binding Owner.IsEditing}">
+                                <Grid ColumnDefinitions="128,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="6" IsVisible="{Binding Owner.IsEditing}">
                                     <ComboBox Classes="glass" ItemsSource="{Binding Owner.FieldKinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Field type" />
                                     <TextBox Grid.Column="1" Grid.ColumnSpan="2" Classes="glass" PlaceholderText="Name" Text="{Binding Name}" AutomationProperties.Name="Field name" />
                                     <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">

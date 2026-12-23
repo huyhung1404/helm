@@ -19,6 +19,8 @@ namespace Helm.Modules.Vault.Ui;
 public partial class VaultView : UserControl
 {
     private const double Narrow = 720;
+    /// <summary>Below this height (a phone held sideways) the header shrinks and warnings keep to two lines.</summary>
+    private const double Short = 560;
     private readonly IModule? _module;
     private readonly VaultAppViewModel? _app;
     private readonly VaultSettingsViewModel? _settings;
@@ -26,6 +28,7 @@ public partial class VaultView : UserControl
     private SheetHandle? _editorSheet;
     private SheetHandle? _settingsSheet;
     private bool _narrow;
+    private bool _short;
 
     /// <summary>For the XAML loader and the previewer only.</summary>
     public VaultView() => InitializeComponent();
@@ -50,17 +53,36 @@ public partial class VaultView : UserControl
     {
         base.OnSizeChanged(e);
         _narrow = e.NewSize.Width < Narrow;
+        _short = e.NewSize.Height < Short;
         Classes.Set("narrow", _narrow);
-        Page.Margin = _narrow ? new Thickness(16, 18, 16, 16) : new Thickness(40, 28, 40, 24);
-        MenuRow.IsVisible = _host?.OpenMenu is not null;
-        // The actions beside the title on a wide page, on their own line (on the left) on a phone.
+        Classes.Set("short", _short);
+        var compact = _narrow || _short;
+        Page.Margin = _short ? new Thickness(16, 8, 16, 8) : _narrow ? new Thickness(16, 14, 16, 12) : new Thickness(40, 28, 40, 24);
+        Header.Margin = new Thickness(0, 0, 0, compact ? 10 : 18);
+        MenuButton.IsVisible = _host?.OpenMenu is not null;
+        // A phone: the actions beside the title, not on a line of their own; the state line above spans the width
+        // (sideways there is no room for it at all).
         var actions = Actions;
-        Grid.SetColumn(actions, _narrow ? 0 : 1);
-        Grid.SetRow(actions, _narrow ? 1 : 0);
-        Grid.SetColumnSpan(actions, _narrow ? 2 : 1);
-        actions.Margin = _narrow ? new Thickness(0, 12, 0, 0) : default;
-        actions.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        Grid.SetRow(actions, compact ? 1 : 0);
+        Grid.SetRowSpan(actions, compact ? 1 : 2);
+        actions.VerticalAlignment = compact ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Top;
+        actions.Margin = compact ? new Thickness(0, 8, 0, 0) : default;
+        Grid.SetColumnSpan(Eyebrow, compact ? 2 : 1);
+        Eyebrow.IsVisible = !_short;
+        TitleRow.Margin = new Thickness(0, _short ? 0 : 8, 0, 0);
+        LockLabel.IsVisible = !_narrow;
+        Logo.Width = Logo.Height = compact ? 30 : 38;
+        if (compact) TitleText.FontSize = 26;
+        else TitleText.ClearValue(TextBlock.FontSizeProperty);
         ItemsView.Narrow = _narrow;
+        UpdateChrome();
+    }
+
+    /// <summary>A phone with an item open gives the item the page: the warnings wait on the list.</summary>
+    private void UpdateChrome()
+    {
+        if (_app is null) return;
+        Warnings.IsVisible = !(_narrow && _app.Items.Detail is not null);
     }
 
     // The page outlives nothing it listens to: it listens only while shown.
@@ -114,6 +136,7 @@ public partial class VaultView : UserControl
     private void OnItemsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ItemsViewModel.Editor)) UpdateEditor();
+        else if (e.PropertyName == nameof(ItemsViewModel.Detail)) UpdateChrome();
     }
 
     /// <summary>The cards for the screen the vault is on: setup, locked, new password or kit in the middle; the items otherwise.</summary>
@@ -141,9 +164,10 @@ public partial class VaultView : UserControl
     private void UpdateEyebrow()
     {
         if (_app is null) return;
-        var state = _app.IsSetup ? "NOT SET UP" : _app.IsUnlock ? "LOCKED" : _app.IsItems ? "UNLOCKED" : "ALMOST THERE";
+        var almost = _app.HasKit || _app.MustChangePassword;
+        var state = _app.IsSetup ? "NOT SET UP" : _app.IsUnlock ? "LOCKED" : _app.IsItems && !almost ? "UNLOCKED" : "ALMOST THERE";
         var line = "VAULT · " + state;
-        if (_app.IsItems && _app.LockCountdown is { } left) line += " · " + left.ToUpperInvariant();
+        if (_app.IsItems && !almost && _app.LockCountdown is { } left) line += " · " + left.ToUpperInvariant();
         Eyebrow.Text = line;
     }
 

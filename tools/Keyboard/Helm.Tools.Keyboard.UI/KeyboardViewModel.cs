@@ -53,6 +53,8 @@ public sealed partial class KeyboardViewModel : ObservableObject
     [ObservableProperty] private bool _remoteGetsShortcut;
     [ObservableProperty] private bool _modernToneStyle;
     [ObservableProperty] private bool _spellCheck;
+    [ObservableProperty] private bool _traceTyping;
+    [ObservableProperty] private int _reportKeys;
     [ObservableProperty] private string _excludedApps = string.Empty;
 
     [ObservableProperty] private string _installDescription = string.Empty;
@@ -73,6 +75,7 @@ public sealed partial class KeyboardViewModel : ObservableObject
         tool.AppsChanged += (_, _) => _post(RefreshApps);
         RefreshInstall();
         RefreshApps();
+        RefreshReports();
     }
 
     public IReadOnlyList<Choice<SwitchShortcut>> Shortcuts { get; } =
@@ -176,6 +179,8 @@ public sealed partial class KeyboardViewModel : ObservableObject
     partial void OnRemoteGetsShortcutChanged(bool value) => Save(s => s.RemoteGetsShortcut = value);
     partial void OnModernToneStyleChanged(bool value) => Save(s => s.ModernToneStyle = value);
     partial void OnSpellCheckChanged(bool value) => Save(s => s.SpellCheck = value);
+    partial void OnTraceTypingChanged(bool value) => Save(s => s.TraceTyping = value);
+    partial void OnReportKeysChanged(int value) => Save(s => s.ReportKeys = value);
     partial void OnExcludedAppsChanged(string value) => Save(s => s.ExcludedApps = ProcessExclusions.ParseLines(value));
 
     private void Load(KeyboardSettings s)
@@ -188,6 +193,8 @@ public sealed partial class KeyboardViewModel : ObservableObject
         RemoteGetsShortcut = s.RemoteGetsShortcut;
         ModernToneStyle = s.ModernToneStyle;
         SpellCheck = s.SpellCheck;
+        TraceTyping = s.TraceTyping;
+        ReportKeys = KeyboardSettings.ReportKeyChoices.Contains(s.ReportKeys) ? s.ReportKeys : KeyboardSettings.ReportKeyChoices[0];
         ExcludedApps = string.Join(Environment.NewLine, s.ExcludedApps);
         _loading = false;
     }
@@ -214,6 +221,70 @@ public sealed partial class KeyboardViewModel : ObservableObject
         OldVersionsText = status.OldVersionsInUse == 1 ? "1 old version of Helm Keyboard is still on this PC" : $"{status.OldVersionsInUse} old versions of Helm Keyboard are still on this PC";
         Problem = _tool.Problem;
         OnPropertyChanged(nameof(HasChinese));
+    }
+
+    // Typing reports
+
+    /// <summary>What went wrong, typed by the user before making a report.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateReportCommand))]
+    private string _reportNote = string.Empty;
+
+    /// <summary>What the last "Make report" did; empty before one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReportResult))]
+    private string _reportResult = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateReportCommand))]
+    private bool _isMakingReport;
+
+    public bool HasReportResult => ReportResult.Length > 0;
+
+    public IReadOnlyList<Choice<int>> ReportKeyChoices { get; } = KeyboardSettings.ReportKeyChoices.Select(n => new Choice<int>(n, $"{n:N0} keys")).ToList();
+
+    /// <summary>The last few reports, newest first.</summary>
+    public ObservableCollection<TypingReportRow> Reports { get; } = [];
+
+    public bool HasReports => Reports.Count > 0;
+
+    private const int ReportsShown = 5;
+
+    [RelayCommand(CanExecute = nameof(CanCreateReport))]
+    private async Task CreateReportAsync()
+    {
+        IsMakingReport = true;
+        try
+        {
+            var report = await _tool.CreateReportAsync(ReportNote);
+            if (report is null)
+            {
+                ReportResult = TraceTyping
+                    ? "Nothing typed was written down yet. Type in an app, then make the report."
+                    : "Turn on \"Write down what I type\" first, then type in an app.";
+                return;
+            }
+            ReportNote = string.Empty;
+            ReportResult = $"Saved: {report.TypedKeys} typed keys. Ask Claude to check the typing report.";
+            RefreshReports();
+        }
+        catch (Exception ex)
+        {
+            ReportResult = $"Could not make the report: {ex.Message}";
+        }
+        finally
+        {
+            IsMakingReport = false;
+        }
+    }
+
+    private bool CanCreateReport() => !IsMakingReport && ReportNote.Trim().Length > 0;
+
+    private void RefreshReports()
+    {
+        Reports.Clear();
+        foreach (var report in _tool.Reports().Take(ReportsShown)) Reports.Add(new TypingReportRow(report));
+        OnPropertyChanged(nameof(HasReports));
     }
 
     private void RefreshApps()
@@ -251,4 +322,27 @@ public interface IKeyboardTool
 
     /// <summary>The keyboard of an app or site changed, here or on another PC (any thread).</summary>
     event EventHandler? AppsChanged;
+
+    /// <summary>
+    /// Writes down what the input method did for the last typed keys (as many as the settings say), with the user's note; null when the trace is
+    /// off or empty.
+    /// </summary>
+    Task<TypingReportInfo?> CreateReportAsync(string note);
+
+    /// <summary>The typing reports, newest first.</summary>
+    IReadOnlyList<TypingReportInfo> Reports();
+
+    /// <summary>The folder the reports are in.</summary>
+    string ReportsDirectory { get; }
 }
+
+/// <summary>A report in the list on the page: when, and the note.</summary>
+public sealed record TypingReportRow(TypingReportInfo Report)
+{
+    public string When => Report.Created.ToLocalTime().ToString("dd/MM HH:mm");
+
+    public string Note => Report.Note.Length == 0 ? "(no note)" : Report.Note;
+}
+
+/// <summary>A report of a typing problem: its id (the file name), when, the user's note, how much it holds.</summary>
+public sealed record TypingReportInfo(string Id, DateTimeOffset Created, string Note, int Events, int TypedKeys);

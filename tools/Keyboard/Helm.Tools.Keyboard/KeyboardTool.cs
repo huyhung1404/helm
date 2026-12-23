@@ -29,11 +29,16 @@ public sealed class KeyboardTool : IHelmTool
         services.AddSingleton<KeyboardApps>();
         services.AddSingleton<KeyboardInstaller>();
         services.AddSingleton<KeyboardIndicator>();
+        var reports = new ReportsHolder();
+        services.AddSingleton(reports);
+        services.AddSingleton(sp => reports.Reports = new TypingReports(
+            Path.Combine(sp.GetRequiredService<Helm.Sdk.Data.IToolStorage>().Directory, "typing-reports"), context.Version));
         services.AddToolBackground<KeyboardBackground>();
         services.AddToolRemoval<KeyboardToolRemoval>();
         services.AddSingleton<IKeyboardTool>(sp => sp.GetRequiredService<KeyboardBackground>());
         services.AddTransient(sp => new KeyboardViewModel(sp.GetRequiredService<IKeyboardTool>(), context.Shell.Post));
         services.AddTransient(sp => new KeyboardView(sp.GetRequiredService<KeyboardViewModel>()));
         services.AddSingleton(new ToolPage(typeof(KeyboardView)));
+        KeyboardMcp.Register(context.Mcp, reports);
     }
 }

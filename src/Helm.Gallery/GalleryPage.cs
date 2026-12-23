@@ -52,6 +52,7 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Vault", "First run", "Vault", m => VaultDemo.Create(m, VaultStage.Setup), Framed: false),
         new("Vault", "Emergency Kit", "Vault", m => VaultDemo.Create(m, VaultStage.Kit), Framed: false),
         new("Vault", "Empty", "Vault", m => VaultDemo.Create(m, VaultStage.Empty), Framed: false),
+        new("Vault", "500 items", "Vault", m => VaultDemo.Create(m, VaultStage.Many), Framed: false),
         new("Auto-type", "Likely logins", "Vault", _ => VaultDemo.AutoType(AutoTypeStage.Likely), Framed: false),
         new("Auto-type", "Search", "Vault", _ => VaultDemo.AutoType(AutoTypeStage.Search), Framed: false),
         new("Auto-type", "No match", "Vault", _ => VaultDemo.AutoType(AutoTypeStage.NoMatch), Framed: false),

@@ -233,6 +233,7 @@ public sealed partial class ItemDetailViewModel : ObservableObject
         _saved = saved;
         _edit = edit;
         _toggleFavorite = toggleFavorite;
+        Entry = entry;
         Uid = entry?.Uid;
         _recordId = entry?.RecordId;
         Trashed = entry?.Trashed ?? false;
@@ -245,6 +246,9 @@ public sealed partial class ItemDetailViewModel : ObservableObject
 
     /// <summary>Null for an item that is not saved yet.</summary>
     public string? Uid { get; private set; }
+
+    /// <summary>The item as it was opened (null: a new item); the list keeps this detail while the item is unchanged.</summary>
+    internal VaultEntry? Entry { get; }
 
     /// <summary>Every kind, for the editor's kind picker.</summary>
     public IReadOnlyList<VaultKindOption> KindOptions => VaultKinds.Options;

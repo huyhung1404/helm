@@ -24,14 +24,17 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
     private readonly KeyboardIndicator _indicator;
     private readonly IToolShell _shell;
     private readonly ILogger<KeyboardBackground> _logger;
+    private readonly TypingReports _reports;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private KeyboardEngine? _engine;
     private bool _on;
     private string? _problem;
 
     public KeyboardBackground(IToolSettings settings, KeyboardApps apps, KeyboardInstaller installer, Desktop desktop, IInputMethods inputMethods,
-        IBrowserSites sites, LowLevelKeyboardHook keyboard, KeyboardIndicator indicator, IToolShell shell, ILogger<KeyboardBackground> logger)
+        IBrowserSites sites, LowLevelKeyboardHook keyboard, KeyboardIndicator indicator, IToolShell shell, ILogger<KeyboardBackground> logger, TypingReports reports, ReportsHolder holder)
     {
+        _reports = reports;
+        holder.Tool = this;
         Store = settings.Get<KeyboardSettings>("settings");
         _apps = apps;
         _installer = installer;
@@ -86,6 +89,7 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
         {
             _on = true;
             WriteTypingOptions();
+            ApplyTracing();
             await StartEngineAsync().ConfigureAwait(false);
         }
         finally
@@ -100,6 +104,7 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
         try
         {
             _on = false;
+            ApplyTracing();
             await StopEngineAsync().ConfigureAwait(false);
             _shell.Post(_indicator.Close);
         }
@@ -187,6 +192,7 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
         try
         {
             WriteTypingOptions();
+            ApplyTracing();
             _engine?.UpdateOptions(KeyboardEngine.Options.From(Settings));
         }
         catch (Exception ex)
@@ -198,6 +204,25 @@ internal sealed class KeyboardBackground : IToolBackground, IKeyboardTool
             _gate.Release();
         }
     }
+
+    /// <summary>The input method writes keys down (TypingTrace) while the tool is on and the setting says so.</summary>
+    private void ApplyTracing()
+    {
+        try
+        {
+            _reports.SetTracing(_on && Settings.TraceTyping);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not turn the typing trace {State}", _on && Settings.TraceTyping ? "on" : "off");
+        }
+    }
+
+    public Task<TypingReportInfo?> CreateReportAsync(string note) => Task.Run(() => _reports.Create(note, Settings));
+
+    public IReadOnlyList<TypingReportInfo> Reports() => _reports.List();
+
+    public string ReportsDirectory => _reports.Directory;
 
     /// <summary>The typing options, where the input method reads them each time an app starts typing with it.</summary>
     private void WriteTypingOptions()

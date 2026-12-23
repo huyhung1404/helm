@@ -8,6 +8,8 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <RootNamespace>Helm.Typing</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- TypingTrace: memory shared with every app. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
