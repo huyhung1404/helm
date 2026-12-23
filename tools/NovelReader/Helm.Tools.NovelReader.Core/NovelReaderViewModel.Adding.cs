@@ -196,6 +196,13 @@ public sealed partial class NovelReaderViewModel
         RefreshLibrary();
     }
 
+    /// <summary>The library novel downloaded from <paramref name="sourceUrl"/>, or null.</summary>
+    public string? BookIdOfSource(string sourceUrl) =>
+        _store.Books().FirstOrDefault(b => string.Equals(b.Value.SourceUrl, sourceUrl, StringComparison.Ordinal))?.Id;
+
+    /// <summary>Whether the novel's download from the web is marked unfinished.</summary>
+    public bool IsDownloadUnfinished(string bookId) => _store.GetBook(bookId)?.DownloadUnfinished == true;
+
     /// <summary>The web page a library novel's chapters are listed on, or null.</summary>
     public string? SourceUrlOf(string bookId) => _store.GetBook(bookId)?.SourceUrl;
 

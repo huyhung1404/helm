@@ -454,7 +454,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     {
         RefreshLibrary();
         if (_dictionaries.HasFiles) _ = LoadDictionariesAsync();
-        if (OpenBookId is not null) return;
+        if (OpenBookId is not null || _settings.Current.InLibrary) return;
         var id = _settings.Current.OpenBookId is { } saved && _store.GetBook(saved) is not null ? saved : _store.LastReadBookId();
         if (id is not null) await OpenBookAsync(id);
     }
@@ -476,7 +476,11 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         ChapterIndex = -1;
         _chapters = [];
         RemoteProgressOffer = null;
-        Save(s => s.OpenBookId = null);
+        Save(s =>
+        {
+            s.OpenBookId = null;
+            s.InLibrary = true;
+        });
         RefreshLibrary();
     }
 
@@ -509,7 +513,11 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             OpenBookId = id;
             BookTitle = book.Title;
             _chapters = chapters;
-            Save(s => s.OpenBookId = id);
+            Save(s =>
+            {
+                s.OpenBookId = id;
+                s.InLibrary = false;
+            });
             _converter = null;
             await EnsureConverterAsync();
             Chapters.Clear();

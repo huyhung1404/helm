@@ -492,6 +492,8 @@ public sealed partial class NovelScraperService
         var wanted = have is null ? null : BookUpdate.Missing(have, chapters).Select(l => l.Url).ToHashSet(StringComparer.Ordinal);
         var cache = Path.Combine(_cache, Hash(list.TocUrl));
         Directory.CreateDirectory(cache);
+        // Which novel these chapters are of, so a download that stopped can be found again (KeptSources).
+        WriteSource(cache, list.TocUrl, list.Book);
         Directory.SetLastWriteTimeUtc(cache, DateTime.UtcNow);
         var chapterUrls = chapters.Select(c => c.Url).ToHashSet(StringComparer.Ordinal);
         var slots = new ScrapeItem?[chapters.Count];
@@ -941,7 +943,9 @@ public sealed partial class NovelScraperService
             {
                 var chapters = Directory.EnumerateFiles(folder, "*.txt").Select(ReadSaved).OfType<ScrapedChapter>()
                     .OrderBy(c => ChapterNumber(c.Title) ?? int.MaxValue).ThenBy(c => c.Title, StringComparer.Ordinal).ToList();
-                result = new ScrapeResult(start.Host, start.AbsoluteUri,
+                // The title noted with the folder (source.url's second line), else the site's name.
+                var noted = File.Exists(Path.Combine(folder, SourceFile)) ? File.ReadLines(Path.Combine(folder, SourceFile)).Skip(1).FirstOrDefault()?.Trim() : null;
+                result = new ScrapeResult(string.IsNullOrEmpty(noted) ? start.Host : noted, start.AbsoluteUri,
                     [.. chapters.Select(c => new ScrapeItem(new WebLink(c.Title, ""), ScrapeOutcome.Got, c))]);
             }
             if (result.Count(ScrapeOutcome.Got) == 0) return null;
@@ -954,6 +958,45 @@ public sealed partial class NovelScraperService
             _logger.LogInformation(ex, "Could not read the chapters kept for {Url}", url);
             return null;
         }
+    }
+
+    /// <summary>The file in a cache folder that names the chapter list its chapters came from.</summary>
+    private const string SourceFile = "source.url";
+
+    /// <summary>Notes the chapter list's address and the novel's title (second line) in a cache folder.</summary>
+    private void WriteSource(string folder, string url, string title)
+    {
+        try
+        {
+            var file = Path.Combine(folder, SourceFile);
+            if (!File.Exists(file)) File.WriteAllLines(file, [url, title]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Could not note the source of {Folder}", folder);
+        }
+    }
+
+    /// <summary>The chapter lists whose downloaded chapters are kept on this device (each folder that says where they came from).</summary>
+    public IReadOnlyList<string> KeptSources()
+    {
+        if (!Directory.Exists(_cache)) return [];
+        var sources = new List<string>();
+        foreach (var folder in Directory.EnumerateDirectories(_cache))
+        {
+            try
+            {
+                var file = Path.Combine(folder, SourceFile);
+                if (File.Exists(file) && File.ReadLines(file).FirstOrDefault()?.Trim() is { Length: > 0 } url
+                    && Directory.EnumerateFiles(folder, "*.txt").Any())
+                    sources.Add(url);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogDebug(ex, "Could not read the source of {Folder}", folder);
+            }
+        }
+        return sources;
     }
 
     /// <summary>"第45章 …" → 45; null when the title has no chapter number in digits.</summary>

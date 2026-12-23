@@ -360,6 +360,55 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         }
     }
 
+    /// <summary>
+    /// At the tool's start: downloads that stopped and left chapters on this device (a run cancelled, a site that
+    /// refused, Helm closed or updated mid-way, versions that kept them only for a preview) go into the library as
+    /// unfinished novels, or into the unfinished novel they belong to. Nothing is downloaded. UI thread.
+    /// </summary>
+    public async Task RecoverKeptAsync()
+    {
+        if (IsRunning) return;
+        IReadOnlyList<string> sources;
+        try
+        {
+            sources = await Task.Run(_service.KeptSources);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not look for kept downloads");
+            return;
+        }
+        _logger.LogInformation("Kept downloads on this device: {Count}", sources.Count);
+        foreach (var url in sources)
+        {
+            try
+            {
+                var bookId = _novels.BookIdOfSource(url);
+                if (bookId is not null && !_novels.IsDownloadUnfinished(bookId)) continue;
+                if (await Task.Run(() => _service.Kept(url)) is not { } kept) continue;
+                var missing = kept.Count(ScrapeOutcome.Failed);
+                if (bookId is null)
+                {
+                    var id = await _novels.AddFromWebNowAsync(kept, open: false, missing: missing);
+                    _logger.LogInformation("Kept download of {Title} put in the library ({Got} chapters, {Missing} missing)", kept.Title,
+                        kept.Count(ScrapeOutcome.Got), missing);
+                    if (id is null) continue;
+                }
+                else
+                {
+                    await _novels.SaveNewChaptersAsync(bookId, kept);
+                    // A cache with no chapter list does not know what is missing: still unfinished.
+                    if (missing == 0 && kept.Items.Any(i => i.Link.Url.Length == 0)) _novels.MarkDownloadUnfinished(bookId, 0);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Started from the tool's background with no one to tell: logged, tried again at the next start.
+                _logger.LogWarning(ex, "Could not put the kept download of {Url} in the library", url);
+            }
+        }
+    }
+
     /// <summary>The site's cover made small like a picked one, or null.</summary>
     private byte[]? SmallCover(byte[]? picture)
     {

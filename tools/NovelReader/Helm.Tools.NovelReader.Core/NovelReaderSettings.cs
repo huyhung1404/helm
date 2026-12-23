@@ -132,4 +132,10 @@ public sealed class NovelReaderSettings
 
     /// <summary>The novel open on this device; null opens the one read most recently on any device.</summary>
     public string? OpenBookId { get; set; }
+
+    /// <summary>
+    /// The user went back to the library and is there: the page opens on the library again (after Helm restarts or the
+    /// tool is reloaded), not on the novel read last.
+    /// </summary>
+    public bool InLibrary { get; set; }
 }

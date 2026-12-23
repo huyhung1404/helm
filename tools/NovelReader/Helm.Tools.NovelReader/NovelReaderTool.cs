@@ -74,11 +74,13 @@ public sealed class NovelReaderTool : IHelmTool
 /// updating, a new version) stops reading aloud, saves where reading stopped and lets the VieNeu model go.
 /// </summary>
 internal sealed class NovelReaderBackground(NovelSourceWatcher watcher, NovelReaderViewModel viewModel, IUiDispatcher ui,
-    VieNeuSpeechEngine voice) : IToolBackground
+    VieNeuSpeechEngine voice, NovelScraperViewModel scraper) : IToolBackground
 {
     public Task StartAsync(CancellationToken ct)
     {
         watcher.Start();
+        // Downloads that stopped before (also in versions that kept them only for a preview) go into the library.
+        ui.Post(() => _ = scraper.RecoverKeptAsync());
         return Task.CompletedTask;
     }
 

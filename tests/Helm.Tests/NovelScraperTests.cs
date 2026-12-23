@@ -378,5 +378,12 @@ public sealed class NovelScraperKeptTests : IDisposable
         Assert.Equal(["正文十。"], kept.Items[2].Chapter!.Paragraphs);
         Assert.Equal(0, kept.Count(ScrapeOutcome.Failed));
         Assert.Null(service.Kept("https://www.novels.com.tw/novels/other/"));
+        // No note of where they came from: not found again by itself.
+        Assert.Empty(service.KeptSources());
+
+        // With the note (a download from now on writes it): found, and the novel keeps its title.
+        File.WriteAllLines(Path.Combine(folder, "source.url"), [url, "山寺夜雨"]);
+        Assert.Equal([url], service.KeptSources());
+        Assert.Equal("山寺夜雨", service.Kept(url)!.Title);
     }
 }
