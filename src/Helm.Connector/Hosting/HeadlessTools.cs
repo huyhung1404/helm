@@ -2,6 +2,7 @@ using Helm.Core.Services;
 using Helm.Modules.Habits;
 using Helm.Modules.Missions;
 using Helm.Modules.Notes;
+using Helm.ToolHost;
 using Helm.Tools.NovelReader;
 using Helm.Modules.Tracker;
 using Helm.Modules.Vocab;
@@ -29,8 +30,9 @@ internal static class HeadlessTools
         if (selection.Has("notes.")) services.AddNotesCore().AddNoteLinks(page);
         if (selection.Has("missions.")) services.AddMissionsCore().AddMissionLinks(page);
         if (selection.Has("vocab.")) services.AddVocabCore();
-        // the reports of wrong translations and the novels' names, without the dictionaries or the voices
-        if (selection.Has("novel.")) services.AddNovelReaderAgentCore();
+        // Novel Reader is a tool package: its agent part, built in here (the reports of wrong translations and the
+        // novels' names, without the dictionaries or the voices).
+        if (selection.Has("novel.")) services.AddBuiltInTool(new NovelAgentTool(), "connector", _ => new HeadlessToolShell());
         return services;
     }
 

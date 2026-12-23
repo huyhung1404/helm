@@ -39,8 +39,8 @@
     <ProjectReference Include="..\..\src\Helm.Modules.Wallet\Helm.Modules.Wallet.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Ssh\Helm.Modules.Ssh.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Scratch\Helm.Modules.Scratch.csproj" />
-    <ProjectReference Include="..\..\src\Helm.Tools.NovelReader\Helm.Tools.NovelReader.csproj" />
-    <ProjectReference Include="..\..\src\Helm.Speech.Vietnamese\Helm.Speech.Vietnamese.csproj" />
+    <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader\Helm.Tools.NovelReader.csproj" />
+    <ProjectReference Include="..\..\tools\NovelReader\Helm.Speech.Vietnamese\Helm.Speech.Vietnamese.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Vocab\Helm.Modules.Vocab.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Habits\Helm.Modules.Habits.csproj" />
   </ItemGroup>

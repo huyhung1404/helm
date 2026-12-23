@@ -432,7 +432,7 @@ public sealed class NovelReaderTests : IDisposable
         page.ViewModel.AutoScanNames = false;
         var id = await page.Store.AddBookAsync("Thần y đích nữ", "n.txt", NamesText, 1, "PC");
         page.Store.SaveEntry(id, EntryKind.Name, "洛景桓", "Lạc Cảnh Hoàn Nhi");
-        var tools = new NovelReaderMcpTools(page.Store, page.Dictionaries).Tools.ToDictionary(t => t.Name);
+        var tools = new NovelReaderMcpTools(() => page.Store, () => page.Dictionaries).Tools.ToDictionary(t => t.Name);
         async Task<JsonElement> Call(string tool, string args)
         {
             using var json = JsonDocument.Parse(args);
@@ -467,7 +467,7 @@ public sealed class NovelReaderTests : IDisposable
         var names = await Call("novel_names", $$"""{"novel":"{{id}}"}""");
         Assert.Contains(names.GetProperty("names").EnumerateArray(), n => n.GetProperty("word").GetString() == "林宛" && n.GetProperty("found").GetBoolean());
 
-        await Assert.ThrowsAsync<Helm.Core.Mcp.McpToolException>(() => Call("novel_names", """{"novel":"no such novel"}"""));
+        await Assert.ThrowsAsync<ArgumentException>(() => Call("novel_names", """{"novel":"no such novel"}"""));
     }
 
     [Fact]
@@ -820,7 +820,7 @@ public sealed class NovelReaderTests : IDisposable
         Assert.False(page.ViewModel.Reports.IsPanelOpen);
 
         // An AI reads it, with what Helm shows now: right once 林宛 and the rest are known.
-        var tools = new TranslationReportMcpTools(reports, page.Store, page.Dictionaries).Tools.ToDictionary(t => t.Name);
+        var tools = new TranslationReportMcpTools(() => reports, () => page.Store, () => page.Dictionaries).Tools.ToDictionary(t => t.Name);
         Assert.True(tools["novel_translation_reports"].ReadOnly);
         Assert.False(tools["novel_suggest_translations"].ReadOnly);
         async Task<JsonElement> Run(string tool, string args)
@@ -1122,20 +1122,6 @@ public sealed class NovelReaderTests : IDisposable
         Assert.Equal(SpeechKeys.Key(normal, "Lâm Uyển gật đầu."), SpeechKeys.Key(normal, "Lâm Uyển gật đầu."));
         Assert.NotEqual(SpeechKeys.Key(normal, "Lâm Uyển gật đầu."), SpeechKeys.Key(faster, "Lâm Uyển gật đầu."));
         Assert.NotEqual(SpeechKeys.Key(normal, "Lâm Uyển gật đầu."), SpeechKeys.Key(normal, "Lâm Uyển lắc đầu."));
-    }
-
-    [Fact]
-    public void The_sound_older_versions_kept_on_the_disk_is_deleted()
-    {
-        var cache = Path.Combine(_dir, "cache");
-        var old = Path.Combine(cache, NovelReaderIds.ModuleId, "audio", "book");
-        Directory.CreateDirectory(old);
-        File.WriteAllBytes(Path.Combine(old, "0123.mp3"), [1, 2, 3]);
-
-        SpeechKeys.DeleteOldAudioFolder(cache);
-
-        Assert.False(Directory.Exists(Path.Combine(cache, NovelReaderIds.ModuleId, "audio")));
-        SpeechKeys.DeleteOldAudioFolder(cache);
     }
 
     [Fact]
@@ -1456,7 +1442,7 @@ public sealed class NovelReaderTests : IDisposable
         var db = Own(new SyncDatabase(paths.SyncDatabaseFile, TestKeys.Local));
         var blobs = new BlobStore(db, new NullBlobTransport(), paths.SyncBlobsDirectory, _clock);
         var entries = new MemorySynced<NovelEntry>();
-        return (new NovelStore(new MemorySynced<NovelBook>(), entries, new MemorySynced<NovelProgress>(), blobs, _clock), entries, blobs);
+        return (new NovelStore(new MemorySynced<NovelBook>(), entries, new MemorySynced<NovelProgress>(), SdkBlobs(blobs), _clock), entries, blobs);
     }
 
     private sealed record Page(NovelReaderViewModel ViewModel, NovelStore Store, MemorySynced<NovelProgress> Progress, FakeEngine Engine, FakeOutput Output,
@@ -1469,12 +1455,12 @@ public sealed class NovelReaderTests : IDisposable
         var db = Own(new SyncDatabase(paths.SyncDatabaseFile, TestKeys.Local));
         var blobs = new BlobStore(db, new NullBlobTransport(), paths.SyncBlobsDirectory, _clock);
         var progress = new MemorySynced<NovelProgress>();
-        var store = new NovelStore(new MemorySynced<NovelBook>(), new MemorySynced<NovelEntry>(), progress, blobs, _clock);
-        var settings = Own(new SettingsStoreFactory(paths));
-        var dictionaries = new DictionaryLibrary(settings, new MemorySynced<NovelDictionary>(), blobs, new Device(), NullLogger<DictionaryLibrary>.Instance);
+        var store = new NovelStore(new MemorySynced<NovelBook>(), new MemorySynced<NovelEntry>(), progress, SdkBlobs(blobs), _clock);
+        var settings = new Helm.Tools.NovelReader.Demo.MemorySettings<NovelReaderSettings>();
+        var dictionaries = new DictionaryLibrary(Folders(paths), new MemorySynced<NovelDictionary>(), SdkBlobs(blobs), new Device(), NullLogger<DictionaryLibrary>.Instance);
         Directory.CreateDirectory(dictionaries.Folder);
         File.WriteAllText(Path.Combine(dictionaries.Folder, "ChinesePhienAmWords.txt"), HanVietFile);
-        settings.Get<NovelReaderSettings>(NovelReaderIds.ModuleId).Update(s => s.VoiceId = voiceId);
+        settings.Update(s => s.VoiceId = voiceId);
         var engine = new FakeEngine();
         var output = new FakeOutput();
         var viewModel = new NovelReaderViewModel(store, dictionaries, settings, new InlineUi(), new AcceptDialogs(), new Device(),
@@ -1483,7 +1469,17 @@ public sealed class NovelReaderTests : IDisposable
         return new Page(viewModel, store, progress, engine, output, dictionaries);
     }
 
-    private sealed record SyncedDevice(DictionaryLibrary Dictionaries, SyncedCollection<NovelDictionary> Records, SyncEngine Engine);
+    private sealed record SyncedDevice(DictionaryLibrary Dictionaries, Helm.Sdk.Data.IToolCollection<NovelDictionary> Records, SyncEngine Engine);
+
+    /// <summary>The novels' files on Helm's blob store, as a package gets them (ToolHost's adapter).</summary>
+    private static NovelBlobs SdkBlobs(BlobStore blobs)
+    {
+        var sdk = new Helm.ToolHost.ToolBlobs(blobs);
+        return new NovelBlobs(sdk, sdk);
+    }
+
+    private static Helm.Tools.NovelReader.Host.INovelFolders Folders(HelmPaths paths) =>
+        new Helm.Tools.NovelReader.Demo.DemoFolders(Path.Combine(paths.SettingsDirectory, NovelReaderIds.ModuleId, "files"));
 
     private SyncedDevice NewSyncedDevice(string name)
     {
@@ -1493,9 +1489,9 @@ public sealed class NovelReaderTests : IDisposable
         var blobs = new BlobStore(db, transport, paths.SyncBlobsDirectory, _clock);
         var engine = Own(new SyncEngine(db, transport, new InMemoryMasterKeyStore(_syncKey), [], time: _clock,
             debounce: TimeSpan.FromHours(1), blobs: blobs));
-        var records = Own(new SyncedCollection<NovelDictionary>(engine, DictionaryLibrary.Options));
-        var settings = Own(new SettingsStoreFactory(paths));
-        return new SyncedDevice(new DictionaryLibrary(settings, records, blobs, new Device(), NullLogger<DictionaryLibrary>.Instance), records, engine);
+        var data = Own(new Helm.ToolHost.ToolData(NovelReaderIds.Info, engine, NullLoggerFactory.Instance));
+        var records = data.Collection(DictionaryLibrary.Options);
+        return new SyncedDevice(new DictionaryLibrary(Folders(paths), records, SdkBlobs(blobs), new Device(), NullLogger<DictionaryLibrary>.Instance), records, engine);
     }
 
     private static async Task Sync(SyncedDevice device) =>
@@ -1570,12 +1566,12 @@ public sealed class NovelReaderTests : IDisposable
         public void Press(MediaButton button) => MediaButton?.Invoke(this, button);
     }
 
-    private sealed class Device : IDeviceInfo
+    private sealed class Device : IDeviceInfo, Helm.Tools.NovelReader.Host.IDeviceInfo
     {
         public string DeviceName => "PC";
     }
 
-    private sealed class Launcher : IProcessLauncher
+    private sealed class Launcher : IProcessLauncher, Helm.Tools.NovelReader.Host.IProcessLauncher
     {
         public string ExecutablePath => "";
         public bool IsElevated => false;

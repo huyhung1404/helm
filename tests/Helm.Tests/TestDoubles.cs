@@ -9,8 +9,20 @@ namespace Helm.Tests;
 /// An in-memory synced collection that can also play "another device" (<see cref="SetRemote"/>). Safe across threads
 /// like the real one: an agent job's worker writes from its own task while the asker polls.
 /// </summary>
-internal sealed class MemorySynced<T> : ISyncedCollection<T> where T : class
+/// <summary>Also the SDK's collection (a tool package's records): the same records, its change events too.</summary>
+internal sealed class MemorySynced<T> : ISyncedCollection<T>, Helm.Sdk.Data.IToolCollection<T> where T : class
 {
+    private EventHandler<Helm.Sdk.Data.ToolDataChangedEventArgs>? _toolChanged;
+
+    event EventHandler<Helm.Sdk.Data.ToolDataChangedEventArgs>? Helm.Sdk.Data.IToolCollection<T>.Changed
+    {
+        add => _toolChanged += value;
+        remove => _toolChanged -= value;
+    }
+
+    IReadOnlyList<Helm.Sdk.Data.ToolItem<T>> Helm.Sdk.Data.IToolCollection<T>.All() =>
+        All().Select(i => new Helm.Sdk.Data.ToolItem<T>(i.Id, i.Value, i.UpdatedAt)).ToList();
+
     private readonly SortedDictionary<string, T> _records = new(StringComparer.Ordinal);
     private readonly object _gate = new();
     private int _next;
@@ -32,7 +44,7 @@ internal sealed class MemorySynced<T> : ISyncedCollection<T> where T : class
     public void Upsert(string id, T value)
     {
         lock (_gate) _records[id] = value;
-        Changed?.Invoke(this, new SyncedChangedEventArgs([id], SyncChangeOrigin.Local));
+        Raise([id], SyncChangeOrigin.Local);
     }
 
     public string Add(T value)
@@ -46,8 +58,14 @@ internal sealed class MemorySynced<T> : ISyncedCollection<T> where T : class
     {
         lock (_gate)
             if (!_records.Remove(id)) return false;
-        Changed?.Invoke(this, new SyncedChangedEventArgs([id], SyncChangeOrigin.Local));
+        Raise([id], SyncChangeOrigin.Local);
         return true;
+    }
+
+    private void Raise(IReadOnlyList<string> ids, SyncChangeOrigin origin)
+    {
+        Changed?.Invoke(this, new SyncedChangedEventArgs(ids, origin));
+        _toolChanged?.Invoke(this, new Helm.Sdk.Data.ToolDataChangedEventArgs(ids, origin == SyncChangeOrigin.Remote));
     }
 
     /// <summary>A change that arrived from another device (null: deleted there).</summary>
@@ -58,7 +76,7 @@ internal sealed class MemorySynced<T> : ISyncedCollection<T> where T : class
             if (value is null) _records.Remove(id);
             else _records[id] = value;
         }
-        Changed?.Invoke(this, new SyncedChangedEventArgs([id], SyncChangeOrigin.Remote));
+        Raise([id], SyncChangeOrigin.Remote);
     }
 }
 
@@ -82,7 +100,7 @@ internal sealed class MemorySyncedLog<T> : ISyncedLog<T> where T : class
 }
 
 /// <summary>Runs posted work right away, on the calling thread.</summary>
-internal sealed class InlineUi : IUiDispatcher
+internal sealed class InlineUi : IUiDispatcher, Helm.Tools.NovelReader.Host.IUiDispatcher
 {
     public bool CheckAccess() => true;
 
@@ -125,12 +143,12 @@ internal sealed class SerialUi : IUiDispatcher
     }
 }
 
-internal sealed class AcceptDialogs : IDialogService
+internal sealed class AcceptDialogs : IDialogService, Helm.Tools.NovelReader.Host.IDialogService
 {
     public Task<bool> ConfirmAsync(string title, string message, string confirmText) => Task.FromResult(true);
 }
 
-internal sealed class MemoryClipboard : IClipboardService
+internal sealed class MemoryClipboard : IClipboardService, Helm.Tools.NovelReader.Host.IClipboardService
 {
     public string? Text { get; private set; }
 

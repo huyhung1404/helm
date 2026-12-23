@@ -101,7 +101,7 @@ public sealed class NovelReaderGrammarTests
     [Fact]
     public async Task The_word_classes_built_into_helm_load()
     {
-        var dictionary = new WordClassDictionary(NovelReaderServices.OpenWordClasses);
+        var dictionary = new WordClassDictionary(NovelReaderTool.OpenWordClasses);
 
         await dictionary.LoadAsync();
 

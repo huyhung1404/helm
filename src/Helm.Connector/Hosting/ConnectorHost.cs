@@ -35,6 +35,10 @@ internal static class ConnectorHost
         services.AddSingleton<IDeviceInfo, MachineDeviceInfo>();
         services.AddSingleton<IUiDispatcher, HeadlessUiDispatcher>();
         HeadlessTools.Add(services, selection);
-        return services.BuildServiceProvider();
+        var provider = services.BuildServiceProvider();
+        // A tool package's agent part, built in (Novel Reader): started now, so its collections are known to the sync
+        // engine before the first sync, as the built-in tools' are.
+        foreach (var tool in provider.GetServices<Helm.ToolHost.BuiltInTool>()) _ = tool.Instance;
+        return provider;
     }
 }

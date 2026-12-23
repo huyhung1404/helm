@@ -70,6 +70,17 @@ public sealed class ToolInstance : IDisposable
         }
     }
 
+    /// <summary>
+    /// A tool compiled into the app instead of loaded from a package (<see cref="BuiltInTool"/>): the same context and
+    /// services, its assemblies the app's own.
+    /// </summary>
+    /// <exception cref="ToolPackageException">The tool's id is not valid.</exception>
+    public static ToolInstance Of(IHelmTool tool, string version)
+    {
+        if (!ToolInfo.IsValidId(tool.Info.Id)) throw new ToolPackageException($"Bad tool id “{tool.Info.Id}”.");
+        return new ToolInstance(tool, new ToolLoadContext($"tool:{tool.Info.Id}:built-in", AppContext.BaseDirectory), version, development: false);
+    }
+
     public static ToolInstance Load(ToolCandidate candidate, bool collectible = false) =>
         Load(candidate.EntryPath, candidate.Manifest.Version, candidate.Manifest.Id, development: false, collectible);
 

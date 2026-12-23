@@ -8,24 +8,21 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
-using Helm.Core.Capture;
-using Helm.Core.Services;
-using Helm.Core.Settings;
-using Helm.Core.Sync;
 using Helm.Tools.NovelReader.Library;
 using Helm.Tools.NovelReader;
 using Helm.Tools.NovelReader.Dictionaries;
 using Helm.Tools.NovelReader.Reports;
 using Helm.Tools.NovelReader.Scraping;
 using Helm.Tools.NovelReader.Speech;
+using Helm.Sdk.Data;
+using Helm.Tools.NovelReader.Host;
 using Helm.Tools.NovelReader.Ui;
-using Helm.Shell.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Helm.Gallery;
+namespace Helm.Tools.NovelReader.Demo;
 
 /// <summary>Which Novel Reader a Gallery entry shows.</summary>
-internal enum NovelStage
+public enum NovelStage
 {
     /// <summary>Four novels (one with a picture cover, one from the web with new chapters), on the PC: Scrape from web too.</summary>
     Library,
@@ -70,34 +67,32 @@ internal enum NovelStage
 /// the few dictionary entries it needs, so it converts to real Vietnamese), its names, a report of a wrong translation,
 /// fake voices that never make a sound, and a fake AI that explains a held sentence.
 /// </summary>
-internal static class NovelDemo
+public static class NovelDemo
 {
-    public static Control Create(FakeModule module, NovelStage stage)
+    public static Control Create(NovelStage stage)
     {
         var dir = Path.Combine(Path.GetTempPath(), "helm-gallery", Guid.NewGuid().ToString("N"));
-        var paths = new HelmPaths(dir);
-        Directory.CreateDirectory(paths.SyncDirectory);
-        var db = new SyncDatabase(paths.SyncDatabaseFile, Enumerable.Range(0, 32).Select(i => (byte)(i + 3)).ToArray());
-        var blobs = new BlobStore(db, new NullBlobTransport(), paths.SyncBlobsDirectory);
-        var store = new NovelStore(new MemorySynced<NovelBook>(), new MemorySynced<NovelEntry>(), new MemorySynced<NovelProgress>(), blobs, TimeProvider.System);
-        var settings = new SettingsStoreFactory(paths);
-        var device = new Device();
-        var dictionaries = new DictionaryLibrary(settings, new MemorySynced<NovelDictionary>(), blobs, device, NullLogger<DictionaryLibrary>.Instance);
+        var memory = new MemoryBlobs();
+        var blobs = new NovelBlobs(memory, memory);
+        var store = new NovelStore(new MemoryCollection<NovelBook>(), new MemoryCollection<NovelEntry>(), new MemoryCollection<NovelProgress>(), blobs, TimeProvider.System);
+        var settings = new MemorySettings<NovelReaderSettings>();
+        var device = new DemoDevice();
+        var dictionaries = new DictionaryLibrary(new DemoFolders(dir), new MemoryCollection<NovelDictionary>(), blobs, device, NullLogger<DictionaryLibrary>.Instance);
         if (stage != NovelStage.NoDictionaries) WriteDictionaries(dictionaries.Folder);
-        settings.Get<NovelReaderSettings>(NovelReaderIds.ModuleId).Update(s =>
+        settings.Update(s =>
         {
             s.VoiceId = "vieneu:ngoc-huyen";
             s.Mode = stage == NovelStage.Study ? Helm.Tools.NovelReader.Conversion.ConvertMode.Study : Helm.Tools.NovelReader.Conversion.ConvertMode.VietPhrase;
             s.HoverHighlight = true;
             s.ShowNamesPanel = false;
         });
-        var reports = new TranslationReportStore(new MemorySynced<TranslationReport>());
+        var reports = new TranslationReportStore(new MemoryCollection<TranslationReport>());
         var phone = stage is NovelStage.LibraryPhone or NovelStage.SettingsPhone;
-        var vm = new NovelReaderViewModel(store, dictionaries, settings, new AvaloniaUi(), new YesDialogs(), device,
+        var vm = new NovelReaderViewModel(store, dictionaries, settings, new DemoUi(), new YesDialogs(), device,
             new SpeechCatalog([new DemoVoices("vieneu", phone), new DemoVoices(phone ? "android" : "win", phone)]), new SilentAudio(), new NoLauncher(), new NoClipboard(),
-            NullLogger<NovelReaderViewModel>.Instance, reports: reports, captureTargets: [new DemoVocabulary()]);
+            NullLogger<NovelReaderViewModel>.Instance, reports: reports, capture: new DemoCapture());
         var host = new Host(phone);
-        var view = new NovelReaderView(module, vm, host, new NoClipboard());
+        var view = new NovelReaderView(vm, host, new NoClipboard());
 
         // The library is filled before the page comes up, as the synced novels are in Helm.
         var frame = new ContentControl();
@@ -110,9 +105,9 @@ internal static class NovelDemo
     }
 
     /// <summary>For the headless tests: the same page, built and shown, with the stage applied.</summary>
-    public static async Task<(NovelReaderView View, NovelReaderViewModel ViewModel)> CreateAsync(FakeModule module, NovelStage stage, Window window)
+    public static async Task<(NovelReaderView View, NovelReaderViewModel ViewModel)> CreateAsync(NovelStage stage, Window window)
     {
-        var frame = (ContentControl)Create(module, stage);
+        var frame = (ContentControl)Create(stage);
         window.Content = frame;
         window.Show();
         for (var i = 0; i < 400 && frame.Content is not NovelReaderView; i++) await Task.Delay(10);
@@ -182,7 +177,7 @@ internal static class NovelDemo
 
     // ---- The library ------------------------------------------------------------------------------------------------------
 
-    private static async Task SeedAsync(NovelStage stage, NovelStore store, TranslationReportStore reports, SettingsStoreFactory settings, NovelReaderViewModel vm)
+    private static async Task SeedAsync(NovelStage stage, NovelStore store, TranslationReportStore reports, IToolSettingsStore<NovelReaderSettings> settings, NovelReaderViewModel vm)
     {
         if (stage is NovelStage.FirstRun or NovelStage.NoDictionaries) return;
         var device = "HUNG-PC";
@@ -225,7 +220,7 @@ internal static class NovelDemo
             Helm = "rừng trúc xào xạc",
         }, device);
 
-        settings.Get<NovelReaderSettings>(NovelReaderIds.ModuleId).Update(s => s.OpenBookId = main);
+        settings.Update(s => s.OpenBookId = main);
         await Task.CompletedTask;
         _ = vm;
     }
@@ -412,20 +407,6 @@ internal static class NovelDemo
 
     // ---- Stand-ins --------------------------------------------------------------------------------------------------
 
-    private sealed class Device : IDeviceInfo
-    {
-        public string DeviceName => "HUNG-PC";
-    }
-
-    private sealed class NoLauncher : IProcessLauncher
-    {
-        public string ExecutablePath => "";
-        public bool IsElevated => false;
-        public void OpenFolder(string path) { }
-        public void OpenUrl(string url) { }
-        public void StartNewInstance(string? arguments = null) { }
-    }
-
     /// <summary>Voices that "speak" a little silence: VieNeu's two, and the PC's or the phone's own.</summary>
     private sealed class DemoVoices(string prefix, bool phone) : ISpeechEngine
     {
@@ -461,19 +442,6 @@ internal static class NovelDemo
             add { }
             remove { }
         }
-    }
-
-    /// <summary>Vocabulary, as the held sentence's words go to it.</summary>
-    private sealed class DemoVocabulary : ICaptureTarget
-    {
-        public string Id => HeldSentenceViewModel.VocabularyTarget;
-        public string ModuleId => "vocab";
-        public string Name => "Vocabulary";
-        public string Prefix => "v";
-        public string Example => "";
-        public int Order => 0;
-        public CapturePreview Preview(string text) => new(true, text);
-        public CaptureResult Capture(string text) => new(true, "Added");
     }
 
     private sealed class Host(bool phone) : INovelReaderPageHost

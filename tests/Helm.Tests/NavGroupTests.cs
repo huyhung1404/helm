@@ -17,7 +17,6 @@ public class NavGroupTests
         ["quick-capture"] = ModuleGroup.Planning,
         ["wallet"] = ModuleGroup.MoneyAndMedia,
         ["scratch"] = ModuleGroup.MoneyAndMedia,
-        ["novel-reader"] = ModuleGroup.MoneyAndMedia,
         ["vault"] = ModuleGroup.SecurityAndServers,
         ["ssh"] = ModuleGroup.SecurityAndServers,
         ["vocab"] = ModuleGroup.Learning,

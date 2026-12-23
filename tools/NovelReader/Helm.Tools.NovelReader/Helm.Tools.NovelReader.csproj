@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Helm.Tools.NovelReader.Tests" />
+    <InternalsVisibleTo Include="Helm.Tests" />
   </ItemGroup>
 
   <ItemGroup>

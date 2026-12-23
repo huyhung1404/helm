@@ -29,7 +29,7 @@ public sealed class LanguageToolsTests
     [Fact]
     public void A_held_sentences_word_goes_to_Vocabulary_with_the_sentence_as_its_note_and_an_undo()
     {
-        var held = new HeldSentenceViewModel([new VocabCaptureTarget(_vocab)]);
+        var held = new HeldSentenceViewModel(new Helm.ToolHost.ToolCapture(() => [new VocabCaptureTarget(_vocab)]));
 
         held.Show(Held());
 
@@ -62,7 +62,7 @@ public sealed class LanguageToolsTests
     [Fact]
     public void A_word_already_there_is_said_so_and_without_Vocabulary_there_is_no_chip()
     {
-        var held = new HeldSentenceViewModel([new VocabCaptureTarget(_vocab)]);
+        var held = new HeldSentenceViewModel(new Helm.ToolHost.ToolCapture(() => [new VocabCaptureTarget(_vocab)]));
         _vocab.AddWord("补救");
         held.Show(Held());
         held.Words[0].Keep = true;
@@ -70,7 +70,7 @@ public sealed class LanguageToolsTests
         Assert.True(held.IsShown);
         Assert.Contains("already in your words", held.Problem, StringComparison.Ordinal);
 
-        var alone = new HeldSentenceViewModel([]);
+        var alone = new HeldSentenceViewModel(null);
         alone.Show(Held());
         Assert.False(alone.HasWords);
         Assert.False(alone.AddWordsCommand.CanExecute(null));
@@ -80,7 +80,7 @@ public sealed class LanguageToolsTests
     public async Task The_speaker_says_the_held_sentence_and_shows_why_it_could_not()
     {
         var said = new List<string>();
-        var held = new HeldSentenceViewModel([], s =>
+        var held = new HeldSentenceViewModel(null, s =>
         {
             said.Add(s);
             return Task.FromResult<string?>("No Chinese voice.");

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Helm.Core.Ui;
 using Helm.Gallery;
+using Helm.Tools.NovelReader.Demo;
 using Helm.Tools.NovelReader;
 using Helm.Tools.NovelReader.Conversion;
 using Helm.Tools.NovelReader.Ui;
@@ -15,7 +16,6 @@ namespace Helm.Ui.Tests;
 /// <summary>The shared Novel Reader page (Helm.Tools.NovelReader.UI) with its real view model over the Gallery's library.</summary>
 public sealed class NovelReaderViewTests
 {
-    private readonly FakeModule _module = new("novel-reader", "Novel Reader");
 
     /// <summary>
     /// Closes the sheets an earlier test left open. Done here, not in a Dispose: the headless runner sets up a fresh
@@ -29,7 +29,7 @@ public sealed class NovelReaderViewTests
     private async Task<(Window Window, NovelReaderView View, NovelReaderViewModel Vm)> Show(NovelStage stage, double width = 1200)
     {
         var window = new Window { Width = width, Height = 860 };
-        var (view, vm) = await NovelDemo.CreateAsync(_module, stage, window);
+        var (view, vm) = await NovelDemo.CreateAsync(stage, window);
         await view.Activation;
         await Settle();
         return (window, view, vm);
@@ -175,10 +175,11 @@ public sealed class NovelReaderViewTests
     }
 
     [AvaloniaFact]
-    public async Task The_settings_sheet_has_the_switch_first_and_only_what_the_platform_has()
+    public async Task The_settings_sheet_has_only_what_the_platform_has_and_no_on_off_switch()
     {
         var (window, _, _) = await Show(NovelStage.Settings);
-        Assert.True(Says(window, "Novel Reader is on"));
+        // The tool is turned on and off in General → Tools, as every package.
+        Assert.False(Says(window, "Novel Reader is on"));
         Assert.True(Says(window, "Chapters downloaded at once"));
         Assert.False(Says(window, "With the screen off"));
         Assert.False(Says(window, "Novel Lens"));
@@ -190,16 +191,5 @@ public sealed class NovelReaderViewTests
         Assert.True(Says(window, "Novel Lens"));
         Assert.False(Says(window, "Chapters downloaded at once"));
         Assert.False(Says(window, "Mark the paragraph under the mouse"));
-    }
-
-    [AvaloniaFact]
-    public async Task Turning_the_tool_off_keeps_the_library_but_read_only()
-    {
-        var (window, view, _) = await Show(NovelStage.Library);
-        _module.IsEnabled = false;
-        await Settle();
-        Assert.True(Says(window, "Novel Reader is turned off"));
-        Assert.False(view.GetVisualDescendants().OfType<NovelLibraryView>().Single().IsEnabled);
-        _module.IsEnabled = true;
     }
 }

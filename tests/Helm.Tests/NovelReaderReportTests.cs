@@ -154,7 +154,7 @@ public sealed class NovelReaderReportTests
             CreatedAt = _clock.GetUtcNow(), Device = "PC",
         };
         var wrong = right with { Chinese = "他父亲的剑.", Helm = "Hắn phụ thân của kiếm.", Correct = "Kiếm của phụ thân hắn.", Note = "", Pieces = [], Paragraph = "他父亲的剑." };
-        var reports = new List<SyncedItem<TranslationReport>> { new("2", right, _clock.GetUtcNow()), new("1", wrong, _clock.GetUtcNow()) };
+        var reports = new List<Helm.Sdk.Data.ToolItem<TranslationReport>> { new("2", right, _clock.GetUtcNow()), new("1", wrong, _clock.GetUtcNow()) };
 
         var document = TranslationReportDocument.Build(reports, _clock.GetUtcNow(), r => r == right ? "chào  Ngươi." : "Hắn phụ thân của kiếm.");
 
@@ -172,7 +172,7 @@ public sealed class NovelReaderReportTests
         Assert.DoesNotContain("- **Paragraph:** 他父亲的剑.", document);
     }
 
-    private sealed class Phone : IDeviceInfo
+    private sealed class Phone : IDeviceInfo, Helm.Tools.NovelReader.Host.IDeviceInfo
     {
         public string DeviceName => "Phone";
     }

@@ -38,6 +38,8 @@
     <ProjectReference Include="..\Helm.Modules.Notes.Core\Helm.Modules.Notes.Core.csproj" />
     <ProjectReference Include="..\Helm.Modules.Missions.Core\Helm.Modules.Missions.Core.csproj" />
     <ProjectReference Include="..\Helm.Modules.Vocab.Core\Helm.Modules.Vocab.Core.csproj" />
+    <!-- Tools written for the SDK run here built in (BuiltInTool): Novel Reader's agent part. -->
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
     <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj" />
   </ItemGroup>
 

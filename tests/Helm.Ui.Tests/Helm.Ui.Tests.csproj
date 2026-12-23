@@ -37,7 +37,7 @@
     <ProjectReference Include="..\..\src\Helm.Modules.Scratch.UI\Helm.Modules.Scratch.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Habits.UI\Helm.Modules.Habits.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Missions.UI\Helm.Modules.Missions.UI.csproj" />
-    <ProjectReference Include="..\..\src\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj" />
+    <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Ssh.UI\Helm.Modules.Ssh.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Vocab.UI\Helm.Modules.Vocab.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Wallet.UI\Helm.Modules.Wallet.UI.csproj" />
@@ -54,7 +54,6 @@
     <Compile Include="..\..\src\Helm.Gallery\HabitsDemo.cs" Link="HabitsDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\MissionsDemo.cs" Link="MissionsDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\BugReportsDemo.cs" Link="BugReportsDemo.cs" />
-    <Compile Include="..\..\src\Helm.Gallery\NovelDemo.cs" Link="NovelDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\SshDemo.cs" Link="SshDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\VocabDemo.cs" Link="VocabDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\WalletDemo.cs" Link="WalletDemo.cs" />

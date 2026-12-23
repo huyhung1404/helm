@@ -12,6 +12,28 @@ public static class NovelReaderIds
     public const string DisplayName = "Novel Reader";
 
     public const string Description = "Read Chinese novels in Vietnamese: VietPhrase conversion, the names you fix per novel, and reading aloud. Your novels sync privately.";
+
+    /// <summary>
+    /// The tool as Helm lists it. Its icon: an open book with three lines on each page and the spine between them, cut
+    /// out of the filled book (a package's icon is one filled shape in a 24 box).
+    /// </summary>
+    public static Helm.Sdk.ToolInfo Info { get; } = new(ModuleId, DisplayName, Description, Helm.Sdk.ToolGroup.MoneyAndMedia,
+        Icon: "F0 M12 5.3 C9.6 3.1 5.8 2.4 1.4 2.9 V19.2 C5.8 18.7 9.6 19.4 12 21.6 C14.4 19.4 18.2 18.7 22.6 19.2 V2.9 C18.2 2.4 14.4 3.1 12 5.3 Z "
+            + "M11.4 6.4 H12.6 V19.8 H11.4 Z M4 7 H9.8 V8.5 H4 Z M4 10.4 H9.8 V11.9 H4 Z M4 13.8 H9.8 V15.3 H4 Z "
+            + "M14.2 7 H20 V8.5 H14.2 Z M14.2 10.4 H20 V11.9 H14.2 Z M14.2 13.8 H20 V15.3 H14.2 Z",
+        Color: "#818CF8");
+}
+
+/// <summary>
+/// Novel Reader's agent part alone (its synced data, the novels' store, the reports, the MCP tools): what Fairy's
+/// connector hosts, with no page, voices or dictionaries. Not a package's entry: the package's is NovelReaderTool.
+/// </summary>
+public sealed class NovelAgentTool : Helm.Sdk.IHelmTool
+{
+    public Helm.Sdk.ToolInfo Info => NovelReaderIds.Info;
+
+    public void ConfigureServices(Microsoft.Extensions.DependencyInjection.IServiceCollection services, Helm.Sdk.IToolContext context) =>
+        services.AddNovelReaderAgentCore(context);
 }
 
 /// <summary>
