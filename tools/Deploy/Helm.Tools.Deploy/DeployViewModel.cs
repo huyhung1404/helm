@@ -242,6 +242,9 @@ public interface IDeployBackend
 
     BatchModel? Running { get; }
 
+    /// <summary>The running batch as last read (any thread), for agents; by default what the page shows.</summary>
+    BatchProgress? Progress => Running?.Progress;
+
     bool IsRunning { get; }
 
     /// <summary>The running batch changed (UI thread).</summary>

@@ -41,6 +41,8 @@ public sealed class DeployBackend : IDeployBackend
 
     public BatchModel? Running => _runner.Current;
 
+    public BatchProgress? Progress => _runner.Latest ?? _runner.Current?.Progress;
+
     public bool IsRunning => _runner.IsRunning;
 
     public event EventHandler? Changed;

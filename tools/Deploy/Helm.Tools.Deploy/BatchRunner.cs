@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Helm.Sdk;
 using Helm.Sdk.Releasing;
 using Helm.Sdk.Shell;
@@ -46,14 +47,18 @@ public sealed class BatchRunner : IToolBackground
     private DateTimeOffset _started;
     private string _title = "";
     private int _finishing;
+    private readonly ILogger _log;
+    private volatile BatchProgress? _latest;
 
-    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github) : this(gate, shell, store, github, null)
+    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github, ILogger<BatchRunner> log)
+        : this(gate, shell, store, github, null, log)
     {
     }
 
     /// <param name="poll">How often runs are read while the batch is open (tests: a few ms); public reads wait 11 times as long.</param>
-    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github, TimeSpan? poll)
+    public BatchRunner(IReleaseGate gate, IToolShell shell, DeployStore store, PublicGitHub github, TimeSpan? poll, ILogger? log = null)
     {
+        _log = log ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
         Poll = poll ?? TimeSpan.FromSeconds(8);
         PublicPoll = poll is { } p ? p * 11 : TimeSpan.FromSeconds(90);
         _gate = gate;
@@ -61,6 +66,12 @@ public sealed class BatchRunner : IToolBackground
         _store = store;
         _github = github;
     }
+
+    /// <summary>
+    /// The batch as last read, at once (any thread): what agents are told. <see cref="Current"/> follows it on the UI
+    /// thread, which can be later than this.
+    /// </summary>
+    public BatchProgress? Latest => _latest;
 
     /// <summary>The batch shown on the page and in the overlay; null when none ran since the tool started.</summary>
     public BatchModel? Current { get; private set; }
@@ -242,9 +253,13 @@ public sealed class BatchRunner : IToolBackground
             var open = _batch?.IsOpen == true;
             foreach (var item in _items.Where(i => !i.IsOver))
             {
+                var before = item.Phase;
                 try
                 {
                     await StepAsync(item, open, times, ct).ConfigureAwait(false);
+                    if (item.Phase != before)
+                        _log.LogInformation("Deploy: {Item} {Before} → {After}{Note}", item.Line.Title, before, item.Phase,
+                            item.Note is { } note ? " (" + note + ")" : "");
                 }
                 catch (OperationCanceledException)
                 {
@@ -342,6 +357,9 @@ public sealed class BatchRunner : IToolBackground
         {
             if (done.Conclusion == "success")
             {
+                // GitHub's list of jobs can lag behind the run: a run that ended has every step done.
+                item.Steps = [.. item.Steps.Select(s => s.Status == "completed" ? s
+                    : s with { Status = "completed", Conclusion = s.Conclusion ?? "success", CompletedAt = s.CompletedAt ?? DateTimeOffset.Now })];
                 times.Learn(item.Workflow, item.Steps);
                 item.Phase = ItemPhase.Checking;
             }
@@ -392,6 +410,7 @@ public sealed class BatchRunner : IToolBackground
         var now = DateTimeOffset.Now;
         var progress = new BatchProgress(_title, _started, _items.Select(i => ItemTracker.Describe(i.Line.Key, i.Line.Title,
             i.Candidate.Kind, i.Workflow, i.Phase, i.Run, i.Steps, times, now, i.Note)).ToList());
+        _latest = progress;
         _shell.Post(() =>
         {
             if (Current is null) Current = new BatchModel(progress);

@@ -111,6 +111,39 @@ public sealed class BatchRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Agents_read_the_batch_as_last_read_even_while_the_page_has_not_caught_up()
+    {
+        // A UI thread that never runs what is posted to it: the page stays behind, agents do not.
+        var late = new LateShell();
+        var runner = new BatchRunner(_gate, late, new DeployStore(Path.Combine(_root, "store")),
+            new PublicGitHub(new HttpClient(new FakeGitHub(0)), "o/helm"), TimeSpan.FromMilliseconds(20));
+        Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+
+        Assert.Null(runner.Current);
+        Assert.All(runner.Latest!.Items, i =>
+        {
+            Assert.Equal(ItemStage.Done, i.Stage);
+            Assert.Equal(i.StepsTotal, i.StepsDone);
+        });
+    }
+
+    private sealed class LateShell : IToolShell
+    {
+        public void Notify(string title, string message)
+        {
+        }
+
+        public void Post(Action action)
+        {
+        }
+
+        public void OpenTool(string id)
+        {
+        }
+    }
+
+    [Fact]
     public async Task A_tool_index_that_never_shows_the_version_fails_after_the_wait()
     {
         var wait = BatchRunner.IndexWait;

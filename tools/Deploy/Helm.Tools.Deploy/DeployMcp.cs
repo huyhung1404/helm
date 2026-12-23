@@ -109,7 +109,7 @@ public static class DeployMcp
         };
     }
 
-    private static object? Running(IDeployBackend backend) => backend.Running?.Progress is not { } p ? null : new
+    private static object? Running(IDeployBackend backend) => backend.Progress is not { } p ? null : new
     {
         title = p.Title,
         started = p.StartedAt,
