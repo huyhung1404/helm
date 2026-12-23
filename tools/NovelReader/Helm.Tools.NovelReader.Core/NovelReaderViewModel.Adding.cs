@@ -200,6 +200,9 @@ public sealed partial class NovelReaderViewModel
     public string? BookIdOfSource(string sourceUrl) =>
         _store.Books().FirstOrDefault(b => string.Equals(b.Value.SourceUrl, sourceUrl, StringComparison.Ordinal))?.Id;
 
+    /// <summary>Whether the novel's text has files still waiting to go up to the sync server.</summary>
+    public bool IsUploadPending(string bookId) => _store.GetBook(bookId) is { } book && _store.IsUploading(book);
+
     /// <summary>Whether the novel's download from the web is marked unfinished.</summary>
     public bool IsDownloadUnfinished(string bookId) => _store.GetBook(bookId)?.DownloadUnfinished == true;
 

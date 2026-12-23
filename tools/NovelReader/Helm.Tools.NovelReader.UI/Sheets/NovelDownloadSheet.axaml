@@ -45,6 +45,11 @@
             <StackPanel Spacing="8">
                 <TextBlock x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock x:Name="NoteText" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                <!-- Whether the novel is on the sync server (then on every device), or still waiting to go up -->
+                <Grid ColumnDefinitions="Auto,*">
+                    <ic:SymbolIcon x:Name="SyncIcon" Symbol="CloudCheckmark" FontSize="14" Margin="0,1,6,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="SyncText" Grid.Column="1" FontSize="12" TextWrapping="Wrap" />
+                </Grid>
                 <StackPanel x:Name="LivePanel" Spacing="6" IsVisible="False" core:Motion.EnterOnShow="True">
                     <TextBlock x:Name="LiveText" Classes="muted" TextWrapping="Wrap" />
                     <ProgressBar x:Name="LiveBar" Height="4" MinHeight="4" CornerRadius="2" Minimum="0" Maximum="1" />
@@ -60,7 +65,7 @@
             </StackPanel>
         </Border>
 
-        <ListBox x:Name="ChapterList" Classes="glass" Height="360" Background="Transparent" AutomationProperties.Name="Chapters">
+        <ListBox x:Name="ChapterList" Classes="glass" Height="290" Background="Transparent" AutomationProperties.Name="Chapters">
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="ui:DownloadRowItem">
                     <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8">
@@ -73,6 +78,15 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+
+        <!-- Chapters downloaded but kept only on this PC: into the novel (which syncs), and the copies go -->
+        <Button x:Name="KeepButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False"
+                ToolTip.Tip="Put every chapter downloaded on this PC into the novel, which syncs to your devices, and delete the downloaded copies">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="CloudArrowUp" FontSize="15" />
+                <TextBlock Text="Put in the novel and clear the copies" />
+            </StackPanel>
+        </Button>
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button x:Name="LogInButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

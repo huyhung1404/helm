@@ -417,6 +417,25 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
 
     public Task<SiteChapters?> SiteChaptersAsync(string sourceUrl) => Task.Run(() => _service.SiteList(sourceUrl));
 
+    public bool HasKept(string sourceUrl) => _service.HasKept(sourceUrl);
+
+    public async Task<int> PutKeptInNovelAsync(string bookId)
+    {
+        if (IsRunning || _novels.SourceUrlOf(bookId) is not { } url) return 0;
+        var added = 0;
+        if (await Task.Run(() => _service.Kept(url)) is { } kept)
+        {
+            var unfinished = _novels.IsDownloadUnfinished(bookId);
+            added = await _novels.SaveNewChaptersAsync(bookId, kept);
+            // Kept chapters with no list say nothing of what is missing: the novel stays as unfinished as it was.
+            if (unfinished && kept.Count(ScrapeOutcome.Failed) == 0 && kept.Items.Any(i => i.Link.Url.Length == 0))
+                _novels.MarkDownloadUnfinished(bookId, 0);
+        }
+        await Task.Run(() => _service.ForgetChapters(url));
+        _logger.LogInformation("Kept chapters of {Url} put in the novel ({Added} new) and their copies deleted", url, added);
+        return added;
+    }
+
     /// <summary>The site's cover made small like a picked one, or null.</summary>
     private byte[]? SmallCover(byte[]? picture)
     {

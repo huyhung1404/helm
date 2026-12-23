@@ -118,6 +118,15 @@ public interface INovelWebScraper : INotifyPropertyChanged
 
     /// <summary>The site's chapter list of a novel's source as this device last read it, with the chapters kept; null when none was kept.</summary>
     Task<SiteChapters?> SiteChaptersAsync(string sourceUrl);
+
+    /// <summary>Whether chapters downloaded for this source are still kept on the PC, outside the novel.</summary>
+    bool HasKept(string sourceUrl);
+
+    /// <summary>
+    /// Puts every chapter kept on the PC for the novel's source into the novel (it syncs from there), then deletes the
+    /// kept copies. Returns how many chapters went in.
+    /// </summary>
+    Task<int> PutKeptInNovelAsync(string bookId);
 }
 
 /// <summary>What only the phone has: its own text-to-speech voices and the battery settings that keep reading aloud going.</summary>

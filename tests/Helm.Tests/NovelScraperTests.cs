@@ -387,3 +387,29 @@ public sealed class NovelScraperKeptTests : IDisposable
         Assert.Equal("山寺夜雨", service.Kept(url)!.Title);
     }
 }
+
+public sealed class DownloadReportTests
+{
+    private static Helm.Tools.NovelReader.Books.Chapter C(string title) => new(title, ["正文。"]);
+
+    [Fact]
+    public void Without_the_sites_list_the_gaps_in_the_chapter_numbers_show_as_missing_in_their_place()
+    {
+        var rows = DownloadReport.Rows([C("第1章 一"), C("第2章 二"), C("第5章 五"), C("番外")], null);
+
+        Assert.Equal([1, 2, 3, 4, 5, 4], rows.Select(r => r.Number));
+        Assert.Equal([DownloadState.InNovel, DownloadState.InNovel, DownloadState.Missing, DownloadState.Missing, DownloadState.InNovel, DownloadState.InNovel],
+            rows.Select(r => r.State));
+        Assert.Equal("第3章", rows[2].Title);
+    }
+
+    [Fact]
+    public void With_the_sites_list_each_chapter_is_in_the_novel_kept_or_missing()
+    {
+        var site = new SiteChapters([new("第1章 一", "u1"), new("第2章 二", "u2"), new("第3章 三", "u3")], new HashSet<string> { "u2" }, DateTimeOffset.UnixEpoch);
+
+        var rows = DownloadReport.Rows([C("第1章 一")], site);
+
+        Assert.Equal([DownloadState.InNovel, DownloadState.Kept, DownloadState.Missing], rows.Select(r => r.State));
+    }
+}

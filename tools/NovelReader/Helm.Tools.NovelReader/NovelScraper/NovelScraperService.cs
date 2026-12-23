@@ -1020,18 +1020,34 @@ public sealed partial class NovelScraperService
         return sources;
     }
 
-    /// <summary>"第45章 …" → 45; null when the title has no chapter number in digits.</summary>
-    internal static int? ChapterNumber(string title) =>
-        ChapterNumberPattern().Match(title) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n) ? n : null;
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"第\s*(\d+)\s*[章节節回]")]
-    private static partial System.Text.RegularExpressions.Regex ChapterNumberPattern();
+    private static int? ChapterNumber(string title) => DownloadReport.ChapterNumber(title);
 
     /// <summary>
     /// Deletes the chapters kept from scraping <paramref name="sourceUrl"/>: the novel was saved. Until then they stay, so
     /// "Retry failed", or a preview closed and scraped again, does not download them again.
     /// </summary>
-    public void ForgetChapters(string sourceUrl) => TryDelete(Path.Combine(_cache, Hash(sourceUrl)));
+    public void ForgetChapters(string sourceUrl)
+    {
+        // The list's own folder (keyed by the address the download started from) and the chapters' (by the list's address).
+        if (Uri.TryCreate(sourceUrl.Trim(), UriKind.Absolute, out var start) && LoadList(start) is { } list && list.TocUrl != sourceUrl)
+            TryDelete(Path.Combine(_cache, Hash(list.TocUrl)));
+        TryDelete(Path.Combine(_cache, Hash(sourceUrl)));
+    }
+
+    /// <summary>Whether chapters downloaded from <paramref name="sourceUrl"/> are still kept on this device (outside the novel).</summary>
+    public bool HasKept(string sourceUrl)
+    {
+        try
+        {
+            if (!Uri.TryCreate(sourceUrl.Trim(), UriKind.Absolute, out var start)) return false;
+            var folder = Path.Combine(_cache, Hash(LoadList(start)?.TocUrl ?? start.AbsoluteUri));
+            return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.txt").Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Deletes chapters kept from runs more than a week old (scraped and never saved).</summary>
     private void TrimCache()

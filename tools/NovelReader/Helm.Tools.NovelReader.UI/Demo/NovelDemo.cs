@@ -507,6 +507,8 @@ public static class NovelDemo
         public ICommand ContinueCommand { get; } = new RelayCommand<BookCardViewModel>(_ => { });
         public ICommand LogInCommand { get; } = new RelayCommand<BookCardViewModel>(_ => { });
         public string? RunningBookId => null;
+        public bool HasKept(string sourceUrl) => true;
+        public Task<int> PutKeptInNovelAsync(string bookId) => Task.FromResult(1);
 
         /// <summary>A site list one chapter longer than the novel, its last chapter downloaded and two never reached.</summary>
         public Task<SiteChapters?> SiteChaptersAsync(string sourceUrl) => Task.FromResult<SiteChapters?>(new SiteChapters(
