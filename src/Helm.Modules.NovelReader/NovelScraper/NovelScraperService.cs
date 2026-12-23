@@ -34,6 +34,7 @@ public sealed partial class NovelScraperService
     private readonly string _profile;
     private readonly string _cache;
     private readonly string _windowSites;
+    private readonly string _slowSites;
     private readonly SemaphoreSlim _busy = new(1, 1);
     private readonly ISettingsStore<NovelReaderSettings> _settings;
 
@@ -45,6 +46,7 @@ public sealed partial class NovelScraperService
         _profile = Path.Combine(root, "scraper-profile");
         _cache = Path.Combine(root, "scraper");
         _windowSites = Path.Combine(root, "scraper-window-sites.txt");
+        _slowSites = Path.Combine(root, "scraper-slow-sites.txt");
     }
 
     /// <summary>A Cloudflare check came up while Helm looked by itself, with no one to pass it.</summary>
@@ -363,8 +365,76 @@ public sealed partial class NovelScraperService
 
     private sealed record ChapterList(string TocUrl, string Book, string? Site, IReadOnlyList<WebLink> Chapters, string? CoverUrl);
 
-    /// <summary>The chapter list, with every further page of it.</summary>
+    /// <summary>
+    /// The chapter list, kept on disk each time it is read. A site that refuses it (asked too often: the list comes with
+    /// no chapters) gives the one kept from the last run, so the chapters kept with it show at once and only the missing
+    /// ones are asked for; with none kept, Helm waits and asks again (a quiet run does not wait).
+    /// </summary>
     private async Task<ChapterList> ReadChapterListAsync(ScraperBrowser browser, Uri start, bool quiet,
+        IProgress<(string Status, int Done, int Total)> progress, CancellationToken ct)
+    {
+        for (var busy = 0; ; busy++)
+        {
+            try
+            {
+                var list = await ReadChapterListOnceAsync(browser, start, quiet, progress, ct);
+                SaveList(start, list);
+                return list;
+            }
+            catch (Exception ex) when (ex is NoChaptersException or TooBusyException)
+            {
+                if (LoadList(start) is { } kept)
+                {
+                    _logger.LogInformation("Scraper uses the chapter list kept from the last run ({Count} chapters): the site gave none ({Page})",
+                        kept.Chapters.Count, ex.Message);
+                    return kept;
+                }
+                if (quiet || browser.Quiet || busy >= BusyWaits.Length)
+                    throw new InvalidOperationException(busy > 0
+                        ? "The site keeps refusing the chapter list (asked too often). Try again in a while."
+                        : "No chapters on this page. Open the novel's chapter list (目录) and paste that address.");
+                if (busy == 0) RememberSlow(start.Host, ex.Message);
+                await CountDownAsync(TimeSpan.FromSeconds(BusyWaits[busy]), "the chapter list",
+                    status => progress.Report((status, 0, 0)), ct);
+            }
+        }
+    }
+
+    /// <summary>A chapter list page that gave no chapters; the message is what the page said.</summary>
+    private sealed class NoChaptersException(string page) : Exception(page);
+
+    private string ListFile(Uri start) => Path.Combine(_cache, Hash(start.AbsoluteUri), "list.json");
+
+    private void SaveList(Uri start, ChapterList list)
+    {
+        try
+        {
+            var file = ListFile(start);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, JsonSerializer.Serialize(list, Json));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Could not keep the chapter list of {Url}", start);
+        }
+    }
+
+    private ChapterList? LoadList(Uri start)
+    {
+        try
+        {
+            var file = ListFile(start);
+            if (!File.Exists(file)) return null;
+            var list = JsonSerializer.Deserialize<ChapterList>(File.ReadAllText(file), Json);
+            return list is { Chapters.Count: > 0 } ? list : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<ChapterList> ReadChapterListOnceAsync(ScraperBrowser browser, Uri start, bool quiet,
         IProgress<(string Status, int Done, int Total)> progress, CancellationToken ct)
     {
         progress.Report(("Reading the chapter list…", 0, 0));
@@ -401,8 +471,7 @@ public sealed partial class NovelScraperService
         }
 
         var chapters = ChapterLinks.Pick(tocUrl, links);
-        if (chapters.Count == 0)
-            throw new InvalidOperationException("No chapters on this page. Open the novel's chapter list (目录) and paste that address.");
+        if (chapters.Count == 0) throw new NoChaptersException(FirstLine(await browser.Tab.EvaluateStringAsync("document.title + '\\n' + (document.body ? document.body.innerText.slice(0, 300) : '')", ct)));
         var book = ScrapedBook.Title(list.BookName, list.Heading, list.Title);
         _logger.LogInformation("Scraper found {Count} chapters of {Book} at {Url}", chapters.Count, book, tocUrl);
         return new ChapterList(tocUrl, book, ScrapedBook.SiteName(list.Title), chapters, string.IsNullOrEmpty(list.Cover) ? null : list.Cover);
@@ -456,6 +525,10 @@ public sealed partial class NovelScraperService
         }
         MaybeEarly();
 
+        var host = new Uri(list.TocUrl).Host;
+        var slowSite = Listed(_slowSites, host);
+        var pace = new SitePace(slowSite);
+        var limit = new SiteLimit();
         var queue = new Queue<int>(todo);
         var alone = new List<int>();
         var gate = new object();
@@ -468,7 +541,7 @@ public sealed partial class NovelScraperService
                 int i;
                 lock (gate)
                 {
-                    if (!main && extraStopped) return;
+                    if (limit.GaveUp || (!main && extraStopped)) return;
                     if (!queue.TryDequeue(out i)) return;
                 }
                 var link = chapters[i];
@@ -481,11 +554,13 @@ public sealed partial class NovelScraperService
                     }
                     continue;
                 }
-                progress.Report(($"{Volatile.Read(ref done)}/{total} chapters · now {Name(link, null, i)}{resumed}", Volatile.Read(ref done), total));
+                var slow = pace.Gap > TimeSpan.Zero ? $" · the site limits speed: one chapter every {pace.Gap.TotalSeconds:0} s" : "";
+                progress.Report(($"{Volatile.Read(ref done)}/{total} chapters · now {Name(link, null, i)}{resumed}{slow}", Volatile.Read(ref done), total));
+                void Say(string status) => progress.Report(($"{Volatile.Read(ref done)}/{total} chapters · {status}", Volatile.Read(ref done), total));
                 ScrapeItem item;
                 try
                 {
-                    item = await FetchAsync(browser, tab, main, link, i, list, chapterUrls, cache, progress, ct);
+                    item = await FetchAsync(browser, tab, main, link, i, list, chapterUrls, cache, pace, limit, Say, progress, ct);
                 }
                 catch (TabStoppedException)
                 {
@@ -507,7 +582,8 @@ public sealed partial class NovelScraperService
             }
         }
 
-        var tabs = Math.Clamp(_settings.Current.ScrapeTabs, 1, 5);
+        // A site that limited Helm before is read with one tab, at its pace, from the start.
+        var tabs = slowSite ? 1 : Math.Clamp(_settings.Current.ScrapeTabs, 1, 5);
         var workers = new List<Task> { WorkAsync(browser.Tab, main: true) };
         for (var t = 1; t < Math.Min(tabs, todo.Count); t++)
             if (await browser.OpenTabAsync(ct) is { } extra) workers.Add(WorkAsync(extra, main: false));
@@ -517,7 +593,7 @@ public sealed partial class NovelScraperService
         {
             lock (gate) queue.Enqueue(i);
         }
-        if (alone.Count > 0)
+        if (alone.Count > 0 && !limit.GaveUp)
         {
             _logger.LogInformation("Scraper goes on with one tab for {Count} chapters", alone.Count);
             await WorkAsync(browser.Tab, main: true);
@@ -532,8 +608,9 @@ public sealed partial class NovelScraperService
                 ? "Every chapter is locked: the site wants you to log in or pay. Log in to the site (the web menu on a novel, or your own browser) and try again."
                 : "No chapter text came. The site may need a login, or show its text in a way Helm cannot read.");
 
-        _logger.LogInformation("Scraper finished {Book}: {Got}/{Total} chapters, {Locked} locked, {Skipped} already there, {Tabs} tabs",
-            list.Book, got, total, locked, result.Count(ScrapeOutcome.Skipped), workers.Count);
+        _logger.LogInformation("Scraper finished {Book}: {Got}/{Total} chapters, {Locked} locked, {Skipped} already there, {Tabs} tabs, pace {Pace} s{Stop}",
+            list.Book, got, total, locked, result.Count(ScrapeOutcome.Skipped), workers.Count, pace.Gap.TotalSeconds,
+            limit.GaveUp ? ", stopped: the site kept refusing" : "");
         return result;
     }
 
@@ -543,35 +620,109 @@ public sealed partial class NovelScraperService
     /// <summary>An extra tab gives its chapter back to the first tab (a check, a busy site, a closed window).</summary>
     private sealed class TabStoppedException() : Exception("The tab stopped");
 
-    /// <summary>A site's answer when asked too often.</summary>
-    private sealed class TooBusyException() : Exception("The site is busy");
+    /// <summary>A site's answer when asked too often (or a chapter page with no text, which such a site gives instead).</summary>
+    private sealed class TooBusyException(string page) : Exception(page);
 
-    /// <summary>One chapter, tried a few times; kept on disk when it came.</summary>
+    /// <summary>Waits <paramref name="wait"/>, saying every second how long is left.</summary>
+    private static async Task CountDownAsync(TimeSpan wait, string chapter, Action<string> say, CancellationToken ct)
+    {
+        var until = DateTime.UtcNow + wait;
+        for (var left = wait; left > TimeSpan.Zero; left = until - DateTime.UtcNow)
+        {
+            say($"the site refuses chapters asked for too fast: waiting {Math.Ceiling(left.TotalSeconds):0} s, then {chapter} again");
+            await Task.Delay(TimeSpan.FromSeconds(Math.Min(1, left.TotalSeconds)), ct);
+        }
+    }
+
+    /// <summary>
+    /// Waits after a site refuses a chapter (asked too often): about 20 chapters in a burst, then nothing for a minute or
+    /// two (novels.com.tw). Long enough together for such a site to let Helm in again.
+    /// </summary>
+    private static readonly int[] BusyWaits = [15, 30, 60, 120];
+
+    /// <summary>The time between two chapter pages, for every tab together; it grows each time the site refuses one.</summary>
+    private sealed class SitePace(bool slow)
+    {
+        private static readonly TimeSpan First = TimeSpan.FromSeconds(4);
+        private static readonly TimeSpan Most = TimeSpan.FromSeconds(15);
+        private readonly SemaphoreSlim _turn = new(1, 1);
+        private DateTime _next = DateTime.MinValue;
+
+        public TimeSpan Gap { get; private set; } = slow ? First : TimeSpan.Zero;
+
+        public void Slower() => Gap = Gap == TimeSpan.Zero ? First : TimeSpan.FromTicks(Math.Min(Most.Ticks, (long)(Gap.Ticks * 1.5)));
+
+        public async Task WaitTurnAsync(CancellationToken ct)
+        {
+            if (Gap == TimeSpan.Zero) return;
+            await _turn.WaitAsync(ct);
+            try
+            {
+                var wait = _next - DateTime.UtcNow;
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                _next = DateTime.UtcNow + Gap;
+            }
+            finally
+            {
+                _turn.Release();
+            }
+        }
+    }
+
+    /// <summary>
+    /// A chapter the site still refused after every wait leaves the run stalled; one more refused right after it ends the
+    /// run (the rest are left as failed, for "Retry failed" later). A chapter that comes clears it.
+    /// </summary>
+    private sealed class SiteLimit
+    {
+        public volatile bool Stalled;
+        public volatile bool GaveUp;
+    }
+
+    /// <summary>One chapter, tried a few times (and waited for, while the site refuses it); kept on disk when it came.</summary>
     private async Task<ScrapeItem> FetchAsync(ScraperBrowser browser, CdpSession tab, bool main, WebLink link, int index, ChapterList list,
-        IReadOnlySet<string> chapterUrls, string cache, IProgress<(string, int, int)> progress, CancellationToken ct)
+        IReadOnlySet<string> chapterUrls, string cache, SitePace pace, SiteLimit limit, Action<string> say,
+        IProgress<(string, int, int)> progress, CancellationToken ct)
     {
         ChapterPage? read = null;
-        for (var attempt = 1; attempt <= Attempts && read is null; attempt++)
+        int attempt = 0, busy = 0;
+        while (read is null)
         {
             try
             {
-                read = await ReadChapterAsync(browser, tab, main, link, index, list.Book, list.Site, chapterUrls, progress, ct);
+                read = await ReadChapterAsync(browser, tab, main, link, index, list.Book, list.Site, chapterUrls, pace, progress, ct);
+                limit.Stalled = false;
             }
             catch (CheckNeededException) when (main && browser.Quiet)
             {
                 // No one to pass the check: the quiet run ends here and is tried again later.
                 throw;
             }
-            catch (Exception ex) when (!main && (ex is CheckNeededException or TooBusyException || !tab.IsOpen))
+            catch (TooBusyException ex)
+            {
+                pace.Slower();
+                RememberSlow(new Uri(link.Url).Host, ex.Message);
+                if (!main) throw new TabStoppedException();
+                if (limit.Stalled || ++busy > BusyWaits.Length)
+                {
+                    if (limit.Stalled) limit.GaveUp = true;
+                    limit.Stalled = true;
+                    _logger.LogWarning("Scraper gave up on {Title} at {Url}: the site kept refusing it", link.Text, link.Url);
+                    break;
+                }
+                await CountDownAsync(TimeSpan.FromSeconds(BusyWaits[busy - 1]), Name(link, null, index), say, ct);
+            }
+            catch (Exception ex) when (!main && (ex is CheckNeededException || !tab.IsOpen))
             {
                 throw new TabStoppedException();
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.LogWarning(ex, "Scraper attempt {Attempt} failed for {Title} at {Url}", attempt, link.Text, link.Url);
+                _logger.LogWarning(ex, "Scraper attempt {Attempt} failed for {Title} at {Url}", attempt + 1, link.Text, link.Url);
                 if (!(main ? browser.Tab : tab).IsOpen)
                     throw new InvalidOperationException("The browser window was closed. Scrape again to pick up where it stopped.", ex);
-                if (attempt < Attempts) await Task.Delay(TimeSpan.FromSeconds((ex is TooBusyException ? 5 : 1.5) * attempt), ct);
+                if (++attempt >= Attempts) break;
+                await Task.Delay(TimeSpan.FromSeconds(1.5 * attempt), ct);
             }
         }
 
@@ -590,7 +741,7 @@ public sealed partial class NovelScraperService
 
     /// <summary>One chapter, joined from all its pages (123.html, 123_2.html…).</summary>
     private async Task<ChapterPage> ReadChapterAsync(ScraperBrowser browser, CdpSession tab, bool main, WebLink link, int index, string book, string? site,
-        IReadOnlySet<string> chapterUrls, IProgress<(string, int, int)> progress, CancellationToken ct)
+        IReadOnlySet<string> chapterUrls, SitePace pace, IProgress<(string, int, int)> progress, CancellationToken ct)
     {
         var parts = new List<string>();
         // The first tab is replaced when Edge starts again as a window for a check.
@@ -600,6 +751,7 @@ public sealed partial class NovelScraperService
         var pageUrl = link.Url;
         for (var page = 0; page < MaxChapterPages; page++)
         {
+            await pace.WaitTurnAsync(ct);
             var state = await LoadAsync(browser, Current(), pageUrl, quiet: false, progress, ct);
             var read = await Current().EvaluateAsync<ChapterJson>(ChapterJs, ct) ?? new ChapterJson();
             var text = read.Text ?? "";
@@ -620,7 +772,10 @@ public sealed partial class NovelScraperService
         }
         var title = Name(link, heading, index);
         var paragraphs = parts.SelectMany(p => ChapterText.Clean(p, book, site, title, heading)).ToList();
-        return new ChapterPage(new ScrapedChapter(title, paragraphs), ChapterText.LooksLocked(paragraphs, pageText));
+        var locked = ChapterText.LooksLocked(paragraphs, pageText);
+        // A chapter page with no text and no lock: what a site that limits how often it is asked gives instead.
+        if (paragraphs.Count == 0 && !locked) throw new TooBusyException(FirstLine(pageText));
+        return new ChapterPage(new ScrapedChapter(title, paragraphs), locked);
     }
 
     private static string Name(WebLink link, string? heading, int index) =>
@@ -649,7 +804,7 @@ public sealed partial class NovelScraperService
         if (state.Challenge) state = await PassCheckAsync(browser, url, progress, ct);
         if (state.Href.StartsWith("chrome-error:", StringComparison.Ordinal))
             throw new InvalidOperationException("The page could not be opened: " + FirstLine(state.Body));
-        if (state.Text < 400 && BusyPattern().IsMatch(state.Title + " " + state.Body)) throw new TooBusyException();
+        if (state.Text < 400 && BusyPattern().IsMatch(state.Title + " " + state.Body)) throw new TooBusyException(FirstLine(state.Title + "\n" + state.Body));
         return state;
     }
 
@@ -701,11 +856,23 @@ public sealed partial class NovelScraperService
         throw new InvalidOperationException("The Cloudflare check was not passed within 5 minutes.");
     }
 
-    private bool OpensInWindow(string host)
+    private bool OpensInWindow(string host) => Listed(_windowSites, host);
+
+    private void RememberWindow(string host) => AddTo(_windowSites, host);
+
+    /// <summary>A site that refused chapters asked for too fast: read with one tab, at a pace, from now on.</summary>
+    private void RememberSlow(string host, string page)
+    {
+        if (Listed(_slowSites, host)) return;
+        _logger.LogInformation("Scraper: {Host} refuses chapters asked for too fast, read slowly from now on. The page said: {Page}", host, page);
+        AddTo(_slowSites, host);
+    }
+
+    private static bool Listed(string file, string host)
     {
         try
         {
-            return File.Exists(_windowSites) && File.ReadAllLines(_windowSites).Contains(host, StringComparer.OrdinalIgnoreCase);
+            return File.Exists(file) && File.ReadAllLines(file).Contains(host, StringComparer.OrdinalIgnoreCase);
         }
         catch (IOException)
         {
@@ -713,13 +880,13 @@ public sealed partial class NovelScraperService
         }
     }
 
-    private void RememberWindow(string host)
+    private void AddTo(string file, string host)
     {
-        if (OpensInWindow(host)) return;
+        if (Listed(file, host)) return;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_windowSites)!);
-            File.AppendAllLines(_windowSites, [host]);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.AppendAllLines(file, [host]);
         }
         catch (IOException ex)
         {
@@ -896,7 +1063,25 @@ public sealed partial class NovelScraperService
               if (own > top) { top = own; best = el; }
             }
           }
-          if (best) for (var x of best.querySelectorAll('script,style,noscript,iframe,ins,.adsbygoogle')) x.style.display = 'none';
+          if (best) {
+            for (var x of best.querySelectorAll('script,style,noscript,iframe,ins,.adsbygoogle')) x.style.display = 'none';
+            // Ads put inside the text (a box with a link to another site, "造訪網站", "PR（…）"): hidden whole, so the
+            // sentence the site cut in two around one comes back as one.
+            var host = location.hostname.replace(/^www\./, '');
+            var marks = [];
+            for (var a of best.querySelectorAll('a[href]')) {
+              try { var h = new URL(a.href).hostname.replace(/^www\./, ''); if (h && h !== host && !h.endsWith('.' + host)) marks.push(a); } catch (e) {}
+            }
+            for (var x of best.querySelectorAll('div,section,aside,span,p')) {
+              var t = x.innerText || '';
+              if (t.length < 300 && /造訪網站|造访网站|Recommended by|(^|\n)\s*PR\s*[（(]/.test(t)) marks.push(x);
+            }
+            for (var m of marks) {
+              var box = m;
+              while (box.parentElement && box.parentElement !== best && (box.parentElement.innerText || '').length < 400) box = box.parentElement;
+              if (box !== best) box.style.display = 'none';
+            }
+          }
           var next = [];
           for (var a of document.querySelectorAll('a[href]')) {
             var t = (a.innerText || a.textContent || '').trim();

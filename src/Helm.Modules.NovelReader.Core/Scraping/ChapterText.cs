@@ -29,6 +29,10 @@ public static partial class ChapterText
     [GeneratedRegex(@"[　 ]{2,}| {4,}")]
     private static partial Regex RunTogether();
 
+    /// <summary>An ad's label line under its headline: "PR（AI聊天室<鄭恩美>）".</summary>
+    [GeneratedRegex(@"^PR\s*[（(].*[）)]$")]
+    private static partial Regex AdLabel();
+
     [GeneratedRegex(@"订阅本章|購買本章|购买本章|VIP章节|VIP章節|本章为VIP|本章為VIP|登录后|登錄後|登入後|付费章节|付費章節|解锁本章|解鎖本章|立即订阅|需要订阅|订阅后|訂閱後|畅读全文|暢讀全文|SVIP|下载APP免费读|扫码下载")]
     private static partial Regex LockNotice();
 
@@ -41,16 +45,28 @@ public static partial class ChapterText
         var titles = chapterTitles.Select(Key).Where(t => t.Length > 0).Distinct().ToList();
         var book = Key(bookTitle);
         var paragraphs = new List<string>();
+        var head = "";
         foreach (var raw in text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
         {
             foreach (var part in RunTogether().Split(raw))
             {
                 var line = Trim(part);
-                if (line.Length == 0 || IsSiteText(line)) continue;
+                if (line.Length == 0 || IsSiteText(line) || OnlyQuotes(line)) continue;
+                // Ads a site puts inside the text (novels.com.tw): a short headline, its source, then "造訪網站"; or a
+                // headline and "PR（…）". The ones Helm did not hide on the page are taken out with their short lines.
+                if (line is "Recommended by" or "造訪網站" or "造访网站" || AdLabel().IsMatch(line))
+                {
+                    var above = line.StartsWith("PR", StringComparison.Ordinal) ? 1 : line == "Recommended by" ? 0 : 2;
+                    for (var i = 0; i < above && paragraphs.Count > 0 && paragraphs[^1].Length <= 40 && !EndsLikeSentence(paragraphs[^1]); i++)
+                        paragraphs.RemoveAt(paragraphs.Count - 1);
+                    continue;
+                }
                 if (!string.IsNullOrEmpty(siteName) && line.Length <= 30 && line.Contains(siteName, StringComparison.Ordinal)) continue;
                 // The page repeats the chapter's title (sometimes after the book's) above the text; a heading there that
                 // is the start of the title, or the title the start of it ("第 53 章" for "第 53 章 归人"), is it too.
                 if (paragraphs.Count == 0 && (IsTitle(Key(line), titles, book) || IsShortTitle(line, titles))) continue;
+                // A title broken over lines and boxed ("【第45章" "壞端端的好起來了】"), and the rule under it ("------").
+                if (paragraphs.Count == 0 && (TitlePart(ref head, Key(line), titles) || line.All(c => c is '-' or '—' or '=' or '_' or '*'))) continue;
                 paragraphs.Add(line);
             }
         }
@@ -78,6 +94,21 @@ public static partial class ChapterText
         foreach (var button in Buttons) rest = rest.Replace(button, "", StringComparison.Ordinal);
         return rest.Length < line.Length && rest.All(c => char.IsWhiteSpace(c) || char.IsPunctuation(c) || char.IsSymbol(c));
     }
+
+    /// <summary>A line that, after the ones before it, is still the start of the chapter's title.</summary>
+    private static bool TitlePart(ref string head, string key, List<string> titles)
+    {
+        if (key.Length == 0) return false;
+        var joined = head + key;
+        if (!titles.Any(t => t.StartsWith(joined, StringComparison.Ordinal))) return false;
+        head = joined;
+        return true;
+    }
+
+    /// <summary>A line of only quote marks, left behind where a site cut a paragraph (an ad put in it).</summary>
+    private static bool OnlyQuotes(string line) => line.All(c => c is '"' or '\'' or '“' or '”' or '‘' or '’' or '「' or '」');
+
+    private static bool EndsLikeSentence(string line) => line[^1] is '。' or '！' or '？' or '”' or '」' or '…' or '.' or '!' or '?';
 
     private static bool IsShortTitle(string line, List<string> titles)
     {

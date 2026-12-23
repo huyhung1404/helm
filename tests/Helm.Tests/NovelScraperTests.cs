@@ -161,6 +161,22 @@ public sealed class NovelScraperTests
         Assert.Equal(["痛！", "好痛！", "头好痛！"], paragraphs);
     }
 
+    [Fact]
+    public void Ads_in_the_text_and_a_boxed_title_over_two_lines_are_left_out()
+    {
+        // novels.com.tw, as it came before the ads were hidden on the page.
+        const string page = "\"\n【第45章\n壞端端的好起來了】\n------------------------------------------\n" +
+            "這天下班之前，餘德非叫住店裡的眾人。\n" +
+            "老公~住樓下的學生請我吃晚餐~我吃飽再回家~\nPR（AI聊天室<鄭恩美>）\n" +
+            "樓下阿姨請我去她家吃手工奶酪~\nPR（免費觀看<與老師同居中！>）\nRecommended by\n" +
+            "即便老奶奶沒說，但江為也猜到，肯\n吃到飽餐廳「第一盤先拿什麼」？大票網友點\nYahoo奇摩（綜合報導）\n造訪網站\n" +
+            "定是肖遙提前準備的。\n\"\n“……”";
+
+        var paragraphs = ChapterText.Clean(page, "穿成男配非要獎勵一個病嬌女主嗎", null, "第45章 壞端端的好起來了");
+
+        Assert.Equal(["這天下班之前，餘德非叫住店裡的眾人。", "即便老奶奶沒說，但江為也猜到，肯", "定是肖遙提前準備的。", "“……”"], paragraphs);
+    }
+
     [Theory]
     [InlineData("死亡作业最新章节,死亡作业无弹窗全文阅读_飘天文学", "飘天文学")]
     [InlineData("黎闕閣牽[艾蒂晚楠], 黎闕閣牽[艾蒂晚楠]小說全文在線閱讀 - 半夏小說", "半夏小說")]
