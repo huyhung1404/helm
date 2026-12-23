@@ -80,7 +80,18 @@ internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : H
 /// can be made while Helm starts (its MCP provider, on a background thread), before the tray and the shell exist.
 /// </summary>
 internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell, IToolPlatform
-{
+{    public string DeviceName => services.GetRequiredService<Helm.Shell.Services.IDeviceInfo>().DeviceName;
+
+    public IEnumerable<Helm.Core.Capture.ICaptureTarget> CaptureTargets
+    {
+        get
+        {
+            var host = services.GetRequiredService<Helm.Core.Modules.IModuleHost>();
+            return Helm.Core.Capture.CaptureRouter.Available(services.GetServices<Helm.Core.Capture.ICaptureTarget>(), id => host.Find(id)?.IsEnabled == true);
+        }
+    }
+
+
     private readonly Lazy<bool> _webView = new(ToolWebPageHost.IsAvailable);
 
     public IToolWindowHost? Windows => services.GetRequiredService<ToolWindowHost>();
@@ -91,6 +102,8 @@ internal sealed class WindowsToolShell(IServiceProvider services) : IToolShell, 
         : null;
 
     public void Notify(string title, string message) => services.GetRequiredService<IUserNotifications>().Show(title, message);
+
+    public void Notify(string title, string message, Action? onClick) => services.GetRequiredService<IUserNotifications>().Show(title, message, onClick);
 
     public void Post(Action action)
     {

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Helm.Modules.NovelReader.Speech.VieNeu;
+using Helm.Tools.NovelReader.Speech.VieNeu;
 using Xunit;
 using Xunit.Abstractions;
 

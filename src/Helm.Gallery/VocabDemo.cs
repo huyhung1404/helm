@@ -89,7 +89,7 @@ internal static class VocabDemo
         });
         var ui = new AvaloniaUi();
         var quiz = new VocabQuiz(store, new Random(3));
-        var voice = new VocabVoice(() => null, null);
+        var voice = new VocabVoice(null);
         if (stage is VocabStage.CardWord or VocabStage.CardAnswer or VocabStage.CardAsksPinyin or VocabStage.CardPinyin or VocabStage.CardFull)
             return PopupCard(store, quiz, voice, words, stage);
         var vm = new VocabViewModel(store, quiz, settings, ui, new YesDialogs(), new NoClipboard(), voice, new VocabTextsViewModel(store, ui));

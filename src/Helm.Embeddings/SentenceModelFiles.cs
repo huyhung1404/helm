@@ -1,4 +1,4 @@
-using Helm.Core.Downloads;
+using Helm.Sdk.Downloads;
 
 namespace Helm.Embeddings;
 

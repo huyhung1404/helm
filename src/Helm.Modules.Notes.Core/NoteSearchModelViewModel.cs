@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Helm.Core.Downloads;
+using Helm.Sdk.Downloads;
 using Helm.Core.Services;
 using Helm.Embeddings;
 using Helm.Shell.Services;

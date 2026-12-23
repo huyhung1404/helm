@@ -88,6 +88,8 @@ public sealed class ToolInstance : IDisposable
         SyncEngine engine;
         ToolBlobs? blobs;
         var realBlobs = host.GetService<BlobStore>();
+        // A former built-in tool's files go to the package's places first (developer mode copies them from there).
+        ToolMoves.Apply(paths, Info.Id, loggers.CreateLogger("Helm.ToolHost.ToolMoves"));
         if (IsDevelopment)
         {
             var forks = host.GetRequiredService<ToolForks>();
@@ -123,10 +125,18 @@ public sealed class ToolInstance : IDisposable
         services.AddSingleton<IToolFiles>(new ToolFiles(LoadContext.Directory));
         // SDK 1.3
         services.AddSingleton<Sdk.Data.IToolStorage>(new ToolStorage(storageDir));
-        if (blobs is not null) services.AddSingleton<Sdk.Data.IToolBlobs>(blobs);
+        if (blobs is not null)
+        {
+            services.AddSingleton<Sdk.Data.IToolBlobs>(blobs);
+            services.AddSingleton<Sdk.Data.IToolBlobCache>(blobs); // SDK 1.5
+        }
         services.AddSingleton<Sdk.Shell.IToolNavigation>(new ToolNavigation(Info.Id, shell));
         services.AddSingleton<Sdk.Shell.IToolWindows>(_windows);
         services.AddSingleton<Sdk.Shell.IToolWebView>(new ToolWebView(platformParts?.WebView));
+        // SDK 1.5
+        services.AddSingleton<Sdk.Shell.IToolNotifications>(new ToolNotifications(shell));
+        services.AddSingleton<Sdk.Shell.IToolDevice>(new ToolDevice(platformParts?.DeviceName ?? Environment.MachineName));
+        services.AddSingleton<Sdk.Shell.IToolCapture>(new ToolCapture(() => platformParts?.CaptureTargets ?? []));
         // SDK 1.4: releasing, for the Deploy tool only; a build from source (developer mode) only reaches the test repository.
         if (Info.Id == ToolReleaseGate.ToolId && platformParts?.Releases is { } releases)
         {

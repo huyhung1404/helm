@@ -1,4 +1,4 @@
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Xunit;
 
 namespace Helm.Tests;

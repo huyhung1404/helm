@@ -1,9 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
-using Helm.Core.Downloads;
-using Helm.Modules.NovelReader;
-using Helm.Modules.NovelReader.Speech;
-using Helm.Modules.NovelReader.Speech.VieNeu;
+using Helm.Sdk.Downloads;
+using Helm.Tools.NovelReader;
+using Helm.Tools.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech.VieNeu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 

@@ -19,6 +19,15 @@ public interface IToolPlatform
 
     /// <summary>Releasing from Helm (SDK 1.4, the Deploy tool only); null on a device that does not release.</summary>
     ToolReleaseGates? Releases => null;
+
+    /// <summary>A notification with something to do on a click (SDK 1.5, <see cref="IToolNotifications"/>); by default a plain one.</summary>
+    void Notify(string title, string message, Action? onClick) => ((IToolShell)this).Notify(title, message);
+
+    /// <summary>This device's name (SDK 1.5, <see cref="IToolDevice"/>).</summary>
+    string DeviceName => Environment.MachineName;
+
+    /// <summary>Quick Capture's targets of the tools that are on (SDK 1.5, <see cref="IToolCapture"/>); read at each call.</summary>
+    IEnumerable<Helm.Core.Capture.ICaptureTarget> CaptureTargets => [];
 }
 
 /// <summary>The platform's side of <see cref="IToolWindows"/>.</summary>
@@ -38,6 +47,42 @@ public interface IToolWindowHandle
     event Action? Closed;
 }
 
+/// <summary><see cref="IToolNotifications"/> through the platform (a shell that lends nothing: plain notifications).</summary>
+internal sealed class ToolNotifications(IToolShell shell) : IToolNotifications
+{
+    public void Show(string title, string message, Action? onClick = null)
+    {
+        if (shell is IToolPlatform platform) platform.Notify(title, message, onClick);
+        else shell.Notify(title, message);
+    }
+}
+
+/// <summary><see cref="IToolDevice"/>.</summary>
+internal sealed class ToolDevice(string name) : IToolDevice
+{
+    public string Name { get; } = name;
+}
+
+/// <summary><see cref="IToolCapture"/> over Helm's Quick Capture targets.</summary>
+internal sealed class ToolCapture(Func<IEnumerable<Helm.Core.Capture.ICaptureTarget>> targets) : IToolCapture
+{
+    public bool Has(string targetId) => targets().Any(t => t.Id == targetId);
+
+    public ToolCaptureResult Capture(string targetId, string text)
+    {
+        if (targets().FirstOrDefault(t => t.Id == targetId) is not { } target) return new ToolCaptureResult(false, "That tool is not on.");
+        try
+        {
+            var result = target.Capture(text);
+            return new ToolCaptureResult(result.Saved, result.Message, result.Count, result.Undo);
+        }
+        catch (Exception ex)
+        {
+            return new ToolCaptureResult(false, ex.Message);
+        }
+    }
+}
+
 /// <summary><see cref="IToolStorage"/>: a folder made on first use.</summary>
 internal sealed class ToolStorage(string directory) : IToolStorage
 {
@@ -55,17 +100,54 @@ internal sealed class ToolStorage(string directory) : IToolStorage
 /// <see cref="IToolBlobs"/> over Helm's blob store. In developer mode new files go to the fork's store (never uploaded),
 /// and a file the fork lacks (named by a record copied from the real data) is read from the real store.
 /// </summary>
-internal sealed class ToolBlobs(BlobStore store, BlobStore? readFallback = null) : IToolBlobs
+internal sealed class ToolBlobs(BlobStore store, BlobStore? readFallback = null) : IToolBlobs, IToolBlobCache
 {
-    public async Task<ToolBlob> PutAsync(Stream source, IProgress<double>? progress = null, CancellationToken ct = default) =>
-        From(await store.ImportAsync(source, progress, ct).ConfigureAwait(false));
+    public event EventHandler<string>? Uploaded
+    {
+        add => store.Uploaded += value;
+        remove => store.Uploaded -= value;
+    }
 
-    public Task ReadAsync(ToolBlob blob, Stream destination, IProgress<double>? progress = null, CancellationToken ct = default)
+    public bool IsPending(string id) => store.IsPending(id);
+
+    public void Evict(string id) => store.Evict(id);
+
+    public void Discard(string id) => store.Discard(id);
+
+    public async Task<ToolBlob> PutAsync(Stream source, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        try
+        {
+            return From(await store.ImportAsync(source, progress, ct).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (Sdk(ex) is { } sdk)
+        {
+            throw sdk;
+        }
+    }
+
+    public async Task ReadAsync(ToolBlob blob, Stream destination, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         var reference = To(blob);
         var from = readFallback is not null && !store.IsCached(reference) ? readFallback : store;
-        return from.ReadAsync(reference, destination, progress, ct);
+        try
+        {
+            await from.ReadAsync(reference, destination, progress, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (Sdk(ex) is { } sdk)
+        {
+            throw sdk;
+        }
     }
+
+    /// <summary>Helm's own blob and sync errors as the SDK's (SDK 1.5), so a tool can tell them apart.</summary>
+    private static Exception? Sdk(Exception ex) => ex switch
+    {
+        BlobUnavailableException => new ToolBlobUnavailableException(ex.Message, ex),
+        BlobTooLargeException => new ToolBlobTooLargeException(ex.Message, ex),
+        SyncAuthException or SyncRequestException => new ToolSyncException(ex.Message, ex),
+        _ => null,
+    };
 
     public bool IsCached(ToolBlob blob)
     {

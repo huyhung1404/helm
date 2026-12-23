@@ -1,7 +1,7 @@
 using Android.Content;
 using Android.Content.PM;
 
-namespace Helm.Modules.NovelReader.Lens;
+namespace Helm.Tools.NovelReader.Lens;
 
 /// <summary>
 /// Whether Helm lists Novel Lens (<see cref="LensService"/>) as an accessibility service at all. Banking apps scan the

@@ -1,4 +1,4 @@
-using Helm.Modules.NovelReader.Lens;
+using Helm.Tools.NovelReader.Lens;
 using Xunit;
 
 namespace Helm.Tests;

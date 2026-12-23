@@ -4,11 +4,11 @@ using Android.Graphics;
 using Android.Runtime;
 using Android.Views;
 using Avalonia.Android;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.Logging;
 using Bitmap = Android.Graphics.Bitmap;
 
-namespace Helm.Modules.NovelReader.Lens;
+namespace Helm.Tools.NovelReader.Lens;
 
 /// <summary>
 /// The lens's two windows over the reading app: a small floating button, and the panel that covers the screen with the

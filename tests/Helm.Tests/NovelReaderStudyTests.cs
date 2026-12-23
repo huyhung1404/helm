@@ -1,6 +1,6 @@
-using Helm.Modules.NovelReader;
-using Helm.Modules.NovelReader.Conversion;
-using Helm.Modules.NovelReader.Dictionaries;
+using Helm.Tools.NovelReader;
+using Helm.Tools.NovelReader.Conversion;
+using Helm.Tools.NovelReader.Dictionaries;
 
 namespace Helm.Tests;
 

@@ -1,6 +1,6 @@
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 
-namespace Helm.Modules.NovelReader;
+namespace Helm.Tools.NovelReader;
 
 /// <summary>What Novel Reader's pages need from Android (pickers, the phone's settings), behind a seam so the pages do not call Android directly.</summary>
 public interface INovelPlatform

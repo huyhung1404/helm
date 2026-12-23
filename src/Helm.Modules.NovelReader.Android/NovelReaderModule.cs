@@ -3,10 +3,10 @@ using FluentIcons.Common;
 using Helm.Core.Modules;
 using Helm.Core.Platform;
 using Helm.Core.Services;
-using Helm.Modules.NovelReader.Playback;
-using Helm.Modules.NovelReader.Speech.VieNeu;
+using Helm.Tools.NovelReader.Playback;
+using Helm.Tools.NovelReader.Speech.VieNeu;
 
-namespace Helm.Modules.NovelReader;
+namespace Helm.Tools.NovelReader;
 
 /// <summary>
 /// Novel Reader on Android. Reading aloud keeps going with Helm in the background and the screen off, chapter after

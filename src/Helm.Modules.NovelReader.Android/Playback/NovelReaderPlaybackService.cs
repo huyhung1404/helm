@@ -6,7 +6,7 @@ using Android.Media;
 using Android.Media.Session;
 using Android.OS;
 using Helm.Core;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Notification = Android.App.Notification;
@@ -25,7 +25,7 @@ using StopForegroundFlags = Android.App.StopForegroundFlags;
 [assembly: Android.App.UsesPermission("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK")]
 [assembly: Android.App.UsesPermission("android.permission.WAKE_LOCK")]
 
-namespace Helm.Modules.NovelReader.Playback;
+namespace Helm.Tools.NovelReader.Playback;
 
 /// <summary>
 /// Keeps Novel Reader reading aloud while Helm is in the background or the screen is off, and goes on to the next

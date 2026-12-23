@@ -12,13 +12,13 @@ using Helm.Core.Capture;
 using Helm.Core.Services;
 using Helm.Core.Settings;
 using Helm.Core.Sync;
-using Helm.Modules.NovelReader.Library;
-using Helm.Modules.NovelReader;
-using Helm.Modules.NovelReader.Dictionaries;
-using Helm.Modules.NovelReader.Reports;
-using Helm.Modules.NovelReader.Scraping;
-using Helm.Modules.NovelReader.Speech;
-using Helm.Modules.NovelReader.Ui;
+using Helm.Tools.NovelReader.Library;
+using Helm.Tools.NovelReader;
+using Helm.Tools.NovelReader.Dictionaries;
+using Helm.Tools.NovelReader.Reports;
+using Helm.Tools.NovelReader.Scraping;
+using Helm.Tools.NovelReader.Speech;
+using Helm.Tools.NovelReader.Ui;
 using Helm.Shell.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -87,7 +87,7 @@ internal static class NovelDemo
         settings.Get<NovelReaderSettings>(NovelReaderIds.ModuleId).Update(s =>
         {
             s.VoiceId = "vieneu:ngoc-huyen";
-            s.Mode = stage == NovelStage.Study ? Helm.Modules.NovelReader.Conversion.ConvertMode.Study : Helm.Modules.NovelReader.Conversion.ConvertMode.VietPhrase;
+            s.Mode = stage == NovelStage.Study ? Helm.Tools.NovelReader.Conversion.ConvertMode.Study : Helm.Tools.NovelReader.Conversion.ConvertMode.VietPhrase;
             s.HoverHighlight = true;
             s.ShowNamesPanel = false;
         });
@@ -145,7 +145,7 @@ internal static class NovelDemo
                 vm.PlayPauseCommand.Execute(null);
                 break;
             case NovelStage.Word when first?.Line is { } line:
-                vm.OpenWord(first, line.Segments.First(s => s.Kind == Helm.Modules.NovelReader.Conversion.SegmentKind.Name));
+                vm.OpenWord(first, line.Segments.First(s => s.Kind == Helm.Tools.NovelReader.Conversion.SegmentKind.Name));
                 break;
             case NovelStage.Sentence when vm.Paragraphs.Skip(2).FirstOrDefault() is { Line: { } said } paragraph:
                 vm.HoldSentence(paragraph, said.Segments.ToList().FindIndex(s => s.IsWord));

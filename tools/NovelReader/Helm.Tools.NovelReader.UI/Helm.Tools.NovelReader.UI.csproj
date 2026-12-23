@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Novel Reader page, ONE view for every platform (Windows through Helm.Ui.Windows, Android, later macOS/iOS): the
+       library (adding a novel, its preview, the covers), the reader (the text, the player, reading aloud), the sheets (a
+       word, a held sentence, the chapters, the reading options, the names, the wrong translations, a book) and the
+       settings sheet. What differs per platform (file pickers, scraping the web on the PC, the phone's voices, Novel
+       Lens) comes through INovelReaderPageHost. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.NovelReader.Ui</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+    <ProjectReference Include="..\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj" />
+  </ItemGroup>
+
+</Project>

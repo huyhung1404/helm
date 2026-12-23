@@ -36,7 +36,7 @@ public static class VocabCoreServices
             sp.GetRequiredService<ISyncedLog<VocabReview>>(),
             sources: sp.GetRequiredService<ISyncedCollection<VocabSource>>()));
         services.AddSingleton(sp => new VocabQuiz(sp.GetRequiredService<VocabStore>()));
-        services.AddSingleton(sp => new VocabVoice(() => sp.GetService<Helm.Modules.NovelReader.Speech.WordPronouncer>(), sp.GetService<Helm.Core.Services.IProcessLauncher>()));
+        services.AddSingleton(sp => new VocabVoice(sp.GetService<Helm.Core.Services.IProcessLauncher>()));
         // Quick Capture ("/v relative"), the share sheet and the phone's text selection add words through this.
         services.AddSingleton(sp => new VocabCaptureTarget(sp.GetRequiredService<VocabStore>()));
         services.AddSingleton<Helm.Core.Capture.ICaptureTarget>(sp => sp.GetRequiredService<VocabCaptureTarget>());

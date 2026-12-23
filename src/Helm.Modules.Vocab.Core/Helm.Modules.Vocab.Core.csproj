@@ -14,7 +14,6 @@
     <!-- IDialogService / IClipboardService: the portable seams both apps already implement. -->
     <ProjectReference Include="..\Helm.Shell\Helm.Shell.csproj" />
     <!-- Words are said by Novel Reader's word pronouncer (neural voices, offline fallback, both apps). -->
-    <ProjectReference Include="..\Helm.Modules.NovelReader.Core\Helm.Modules.NovelReader.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

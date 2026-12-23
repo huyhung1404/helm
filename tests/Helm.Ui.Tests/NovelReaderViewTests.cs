@@ -6,13 +6,13 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Helm.Core.Ui;
 using Helm.Gallery;
-using Helm.Modules.NovelReader;
-using Helm.Modules.NovelReader.Conversion;
-using Helm.Modules.NovelReader.Ui;
+using Helm.Tools.NovelReader;
+using Helm.Tools.NovelReader.Conversion;
+using Helm.Tools.NovelReader.Ui;
 
 namespace Helm.Ui.Tests;
 
-/// <summary>The shared Novel Reader page (Helm.Modules.NovelReader.UI) with its real view model over the Gallery's library.</summary>
+/// <summary>The shared Novel Reader page (Helm.Tools.NovelReader.UI) with its real view model over the Gallery's library.</summary>
 public sealed class NovelReaderViewTests
 {
     private readonly FakeModule _module = new("novel-reader", "Novel Reader");

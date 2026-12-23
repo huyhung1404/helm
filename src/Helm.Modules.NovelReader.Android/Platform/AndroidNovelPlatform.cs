@@ -4,14 +4,14 @@ using Android.OS;
 using Android.Provider;
 using Android.Speech.Tts;
 using Helm.Core.Platform;
-using Helm.Modules.NovelReader.Playback;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Playback;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.Logging;
 using AndroidApp = Android.App.Application;
 using AndroidUri = Android.Net.Uri;
 using Path = System.IO.Path;
 
-namespace Helm.Modules.NovelReader.Platform;
+namespace Helm.Tools.NovelReader.Platform;
 
 /// <summary>
 /// The Android side of Novel Reader's pages: the Storage Access Framework picker (a novel, dictionary files, a cover

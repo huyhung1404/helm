@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Helm.Core;
 
-namespace Helm.Modules.NovelReader.Lens;
+namespace Helm.Tools.NovelReader.Lens;
 
 /// <summary>
 /// Novel Lens: while a reading app is in front, a small button floats over it; pressed, Helm reads the page shown (a

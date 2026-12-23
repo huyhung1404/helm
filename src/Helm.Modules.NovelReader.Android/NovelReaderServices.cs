@@ -1,10 +1,10 @@
 using Helm.Core.Modules;
-using Helm.Modules.NovelReader.Playback;
-using Helm.Modules.NovelReader.Platform;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Playback;
+using Helm.Tools.NovelReader.Platform;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Helm.Modules.NovelReader;
+namespace Helm.Tools.NovelReader;
 
 public static class NovelReaderServices
 {

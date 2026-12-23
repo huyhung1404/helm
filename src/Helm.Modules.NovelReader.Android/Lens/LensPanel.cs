@@ -2,11 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Helm.Modules.NovelReader.Conversion;
-using Helm.Modules.NovelReader.Lens;
-using Helm.Modules.NovelReader.Ui;
+using Helm.Tools.NovelReader.Conversion;
+using Helm.Tools.NovelReader.Lens;
+using Helm.Tools.NovelReader.Ui;
 
-namespace Helm.Modules.NovelReader.Lens;
+namespace Helm.Tools.NovelReader.Lens;
 
 /// <summary>
 /// The lens's page over the reading app: each paragraph in study form (Chinese, pinyin, Hán Việt, Vietnamese) to scroll

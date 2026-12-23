@@ -1,5 +1,5 @@
 using Android.Gms.Tasks;
-using Helm.Modules.NovelReader.Lens;
+using Helm.Tools.NovelReader.Lens;
 using Xamarin.Google.MLKit.Vision.Common;
 using Xamarin.Google.MLKit.Vision.Text;
 using Xamarin.Google.MLKit.Vision.Text.Chinese;
@@ -7,7 +7,7 @@ using Bitmap = Android.Graphics.Bitmap;
 using RecognisedText = Xamarin.Google.MLKit.Vision.Text.Text;
 using Task = System.Threading.Tasks.Task;
 
-namespace Helm.Modules.NovelReader.Lens;
+namespace Helm.Tools.NovelReader.Lens;
 
 /// <summary>
 /// Chinese text recognition on the phone (ML Kit, its model inside the APK: offline, no Play services). Gives every

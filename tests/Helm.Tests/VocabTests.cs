@@ -422,7 +422,7 @@ public sealed class VocabTests
     public void Words_captured_together_are_counted_and_undone_together_leaving_the_ones_already_there()
     {
         const string paragraph = "他说：“我们必须补救。”然后走了。";
-        Assert.Equal("他说：“我们必须补救。”", Helm.Modules.NovelReader.Text.ChineseText.SentenceAround(paragraph, paragraph.IndexOf("补救", StringComparison.Ordinal)));
+        Assert.Equal("他说：“我们必须补救。”", Helm.Tools.NovelReader.Text.ChineseText.SentenceAround(paragraph, paragraph.IndexOf("补救", StringComparison.Ordinal)));
         var target = new VocabCaptureTarget(_store);
         _store.AddWord("必须");
 

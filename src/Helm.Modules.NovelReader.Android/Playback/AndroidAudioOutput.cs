@@ -1,10 +1,10 @@
 using Android.Content;
 using Android.Media;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.Logging;
 using AndroidApp = Android.App.Application;
 
-namespace Helm.Modules.NovelReader.Playback;
+namespace Helm.Tools.NovelReader.Playback;
 
 /// <summary>What the media notification and the lock screen show.</summary>
 public sealed record NowPlaying(string Title, string Subtitle, bool IsPaused, byte[]? Artwork);

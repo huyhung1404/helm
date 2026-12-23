@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Novel Reader logic with no UI: reading .txt files in any Chinese encoding, the QuickTranslator-style dictionaries
+       (VietPhrase, Names, Hán Việt, LuatNhan, Pronouns), the converter, chapters, the library, the user's own names and
+       the page view model, and reading aloud. No WPF or platform APIs: voices are ISpeechEngine and the sound goes
+       through IAudioOutput, so Windows and Android share all of it. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.NovelReader</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tool package contract (synced data, settings, blobs); Helm's own services come through Host/NovelHost.cs. -->
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <!-- Vietnamese text to phonemes for the VieNeu voices that run in Helm. -->
+    <ProjectReference Include="..\Helm.Speech.Vietnamese\Helm.Speech.Vietnamese.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Tools.NovelReader.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- OpenCC's Traditional-to-Simplified tables (Apache-2.0, see Resources/opencc-ts.LICENSE.txt), for Traditional Chinese novels -->
+    <EmbeddedResource Include="Resources\opencc-ts.txt.gz" LogicalName="Helm.Tools.NovelReader.opencc-ts.txt.gz" />
+    <None Include="Resources\opencc-ts.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Fanqie's web font table in Scraping/FanqieText.cs (MIT) -->
+    <None Include="Resources\fanqie-chars.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- VieNeu-TTS v3 Turbo's women's preset voices (Apache-2.0, see Resources/vieneu.LICENSE.txt); the model is downloaded -->
+    <EmbeddedResource Include="Resources\vieneu-voices.json" LogicalName="Helm.Tools.NovelReader.vieneu-voices.json" />
+    <None Include="Resources\vieneu.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The VieNeu voice runs in ONNX Runtime. Only the managed API here: Helm carries the runtime itself (Notes' search uses it), so
+         the package uses Helm's (same version). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.30.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+</Project>

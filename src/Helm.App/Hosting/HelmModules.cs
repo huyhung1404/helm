@@ -1,7 +1,6 @@
 using Helm.Modules.Habits;
 using Helm.Modules.Missions;
 using Helm.Modules.Notes;
-using Helm.Modules.NovelReader;
 using Helm.Modules.QuickCapture;
 using Helm.Modules.Ssh;
 using Helm.Modules.Scratch;
@@ -27,7 +26,6 @@ internal static class HelmModules
         services.AddHabitsModule();
         services.AddWalletModule();
         services.AddNotesModule();
-        services.AddNovelReaderModule();
         services.AddScratchModule();
         services.AddSshModule();
         services.AddQuickCaptureModule();

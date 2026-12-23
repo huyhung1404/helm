@@ -5,12 +5,12 @@ using Helm.Core;
 using Helm.Core.Platform;
 using Helm.Core.Ui;
 using Helm.Shell.Services;
-using Helm.Modules.NovelReader.Grammar;
-using Helm.Modules.NovelReader.Lens;
-using Helm.Modules.NovelReader.Ui;
+using Helm.Tools.NovelReader.Grammar;
+using Helm.Tools.NovelReader.Lens;
+using Helm.Tools.NovelReader.Ui;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Helm.Modules.NovelReader;
+namespace Helm.Tools.NovelReader;
 
 /// <summary>
 /// Novel Reader, opened from the drawer, the Quick access tile and Home → Utilities (see <see cref="IModuleContent"/>): the

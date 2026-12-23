@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Helm.Core.Mcp;
-using Helm.Modules.NovelReader;
+using Helm.Tools.NovelReader;
 using Helm.Modules.Tracker;
 using Helm.Modules.Vocab;
 

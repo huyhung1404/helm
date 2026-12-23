@@ -374,7 +374,7 @@ public sealed class ConnectorTests : IDisposable
         foreach (var tool in new[] { "novel_translation_reports", "novel_names", "novel_suggest_translations" }) Assert.Contains(tool, server.ToolNames);
         Assert.Contains(services.GetServices<SyncGroup>(), g => g.Prefix == "novel.");
         // Fairy suggests translations of the sentences the reader marked; the dictionaries (big files) never come here
-        Assert.Null(services.GetService<Helm.Modules.NovelReader.Dictionaries.DictionaryLibrary>());
+        Assert.Null(services.GetService<Helm.Tools.NovelReader.Dictionaries.DictionaryLibrary>());
         var reports = await CallAsync(server, "novel_translation_reports", new JsonObject());
         Assert.False(reports["isError"]!.GetValue<bool>());
         var listed = JsonNode.Parse(reports["content"]![0]!["text"]!.GetValue<string>())!;

@@ -1,12 +1,12 @@
 using System.Collections.Concurrent;
 using Android.OS;
 using Android.Speech.Tts;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.Logging;
 using AndroidApp = Android.App.Application;
 using Locale = Java.Util.Locale;
 
-namespace Helm.Modules.NovelReader.Playback;
+namespace Helm.Tools.NovelReader.Playback;
 
 /// <summary>
 /// The phone's own Vietnamese voices (Android text-to-speech: Google's on most phones, offline once its voice data is

@@ -2,7 +2,7 @@ using Helm.Core.Services;
 using Helm.Modules.Habits;
 using Helm.Modules.Missions;
 using Helm.Modules.Notes;
-using Helm.Modules.NovelReader;
+using Helm.Tools.NovelReader;
 using Helm.Modules.Tracker;
 using Helm.Modules.Vocab;
 using Helm.Modules.Wallet;

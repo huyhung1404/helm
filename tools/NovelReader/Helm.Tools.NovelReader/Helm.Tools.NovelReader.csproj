@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Novel Reader, a tool package (docs/tool-packages.md P5), on Windows: its entry point (NovelReaderTool), the Windows
+       voices and player, the file pickers, and scraping the web through Edge. The logic is Helm.Tools.NovelReader.Core,
+       the page Helm.Tools.NovelReader.UI (both shared with Android). Uses only Helm.Sdk and Helm.Ui of Helm's assemblies;
+       Avalonia, CommunityToolkit.Mvvm, FluentIcons, SkiaSharp and ONNX Runtime come from Helm at run time. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Helm.Tools.NovelReader</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.3" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
+    <!-- Makes covers small (Avalonia ships it; same version as Avalonia.Skia's). -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj" />
+    <ProjectReference Include="..\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Sdk\Helm.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\src\Helm.Ui\Helm.Ui.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Helm.Tools.NovelReader.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- jieba's part-of-speech list (MIT, see Resources/word-classes.LICENSE.txt), for colouring sentences under the mouse -->
+    <EmbeddedResource Include="Resources\word-classes.txt.gz" LogicalName="Helm.Tools.NovelReader.word-classes.txt.gz" />
+    <None Include="Resources\word-classes.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -40,3 +40,34 @@ public interface IToolBlobs
     /// <summary>Whether the file is on this device already (reading it needs no network).</summary>
     bool IsCached(ToolBlob blob);
 }
+
+/// <summary>
+/// The local side of <see cref="IToolBlobs"/>: dropping a file's copy on this device, forgetting a file at once, and
+/// hearing when one reached the server. Since SDK 1.5; in services as itself wherever <see cref="IToolBlobs"/> is.
+/// </summary>
+public interface IToolBlobCache
+{
+    /// <summary>Raised on any thread with a file's id once it was uploaded.</summary>
+    event EventHandler<string>? Uploaded;
+
+    /// <summary>Whether a file made on this device is still waiting for its upload.</summary>
+    bool IsPending(string id);
+
+    /// <summary>Drops this device's copy of an uploaded file (it is fetched again when read).</summary>
+    void Evict(string id);
+
+    /// <summary>
+    /// Forgets a file no record names any more, now: its copy here goes, and one not uploaded yet never is (one already
+    /// on the server is collected later).
+    /// </summary>
+    void Discard(string id);
+}
+
+/// <summary>A file is on neither this device nor the server (not uploaded yet, or sync is off). Since SDK 1.5.</summary>
+public sealed class ToolBlobUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>A file is larger than the sync server accepts; the message says so in the user's words. Since SDK 1.5.</summary>
+public sealed class ToolBlobTooLargeException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>The sync server could not be reached as asked (signed out, refused, a server error). Since SDK 1.5.</summary>
+public sealed class ToolSyncException(string message, Exception? inner = null) : Exception(message, inner);

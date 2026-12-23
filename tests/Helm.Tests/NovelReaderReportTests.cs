@@ -1,7 +1,7 @@
 using Helm.Core.Sync;
-using Helm.Modules.NovelReader.Conversion;
-using Helm.Modules.NovelReader.Dictionaries;
-using Helm.Modules.NovelReader.Reports;
+using Helm.Tools.NovelReader.Conversion;
+using Helm.Tools.NovelReader.Dictionaries;
+using Helm.Tools.NovelReader.Reports;
 using Helm.Shell.Services;
 
 namespace Helm.Tests;

@@ -1,4 +1,4 @@
-using Helm.Core.Downloads;
+using Helm.Sdk.Downloads;
 using Microsoft.Extensions.Logging;
 
 namespace Helm.Embeddings;

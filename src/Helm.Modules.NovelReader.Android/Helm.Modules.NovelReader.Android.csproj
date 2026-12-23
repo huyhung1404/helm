@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Novel Reader on Android: the module, the page around the shared NovelReaderView (Helm.Modules.NovelReader.UI), the phone's voices and reading aloud in the background
+  <!-- Novel Reader on Android: the module, the page around the shared NovelReaderView (Helm.Tools.NovelReader.UI), the phone's voices and reading aloud in the background
        (a media playback service: the screen can be off). The logic, the view model and reading aloud come from
-       Helm.Modules.NovelReader.Core (shared with Windows). Not in Helm.sln; CI builds it with the app. -->
+       Helm.Tools.NovelReader.Core (shared with Windows). Not in Helm.sln; CI builds it with the app. -->
   <PropertyGroup>
     <TargetFramework>net10.0-android</TargetFramework>
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <!-- Same namespace as the Windows project. Never a namespace ending in ".Android": it would hide the
          Android.* SDK namespaces inside this project. -->
-    <RootNamespace>Helm.Modules.NovelReader</RootNamespace>
+    <RootNamespace>Helm.Tools.NovelReader</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
@@ -28,14 +28,14 @@
     <PackageReference Include="Xamarin.Google.MLKit.TextRecognition.Chinese" Version="116.0.1.9" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.343" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
-    <!-- ONNX Runtime's native library for the VieNeu voice (the managed API comes with Helm.Modules.NovelReader.Core). -->
+    <!-- ONNX Runtime's native library for the VieNeu voice (the managed API comes with Helm.Tools.NovelReader.Core). -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Helm.Core.Android\Helm.Core.Android.csproj" />
-    <ProjectReference Include="..\Helm.Modules.NovelReader.Core\Helm.Modules.NovelReader.Core.csproj" />
-    <ProjectReference Include="..\Helm.Modules.NovelReader.UI\Helm.Modules.NovelReader.UI.csproj" />
+    <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj" />
+    <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj" />
   </ItemGroup>
 
 </Project>

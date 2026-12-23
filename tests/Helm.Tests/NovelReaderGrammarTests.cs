@@ -1,8 +1,8 @@
 using System.Text;
-using Helm.Modules.NovelReader;
-using Helm.Modules.NovelReader.Conversion;
-using Helm.Modules.NovelReader.Grammar;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader;
+using Helm.Tools.NovelReader.Conversion;
+using Helm.Tools.NovelReader.Grammar;
+using Helm.Tools.NovelReader.Speech;
 
 namespace Helm.Tests;
 

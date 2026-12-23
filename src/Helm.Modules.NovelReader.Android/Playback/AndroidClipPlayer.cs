@@ -1,10 +1,10 @@
 using Android.Content;
 using Android.Media;
-using Helm.Modules.NovelReader.Speech;
+using Helm.Tools.NovelReader.Speech;
 using Microsoft.Extensions.Logging;
 using AndroidApp = Android.App.Application;
 
-namespace Helm.Modules.NovelReader.Playback;
+namespace Helm.Tools.NovelReader.Playback;
 
 /// <summary>
 /// Plays a word said aloud through a MediaPlayer of its own: no notification and no media session (those stay with

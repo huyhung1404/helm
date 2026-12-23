@@ -71,7 +71,18 @@ internal sealed class PackagedToolModule(ToolSlot slot, ToolRuntime runtime) : A
 /// up when used, not when this is made (a tool may start while Helm starts).
 /// </summary>
 internal sealed class AndroidToolShell(IServiceProvider services, ILogger<AndroidToolShell> logger) : IToolShell, IToolPlatform
-{
+{    public string DeviceName => services.GetRequiredService<Helm.Shell.Services.IDeviceInfo>().DeviceName;
+
+    public IEnumerable<Helm.Core.Capture.ICaptureTarget> CaptureTargets
+    {
+        get
+        {
+            var host = services.GetRequiredService<Helm.Core.Modules.IModuleHost<Helm.Core.Modules.IAndroidModule>>();
+            return Helm.Core.Capture.CaptureRouter.Available(services.GetServices<Helm.Core.Capture.ICaptureTarget>(), id => host.Find(id)?.IsEnabled == true);
+        }
+    }
+
+
     /// <summary>A phone has no windows of a tool's own (SDK 1.3: IsSupported false).</summary>
     public IToolWindowHost? Windows => null;
 

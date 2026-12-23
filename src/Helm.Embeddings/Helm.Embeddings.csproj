@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Helm.Core\Helm.Core.csproj" />
+    <ProjectReference Include="..\Helm.Sdk\Helm.Sdk.csproj" />
   </ItemGroup>
 
   <ItemGroup>
