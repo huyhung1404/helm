@@ -172,7 +172,8 @@ public sealed class ToolDeveloper : IDisposable
     /// </summary>
     /// <param name="expectedId">The tool the user picked the folder for; null for a new tool.</param>
     /// <exception cref="ToolPackageException">No project, the build failed, or it is another tool.</exception>
-    public async Task<ToolDevSession> TurnOnAsync(string folder, string? expectedId, CancellationToken ct = default)
+    /// <param name="realData">Run the build on the real data instead of a copy (nothing is copied).</param>
+    public async Task<ToolDevSession> TurnOnAsync(string folder, string? expectedId, CancellationToken ct = default, bool realData = false)
     {
         var project = ToolBuilder.FindProject(folder, out var problem) ?? throw new ToolPackageException(problem!);
         var trial = Path.Combine(_registry.Root, ".new");
@@ -194,7 +195,7 @@ public sealed class ToolDeveloper : IDisposable
         // A release left from an earlier time in developer mode.
         var oldRelease = Path.Combine(_registry.Root, info.Id, "release.json");
         if (File.Exists(oldRelease)) File.Delete(oldRelease);
-        var entry = new ToolDevEntry(info.Id, Directory.Exists(folder) ? Path.GetFullPath(folder) : Path.GetDirectoryName(project)!, project, _time.GetUtcNow());
+        var entry = new ToolDevEntry(info.Id, Directory.Exists(folder) ? Path.GetFullPath(folder) : Path.GetDirectoryName(project)!, project, _time.GetUtcNow(), realData);
         CopyInto(trial, _registry.BinDirectory(info.Id));
         _registry.Add(entry);
         var session = Open(entry);
@@ -245,11 +246,12 @@ public sealed class ToolDeveloper : IDisposable
     }
 
     internal DateTimeOffset? TestDataCopiedAt(string id) =>
-        Slot(id)?.Current is { IsDevelopment: true } tool ? _forks.CopiedAt(tool.Info) : null;
+        Slot(id)?.Current is { IsDevelopment: true, UsesRealData: false } tool ? _forks.CopiedAt(tool.Info) : null;
 
     internal async Task<int> ResetTestDataAsync(ToolDevSession session)
     {
         var slot = Slot(session.Id) ?? throw new InvalidOperationException("The tool is not running yet: restart Helm first.");
+        if (session.Entry.RealData) throw new InvalidOperationException($"{slot.Current.Info.Name} runs on its real data: there is no test data to reset.");
         var copied = _forks.Refresh(slot.Current.Info);
         // The page shows what it read when it opened: load the build again so it reads the fresh copy.
         await Dispatcher.UIThread.InvokeAsync(() => Load(session)).GetTask().ConfigureAwait(false);
@@ -335,7 +337,7 @@ public sealed class ToolDeveloper : IDisposable
         var entry = Path.Combine(_registry.BinDirectory(session.Id), ToolBuilder.AssemblyNameOf(session.Entry.Project) + ".dll");
         try
         {
-            var next = ToolInstance.Load(entry, "dev", session.Id, development: true);
+            var next = ToolInstance.Load(entry, "dev", session.Id, development: true, realData: session.Entry.RealData);
             session.LoadTook = _runtime.Pages(slot).SwapIn(next);
             session.LoadedAt = _time.GetUtcNow();
             session.State = ToolDevState.Ready;

@@ -3,6 +3,13 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- Developer mode can run a tool's build on its real data instead of a copy (General → Tools → Develop… asks; AI agents
+  pass `real_data` to `tool_dev_on`). Its changes sync like the installed version's; the DEV band says "REAL data" and
+  has no "Reset test data". A copy stays the default.
+
 ## [0.113.0] - 2026-12-23
 
 ### Changed

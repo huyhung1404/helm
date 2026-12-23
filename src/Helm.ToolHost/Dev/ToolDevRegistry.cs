@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Helm.ToolHost.Dev;
 
 /// <summary>A tool in developer mode: where its source is and which project builds it.</summary>
-public sealed record ToolDevEntry(string Id, string Source, string Project, DateTimeOffset Since);
+/// <param name="RealData">The build runs on the tool's real data, not a copy (<see cref="ToolInstance.UsesRealData"/>).</param>
+public sealed record ToolDevEntry(string Id, string Source, string Project, DateTimeOffset Since, bool RealData = false);
 
 /// <summary>A tool that left developer mode: its test data is kept <see cref="ToolDevRegistry.KeepAfterLeaving"/>.</summary>
 public sealed record ToolDevLeft(string Id, DateTimeOffset At);

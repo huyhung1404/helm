@@ -169,12 +169,14 @@ internal sealed class ToolDevBand : Border
         _showErrors.IsVisible = failed && Session.Errors.Count > 1;
         if (!failed) _errors.IsVisible = false;
         _reset.IsEnabled = !Session.NeedsRestart;
+        // On the real data there is no test copy to reset.
+        _reset.IsVisible = !Session.Entry.RealData;
         ShowRelease();
     }
 
     public static string Describe(ToolDevSession session)
     {
-        var data = session.TestDataCopiedAt is { } copied
+        var data = session.Entry.RealData ? "REAL data" : session.TestDataCopiedAt is { } copied
             ? $"test data copied {copied.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.CurrentCulture)}"
             : "test data";
         return session.State switch

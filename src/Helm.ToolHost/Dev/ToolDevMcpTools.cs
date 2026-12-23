@@ -23,8 +23,9 @@ public sealed class ToolDevMcpTools(ToolDeveloper developer, ToolCatalog catalog
             ReadOnly = true,
         },
         new("tool_dev_on",
-            "Turns developer mode on for the tool package whose source is in a folder (the folder holding tool.json, e.g. <repo>/tools/Review): Helm builds it, runs that build instead of the installed version on a copy of the tool's data that never syncs, and rebuilds on every saved change. The user is asked first, every time.",
-            McpArgs.Schema(("folder", McpArgs.Text("The tool's source folder (full path)."), true)),
+            "Turns developer mode on for the tool package whose source is in a folder (the folder holding tool.json, e.g. <repo>/tools/Review): Helm builds it, runs that build instead of the installed version on a copy of the tool's data that never syncs (or, with real_data, on the real data), and rebuilds on every saved change. The user is asked first, every time.",
+            McpArgs.Schema(("folder", McpArgs.Text("The tool's source folder (full path)."), true),
+                ("real_data", McpArgs.Flag("Run the build on the tool's real data, settings and files instead of a copy (only when the user asked for it)."), false)),
             (args, ct) => OnAsync(args, ct))
         {
             AskFirst = (args, _) => Task.FromResult<McpConsentRequest?>(AskOn(args)),
@@ -50,7 +51,7 @@ public sealed class ToolDevMcpTools(ToolDeveloper developer, ToolCatalog catalog
                 name = e.Name,
                 version = e.Running ?? e.Version,
                 developer = sessions.TryGetValue(e.Id, out var s)
-                    ? new { source = s.Entry.Source, state = s.State.ToString().ToLowerInvariant(), errors = s.Errors, needsRestart = s.NeedsRestart }
+                    ? new { source = s.Entry.Source, realData = s.Entry.RealData, state = s.State.ToString().ToLowerInvariant(), errors = s.Errors, needsRestart = s.NeedsRestart }
                     : null,
                 problem = e.Problem,
             }),
@@ -60,11 +61,14 @@ public sealed class ToolDevMcpTools(ToolDeveloper developer, ToolCatalog catalog
     private static McpConsentRequest AskOn(JsonElement args)
     {
         var folder = McpArgs.String(args, "folder") ?? "";
+        var real = McpArgs.Bool(args, "real_data") == true;
         return new McpConsentRequest(
             "tool_dev_on",
             McpRisk.Change,
-            "Chế độ developer cho tool trong thư mục này",
-            "Helm build tool từ thư mục này và chạy bản build đó thay cho bản đã cài, trên bản sao dữ liệu (không đồng bộ). Mỗi lần lưu file, Helm build lại.",
+            real ? "Chế độ developer cho tool trong thư mục này, trên DỮ LIỆU THẬT" : "Chế độ developer cho tool trong thư mục này",
+            real
+                ? "Helm build tool từ thư mục này và chạy bản build đó thay cho bản đã cài, trên dữ liệu thật của tool (đồng bộ sang các máy khác). Mỗi lần lưu file, Helm build lại."
+                : "Helm build tool từ thư mục này và chạy bản build đó thay cho bản đã cài, trên bản sao dữ liệu (không đồng bộ). Mỗi lần lưu file, Helm build lại.",
             "Code trong thư mục đó sẽ chạy bên trong Helm, với quyền của Helm (thường là Administrator). Chỉ cho phép với mã nguồn của Anh.",
             folder,
             "Tools",
@@ -79,8 +83,8 @@ public sealed class ToolDevMcpTools(ToolDeveloper developer, ToolCatalog catalog
             throw new McpToolException($"No folder at {folder}: give the full path of the tool's source folder.");
         try
         {
-            var session = await developer.TurnOnAsync(folder, expectedId: null, ct).ConfigureAwait(false);
-            return new { tool = session.Id, state = session.State.ToString().ToLowerInvariant(), needsRestart = session.NeedsRestart, errors = session.Errors };
+            var session = await developer.TurnOnAsync(folder, expectedId: null, ct, realData: McpArgs.Bool(args, "real_data") == true).ConfigureAwait(false);
+            return new { tool = session.Id, realData = session.Entry.RealData, state = session.State.ToString().ToLowerInvariant(), needsRestart = session.NeedsRestart, errors = session.Errors };
         }
         catch (ToolPackageException ex)
         {

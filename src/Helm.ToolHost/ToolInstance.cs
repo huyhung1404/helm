@@ -21,8 +21,9 @@ public sealed class ToolInstance : IDisposable
     private ToolData? _data;
     private IReadOnlyList<IToolBackground>? _background;
 
-    private ToolInstance(IHelmTool tool, ToolLoadContext loadContext, string version, bool development)
+    private ToolInstance(IHelmTool tool, ToolLoadContext loadContext, string version, bool development, bool realData = false)
     {
+        UsesRealData = development && realData;
         _tool = tool;
         LoadContext = loadContext;
         Info = tool.Info;
@@ -39,6 +40,12 @@ public sealed class ToolInstance : IDisposable
 
     public bool IsDevelopment { get; }
 
+    /// <summary>
+    /// A developer-mode build on the real data, settings and folder instead of a copy (Hùng's choice per tool: Novel Reader
+    /// on his PC keeps its library as it is). The tool then sees an ordinary run (its context says not in development).
+    /// </summary>
+    public bool UsesRealData { get; }
+
     public ToolLoadContext LoadContext { get; }
 
     public bool IsStarted => _services is not null;
@@ -47,7 +54,9 @@ public sealed class ToolInstance : IDisposable
     /// <exception cref="ToolPackageException">No single public IHelmTool, or its id differs from <paramref name="expectedId"/>.</exception>
     /// <param name="development">A developer-mode build: it runs on the tool's test data.</param>
     /// <param name="collectible">Its load context can be unloaded (always for a developer-mode build).</param>
-    public static ToolInstance Load(string entryPath, string version, string? expectedId, bool development = false, bool collectible = false)
+    /// <param name="realData">With <paramref name="development"/>: the build runs on the real data, not a copy.</param>
+    public static ToolInstance Load(string entryPath, string version, string? expectedId, bool development = false, bool collectible = false,
+        bool realData = false)
     {
         var context = new ToolLoadContext($"tool:{Path.GetFileNameWithoutExtension(entryPath)}:{version}", Path.GetDirectoryName(entryPath)!, collectible: development || collectible);
         try
@@ -61,7 +70,7 @@ public sealed class ToolInstance : IDisposable
             if (!ToolInfo.IsValidId(tool.Info.Id)) throw new ToolPackageException($"Bad tool id “{tool.Info.Id}”.");
             if (expectedId is not null && tool.Info.Id != expectedId)
                 throw new ToolPackageException($"The package is “{expectedId}” but its tool says “{tool.Info.Id}”.");
-            return new ToolInstance(tool, context, version, development);
+            return new ToolInstance(tool, context, version, development, realData);
         }
         catch
         {
@@ -101,7 +110,7 @@ public sealed class ToolInstance : IDisposable
         var realBlobs = host.GetService<BlobStore>();
         // A former built-in tool's files go to the package's places first (developer mode copies them from there).
         ToolMoves.Apply(paths, Info.Id, loggers.CreateLogger("Helm.ToolHost.ToolMoves"));
-        if (IsDevelopment)
+        if (IsDevelopment && !UsesRealData)
         {
             var forks = host.GetRequiredService<ToolForks>();
             var fork = forks.Get(Info);
@@ -122,7 +131,7 @@ public sealed class ToolInstance : IDisposable
         _shell = shell;
         _windows = new ToolWindows(Info.Id, platformParts?.Windows);
         var data = _data = new ToolData(Info, engine, loggers);
-        _context = new ToolContext(Info, data, new ToolSettings(settingsDir), new ToolMcp(Info), shell, platform, IsDevelopment, IsDevelopment ? "dev" : Version);
+        _context = new ToolContext(Info, data, new ToolSettings(settingsDir), new ToolMcp(Info), shell, platform, IsDevelopment && !UsesRealData, IsDevelopment ? "dev" : Version);
 
         var services = new ServiceCollection();
         services.AddSingleton(loggers);

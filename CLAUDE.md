@@ -33,7 +33,8 @@
   member), in a core release.
 - Develop a tool in developer mode (General → Tools → Develop…, or over MCP `tool_dev_on(folder)` / `tool_dev_off(tool)`,
   which Helm asks Anh for every time: builds on save, reloads in place, works on a copy of the tool's data that never
-  syncs); never against real data.
+  syncs); never against real data, unless Anh chose the real data for that tool (`tool_dev_on(folder, real_data)`;
+  Anh chose it for Novel Reader on 2026-12-23).
 - A package tool's folder has a `tool.json` (id, version, projects). Release it with the DEV band's Release… or a tag
   `tool/<id>/v<version>` (CI: `tool-release.yml`, approval in Actions, preview first; `tool-promote.yml` makes it
   stable). Packages and the index live on the branch `tool-packages` (CI writes it; releases are immutable). Never

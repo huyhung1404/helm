@@ -169,6 +169,18 @@ public sealed class ToolDevelopmentTests : IDisposable
     }
 
     [Fact]
+    public void The_registry_remembers_a_tool_that_runs_on_its_real_data()
+    {
+        var registry = new ToolDevRegistry(Path.Combine(_dir, "real"));
+        registry.Add(new ToolDevEntry("novel", @"C:\src\tools\NovelReader", @"C:\src\tools\NovelReader\n.csproj", DateTimeOffset.UnixEpoch, RealData: true));
+        registry.Add(new ToolDevEntry("flow", @"C:\src\tools\Flow", @"C:\src\tools\Flow\f.csproj", DateTimeOffset.UnixEpoch));
+
+        var again = new ToolDevRegistry(Path.Combine(_dir, "real"));
+        Assert.True(again.Tools.Single(t => t.Id == "novel").RealData);
+        Assert.False(again.Tools.Single(t => t.Id == "flow").RealData);
+    }
+
+    [Fact]
     public void Turning_on_again_cancels_the_pending_deletion()
     {
         var registry = new ToolDevRegistry(Path.Combine(_dir, "dev"));

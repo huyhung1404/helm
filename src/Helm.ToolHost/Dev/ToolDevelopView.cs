@@ -31,10 +31,13 @@ public static class ToolDevelopFlow
         var project = ToolBuilder.FindProject(folder, out var problem);
         if (project is null) return problem;
         if (!await confirm($"Build and run {Path.GetFileName(project)} inside Helm? It is code from your folder, not a signed package.").ConfigureAwait(true)) return null;
+        // A copy of the data unless asked otherwise (a tool whose data is too big to copy, as Novel Reader's library).
+        var realData = await confirm("Run it on the tool's real data instead of a copy? Its changes then sync to your other devices. "
+            + "No keeps a test copy that never syncs.").ConfigureAwait(true);
         progress?.Invoke($"Building {Path.GetFileName(project)}…");
         try
         {
-            var session = await developer.TurnOnAsync(folder, id).ConfigureAwait(true);
+            var session = await developer.TurnOnAsync(folder, id, realData: realData).ConfigureAwait(true);
             return session.NeedsRestart ? "Built. Restart Helm to add the tool to the menu." : "Developer mode is on: the tool's page shows the DEV band.";
         }
         catch (Exception ex)

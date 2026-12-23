@@ -104,4 +104,26 @@ public sealed class NovelPackageTests : IDisposable
         Assert.Equal(Path.Combine(files, "dictionaries"), services.GetRequiredService<Helm.Tools.NovelReader.Dictionaries.DictionaryLibrary>().Folder);
     }
 
+    [Fact]
+    public void A_developer_build_on_the_real_data_reads_and_writes_the_tools_own_places()
+    {
+        var paths = new HelmPaths(_dir.Path);
+        Directory.CreateDirectory(paths.SettingsDirectory);
+        File.WriteAllText(Path.Combine(paths.SettingsDirectory, "novel.json"), """{ "version": 2, "fontSize": 21 }""");
+        var dll = Path.Combine(AppContext.BaseDirectory, "Helm.Tools.NovelReader.dll");
+
+        // No ToolForks in the host: a build that wanted a copy of the data would fail to start.
+        using var tool = ToolInstance.Load(dll, "dev", "novel", development: true, realData: true);
+        tool.Start(Host(paths), new HeadlessToolShell(), "windows");
+
+        Assert.True(tool.IsDevelopment);
+        Assert.True(tool.UsesRealData);
+        var services = tool.Services!;
+        Assert.False(services.GetRequiredService<IToolContext>().IsDevelopment);
+        var settings = services.GetRequiredService<Helm.Sdk.Data.IToolSettingsStore<NovelReaderSettings>>();
+        Assert.Equal(21, settings.Current.FontSize);
+        settings.Update(s => s.FontSize = 19);
+        Assert.True(File.Exists(Path.Combine(paths.SettingsDirectory, "novel", "settings.json")));
+        Assert.False(Directory.Exists(Path.Combine(paths.Root, "dev")));
+    }
 }

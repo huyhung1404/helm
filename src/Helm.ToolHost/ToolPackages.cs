@@ -146,7 +146,7 @@ public static class ToolPackages
             {
                 var dll = Path.Combine(registry.BinDirectory(entry.Id), ToolBuilder.AssemblyNameOf(entry.Project) + ".dll");
                 if (!File.Exists(dll)) continue;
-                var tool = ToolInstance.Load(dll, "dev", entry.Id, development: true);
+                var tool = ToolInstance.Load(dll, "dev", entry.Id, development: true, realData: entry.RealData);
                 slots[entry.Id] = new ToolSlot(tool);
                 log.LogInformation("Tool {Id}: developer build from {Source}", entry.Id, entry.Source);
             }
