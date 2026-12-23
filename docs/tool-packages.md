@@ -486,3 +486,41 @@ builds and runs a folder's code inside Helm with Helm's rights, so its consent r
 asked every time, even with "ask before every change" off and Helm not elevated, and never allowed for the session; the
 prompt shows the folder. Tests: tests/Helm.Tests/Tools/ToolDevMcpToolsTests.cs.
 
+
+## P5 plan (2026-12-23, `feat/novel-package`): Novel Reader
+
+Hùng: "tách luôn helm novel thành tool riêng cập nhật độc lập với helm". Decided: **PC first** (Android keeps it
+built in for now), **the VieNeu voice goes into the package**, the scraper fix of 23/12 (397ff19: novels.com.tw rate
+limit, chapter list kept, in-text ads) ships with the package, not alone.
+
+Size: ~21,700 lines (Core 11.7k, UI 4.6k, Windows 2.6k, Android 2.8k), ~45 uses of Helm.Core / Helm.Shell.
+
+What the move needs, by what the SDK has today:
+
+| Novel uses | Becomes |
+|---|---|
+| `ISyncedCollection`, `BlobStore` (novel texts), sync group | `IToolData`, `IToolBlobs` (1.3) |
+| `ISettingsStoreFactory`, `Paths.Root` (models, cache) | `IToolSettings`, `IToolStorage` |
+| `IMcpToolProvider` (novel_* tools) | `IToolMcp` (same tool names) |
+| `IUiDispatcher`, `IUserNotifications`, `IClipboardService`, `IProcessLauncher` | `IToolShell.Post/Notify`, Avalonia's clipboard and launcher |
+| `Helm.Core.Ui` (MotionClock…), `Helm.Shell.Services` (dialogs, navigation), `Helm.Core.Modules` (settings page) | **core**: move what is used into `Helm.Ui` / add to SDK (1.5) |
+| `ICaptureTarget` (a held sentence → Vocabulary) | **SDK 1.5**: send text to another tool's capture |
+| `Helm.Core.Downloads` (VieNeu model, resumable) | a private copy in the package, or SDK 1.5 |
+| `Helm.Speech.Vietnamese` + onnxruntime (native `onnxruntime.dll`) | into the package; **core**: `ToolLoadContext` loads a package's native DLLs, the packer keeps `runtimes/win-*/native` |
+| Vocabulary's `WordPronouncer` (from Novel) | Vocabulary without VieNeu pronunciation |
+
+Ids: the tool id must be its data prefix, so **`novel`** (the module was `novel-reader`): settings
+`settings/novel-reader*.json`, `cache/novel-reader/` (scraper profile, slow sites) and `models/vieneu-v3-turbo` are
+moved once by the core release (no re-download, no second login).
+
+Two places outside Helm use Novel's core, and its core can only change once (no second copy):
+
+- **Android** keeps Novel built in, but its core is now the tool's (SDK-only). The core release adds a host for a tool
+  compiled into the APK (`ToolInstance` from an `IHelmTool` instance, the same `IToolContext` as packages); Lens,
+  MLKit and the background player stay in `Helm.Modules.NovelReader.Android` and reach the tool through its services.
+  Android gets the package itself later.
+- **Helm.Connector** (Fairy's MCP, headless) hosts the tool's agent part the same way, so `novel_*` keep working there.
+
+Steps: **N0** core release (SDK 1.5, native DLLs in packages, built-in tool host, id/paths move) → **N1** `tools/NovelReader`
+(Core, UI, Windows, Tests; Gallery) on PC in developer mode on test data → **N2** Android and Connector on the built-in
+host → **N3** tool release `tool/novel/v0.1.0` + Helm release that drops the built-in PC module.
