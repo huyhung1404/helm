@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-23T08:03:57.4624346+00:00",
+  "updated": "2026-12-23T10:09:05.6442067+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -103,20 +103,20 @@
     "novel": {
       "windows": {
         "preview": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/novel-0.1.0-windows.zip",
-          "sha256": "sha256:78f273917b6fcd8392a02fff3fd220a3355b61355d3a1579c1c0034d25120459",
+          "version": "0.1.1",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/novel-0.1.1-windows.zip",
+          "sha256": "sha256:fde56b35ccb783137b858fc32201390c94df21199a725f19348ce5e3af376aab",
           "sdk": "1.5",
-          "commit": "c69e3d0e1d82f8d3de0901f73d2fbfcc363b5d4b",
-          "builtAt": "2026-12-23T08:03:50.7301893+00:00"
+          "commit": "d93da852ec10239cbc0d9839095b4c9653f125ce",
+          "builtAt": "2026-12-23T10:08:57.5928088+00:00"
         },
         "stable": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/novel-0.1.0-windows.zip",
-          "sha256": "sha256:78f273917b6fcd8392a02fff3fd220a3355b61355d3a1579c1c0034d25120459",
+          "version": "0.1.1",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/novel-0.1.1-windows.zip",
+          "sha256": "sha256:fde56b35ccb783137b858fc32201390c94df21199a725f19348ce5e3af376aab",
           "sdk": "1.5",
-          "commit": "c69e3d0e1d82f8d3de0901f73d2fbfcc363b5d4b",
-          "builtAt": "2026-12-23T08:03:50.7301893+00:00"
+          "commit": "d93da852ec10239cbc0d9839095b4c9653f125ce",
+          "builtAt": "2026-12-23T10:08:57.5928088+00:00"
         }
       }
     }
