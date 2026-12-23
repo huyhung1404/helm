@@ -291,6 +291,14 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
                 var added = await _novels.SaveNewChaptersAsync(reading, result);
                 StatusText = $"All chapters are in: {added} more went into the novel you are reading." + Failures(result);
             }
+            else if (result.Count(ScrapeOutcome.Failed) is var failed and > 0 && result.Count(ScrapeOutcome.Got) > 0)
+            {
+                // The site stopped giving chapters (it limits how often it is asked): what came goes into the library at
+                // once, marked unfinished, so nothing waits in a preview that closing Helm would lose. Continue gets the rest.
+                if (bookId is null) await _novels.AddFromWebNowAsync(result, open: false, missing: failed);
+                else await _novels.SaveNewChaptersAsync(bookId, result);
+                StatusText = $"{Summary(result, bookId is not null, preview: false)} Saved in the library as unfinished: press Continue on the novel later for the {failed} still to get.";
+            }
             else if (bookId is null)
             {
                 await _novels.PrepareAddFromWebAsync(result);
@@ -304,18 +312,51 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Cancelled. The chapters already downloaded are kept: scrape again to go on.";
+            StatusText = "Cancelled." + await KeepAsync(url, bookId);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Novel scraping failed for {Url}", url);
-            StatusText = "Could not scrape: " + ex.Message;
+            StatusText = "Could not scrape: " + ex.Message + await KeepAsync(url, bookId);
         }
         finally
         {
             IsRunning = false;
             _cts?.Dispose();
             _cts = null;
+        }
+    }
+
+    /// <summary>
+    /// A run that stopped (cancelled, the site refused, the list could not be read): the chapters it and earlier runs
+    /// downloaded go into the library as an unfinished novel (or into the novel being continued or read), so they are
+    /// never only in the cache. Says what was kept; empty when nothing was.
+    /// </summary>
+    private async Task<string> KeepAsync(string url, string? bookId)
+    {
+        try
+        {
+            if (await Task.Run(() => _service.Kept(url)) is not { } kept) return "";
+            var got = kept.Count(ScrapeOutcome.Got);
+            var missing = kept.Count(ScrapeOutcome.Failed);
+            var id = _readingBookId ?? bookId;
+            if (id is null)
+            {
+                id = await _novels.AddFromWebNowAsync(kept, open: false, missing: missing);
+                if (id is null) return "";
+            }
+            else
+            {
+                await _novels.SaveNewChaptersAsync(id, kept);
+            }
+            // Not every chapter of the list came, or the list itself was not read: unfinished either way.
+            _novels.MarkDownloadUnfinished(id, missing);
+            return $" The {got} chapters downloaded are in the library as an unfinished novel: press Continue on it to get the rest.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Could not keep the chapters downloaded from {Url}", url);
+            return " The chapters already downloaded are kept: scrape again to go on.";
         }
     }
 
@@ -335,7 +376,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
     }
 
     /// <summary>What came, and what did not.</summary>
-    private static string Summary(ScrapeResult result, bool continuing)
+    private static string Summary(ScrapeResult result, bool continuing, bool preview = true)
     {
         var got = result.Count(ScrapeOutcome.Got);
         var failed = result.Count(ScrapeOutcome.Failed);
@@ -345,7 +386,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         var text = continuing ? $"Got {got} of {asked} new chapters." : $"Got {got} of {asked} chapters.";
         if (failed > 0) text += $" {failed} failed.";
         if (locked > 0) text += $" {locked} are locked (the site wants a login or payment).";
-        return got > 0 ? text + " Look through the preview, then save." : text;
+        return got > 0 && preview ? text + " Look through the preview, then save." : text;
     }
 
     [RelayCommand(CanExecute = nameof(CanCancel))]

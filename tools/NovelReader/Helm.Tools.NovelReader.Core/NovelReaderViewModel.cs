@@ -1503,7 +1503,11 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             card.Subtitle = progress is { } p
                 ? $"Chapter {p.Chapter + 1} / {book.ChapterCount}{(p.ParagraphCount > 0 ? $" · paragraph {p.Paragraph + 1} / {p.ParagraphCount}" : "")} · read {NovelFormat.Ago(p.UpdatedAt, now)}{(p.Device.Length > 0 ? " on " + p.Device : "")}"
                 : $"{book.ChapterCount} chapters · added {NovelFormat.Ago(book.AddedAt, now)}";
-            card.Status = _store.IsUploading(book) ? "Waiting to upload" : _store.IsOnDevice(book) ? "" : "In the cloud";
+            var where = _store.IsUploading(book) ? "Waiting to upload" : _store.IsOnDevice(book) ? "" : "In the cloud";
+            // A download from the web that stopped: what came is here, the rest comes with Continue (the globe button).
+            var unfinished = !book.DownloadUnfinished ? ""
+                : book.MissingChapters > 0 ? $"Download not finished · {book.MissingChapters} chapters still to get" : "Download not finished";
+            card.Status = string.Join(" · ", new[] { unfinished, where }.Where(s => s.Length > 0));
             var names = _store.EntryCount(id);
             card.Names = names == 0 ? "" : names == 1 ? "1 saved name" : $"{names} saved names";
             card.IsOpen = id == OpenBookId;

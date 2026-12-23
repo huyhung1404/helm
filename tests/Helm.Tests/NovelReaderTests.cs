@@ -1436,6 +1436,26 @@ public sealed class NovelReaderTests : IDisposable
         return disposable;
     }
 
+    [Fact]
+    public async Task A_download_that_stopped_is_kept_as_an_unfinished_novel_until_the_rest_comes()
+    {
+        var page = NewPage("unfinished");
+        // Two of four chapters came before the site stopped giving them: the novel is saved with them, unfinished.
+        var half = new ScrapeResult("山寺", "https://x.com/book/9/",
+            [WebChapter(1, ScrapeOutcome.Got), WebChapter(2, ScrapeOutcome.Got), WebChapter(3, ScrapeOutcome.Failed), WebChapter(4, ScrapeOutcome.Failed)]);
+        var id = await page.ViewModel.AddFromWebNowAsync(half, open: false, missing: 2);
+        Assert.NotNull(id);
+        Assert.Null(page.ViewModel.OpenBookId);
+        Assert.True(page.Store.GetBook(id!)!.DownloadUnfinished);
+        Assert.StartsWith("Download not finished · 2 chapters still to get", page.ViewModel.Books.Single().Status);
+
+        // Continue brings the rest: finished.
+        var all = new ScrapeResult("山寺", "https://x.com/book/9/", [.. Enumerable.Range(1, 4).Select(n => WebChapter(n, ScrapeOutcome.Got))]);
+        Assert.Equal(2, await page.ViewModel.SaveNewChaptersAsync(id!, all));
+        Assert.False(page.Store.GetBook(id!)!.DownloadUnfinished);
+        Assert.DoesNotContain("not finished", page.ViewModel.Books.Single().Status);
+    }
+
     private (NovelStore Store, MemorySynced<NovelEntry> Entries, BlobStore Blobs) NewStore(string name)
     {
         var paths = new HelmPaths(Path.Combine(_dir, name));

@@ -37,6 +37,9 @@ public sealed partial class NovelReaderViewModel
     private byte[]? _addCover;
     private string? _updateBookId;
     private IReadOnlyList<int>? _updateMap;
+
+    /// <summary>Chapters of the previewed download that did not come (failed): the novel is saved as unfinished.</summary>
+    private int _addMissing;
     private Converter? _previewConverter;
     private int _previewListVersion;
     private int _previewLineVersion;
@@ -115,6 +118,7 @@ public sealed partial class NovelReaderViewModel
             _addChapterCount = got.Count;
             _addSourceUrl = result.SourceUrl;
             _addCover = result.Cover;
+            _addMissing = result.Count(ScrapeOutcome.Failed);
             AddTitle = result.Title;
             AddSummary = Summary(result, got.Count, $"{got.Count} of {result.Items.Count} chapters");
             await FillPreviewAsync(result.Items.Select(i => new PreviewChapterItem(i.Title, i.Outcome, ToChapter(i.Chapter), isNew: false)).ToList());
@@ -149,6 +153,8 @@ public sealed partial class NovelReaderViewModel
             if (merged.Added.Count == 0)
             {
                 _store.MarkSourceChecked(bookId, 0);
+                var failed = result.Count(ScrapeOutcome.Failed);
+                _store.MarkDownload(bookId, failed > 0, failed);
                 RefreshLibrary();
                 var notGot = fresh.Count;
                 Message = notGot == 0
@@ -165,6 +171,7 @@ public sealed partial class NovelReaderViewModel
             _addChapterCount = merged.Chapters.Count;
             _addSourceUrl = result.SourceUrl;
             _addCover = result.Cover;
+            _addMissing = result.Count(ScrapeOutcome.Failed);
             AddTitle = book.Title;
             AddSummary = Summary(result, merged.Added.Count, $"{merged.Added.Count} new chapters for a novel of {existing.Count}");
             IsUpdating = true;
@@ -182,6 +189,13 @@ public sealed partial class NovelReaderViewModel
         }
     }
 
+    /// <summary>Marks a novel's download from the web as not finished (<paramref name="missing"/> chapters still to get; 0: not known).</summary>
+    public void MarkDownloadUnfinished(string bookId, int missing)
+    {
+        _store.MarkDownload(bookId, unfinished: true, missing);
+        RefreshLibrary();
+    }
+
     /// <summary>The web page a library novel's chapters are listed on, or null.</summary>
     public string? SourceUrlOf(string bookId) => _store.GetBook(bookId)?.SourceUrl;
 
@@ -189,7 +203,9 @@ public sealed partial class NovelReaderViewModel
     /// Adds a novel from the web at once, without a preview, and opens it: the first chapters of a novel still
     /// downloading ("Read now"); the rest go in with <see cref="SaveNewChaptersAsync"/> when they are in. Returns its id.
     /// </summary>
-    public async Task<string?> AddFromWebNowAsync(ScrapeResult result)
+    /// <param name="open">Opens it in the reader (Read now); false keeps the library as it is (what came of a stopped download).</param>
+    /// <param name="missing">Chapters of its list still to get (0: not known); it is saved as unfinished either way.</param>
+    public async Task<string?> AddFromWebNowAsync(ScrapeResult result, bool open = true, int missing = 0)
     {
         Message = null;
         IsBusy = true;
@@ -202,9 +218,11 @@ public sealed partial class NovelReaderViewModel
             var id = await _store.AddBookAsync(result.Title, fileName, parts, _device.DeviceName, new Progress<double>(p => BusyProgress = p),
                 sourceUrl: result.SourceUrl);
             if (result.Cover is { } cover) await _store.SetCoverAsync(id, cover);
+            // Unfinished until the rest is in (SaveNewChaptersAsync says how it ended): Helm may close before.
+            _store.MarkDownload(id, unfinished: true, missing);
             RefreshLibrary();
             IsBusy = false;
-            await OpenBookAsync(id);
+            if (open) await OpenBookAsync(id);
             return id;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ToolBlobTooLargeException)
@@ -231,6 +249,8 @@ public sealed partial class NovelReaderViewModel
         if (_store.GetBook(bookId) is not { } book) return 0;
         var existing = await ReadChaptersAsync(bookId);
         var merged = await Task.Run(() => BookUpdate.Merge(existing, result.Items));
+        var missing = result.Count(ScrapeOutcome.Failed);
+        _store.MarkDownload(bookId, missing > 0, missing);
         if (merged.Added.Count == 0)
         {
             _store.MarkSourceChecked(bookId, 0);
@@ -331,7 +351,11 @@ public sealed partial class NovelReaderViewModel
                     _logger.LogInformation(ex, "Could not keep the cover of {Id}", id);
                 }
             }
-            if (source is not null) WebNovelSaved?.Invoke(this, source);
+            if (source is not null)
+            {
+                _store.MarkDownload(id, _addMissing > 0, _addMissing);
+                WebNovelSaved?.Invoke(this, source);
+            }
             CancelAdd();
             RefreshLibrary();
             IsBusy = false;
@@ -370,6 +394,7 @@ public sealed partial class NovelReaderViewModel
         _addCover = null;
         _updateBookId = null;
         _updateMap = null;
+        _addMissing = 0;
         _previewConverter = null;
         _previewListVersion++;
         _previewLineVersion++;

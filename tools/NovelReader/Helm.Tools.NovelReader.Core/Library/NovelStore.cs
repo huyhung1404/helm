@@ -280,6 +280,14 @@ public sealed class NovelStore
     public static bool IsUpdateRequested(NovelBook book) =>
         book.UpdateRequestedAt is { } asked && (book.SourceCheckedAt is not { } checkedAt || checkedAt < asked);
 
+    /// <summary>Records whether the novel's download from the web is finished, and how many chapters are still to get.</summary>
+    public void MarkDownload(string id, bool unfinished, int missing = 0)
+    {
+        if (_books.Get(id) is not { } book) return;
+        if (book.DownloadUnfinished == unfinished && book.MissingChapters == missing) return;
+        _books.Upsert(id, book with { DownloadUnfinished = unfinished, MissingChapters = unfinished ? Math.Max(0, missing) : 0 });
+    }
+
     public void MarkSourceChecked(string id, int newChapters)
     {
         if (_books.Get(id) is not { } book) return;

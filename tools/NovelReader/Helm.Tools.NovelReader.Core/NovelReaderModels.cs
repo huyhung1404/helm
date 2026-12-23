@@ -96,6 +96,15 @@ public sealed record NovelBook
     public DateTimeOffset? SourceCheckedAt { get; init; }
 
     public int SourceNewChapters { get; init; }
+
+    /// <summary>
+    /// The download from <see cref="SourceUrl"/> stopped before every chapter of its list came (the site refused more,
+    /// it was cancelled, Helm closed): the novel holds what came, and Continue gets the rest.
+    /// </summary>
+    public bool DownloadUnfinished { get; init; }
+
+    /// <summary>With <see cref="DownloadUnfinished"/>: how many chapters of the list are still to get (0: not known).</summary>
+    public int MissingChapters { get; init; }
 }
 
 /// <summary>One part of a novel's text: the blob, a hash of its text (an unchanged part is kept), and its chapters.</summary>

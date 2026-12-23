@@ -348,3 +348,35 @@ public sealed class NovelScraperTests
         Assert.Equal([0], merged.NewIndexOfOld);
     }
 }
+
+public sealed class NovelScraperKeptTests : IDisposable
+{
+    private readonly TempDir _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    private static string Hash(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
+
+    [Fact]
+    public void Chapters_kept_without_their_list_come_back_in_chapter_order_and_without_the_sites_ads()
+    {
+        const string url = "https://www.novels.com.tw/novels/abc/";
+        var folder = Path.Combine(_dir.Path, "cache", "scraper", Hash(url));
+        Directory.CreateDirectory(folder);
+        File.WriteAllLines(Path.Combine(folder, "a.txt"), ["第10章 十", "\"", "【第10章", "十】", "------", "正文十。", "樓下阿姨請我去她家吃手工奶酪~", "PR（AI聊天室<鄭恩美>）"]);
+        File.WriteAllLines(Path.Combine(folder, "b.txt"), ["第2章 二", "正文二。"]);
+        File.WriteAllLines(Path.Combine(folder, "c.txt"), ["第1章 一", "正文一。"]);
+        var settings = new Helm.Tools.NovelReader.Demo.MemorySettings<Helm.Tools.NovelReader.NovelReaderSettings>();
+        settings.Update(s => s.ConvertTraditional = false);
+        var service = new Helm.Tools.NovelReader.NovelScraperService(settings, new Helm.Tools.NovelReader.Demo.DemoFolders(_dir.Path),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Helm.Tools.NovelReader.NovelScraperService>.Instance);
+
+        var kept = service.Kept(url)!;
+
+        Assert.Equal(["第1章 一", "第2章 二", "第10章 十"], kept.Items.Select(i => i.Chapter!.Title));
+        Assert.Equal(["正文十。"], kept.Items[2].Chapter!.Paragraphs);
+        Assert.Equal(0, kept.Count(ScrapeOutcome.Failed));
+        Assert.Null(service.Kept("https://www.novels.com.tw/novels/other/"));
+    }
+}

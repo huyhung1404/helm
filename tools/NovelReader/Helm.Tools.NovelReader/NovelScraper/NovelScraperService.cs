@@ -895,19 +895,73 @@ public sealed partial class NovelScraperService
         }
     }
 
+    /// <summary>
+    /// A chapter kept from an earlier run, cleaned again (one kept before Helm knew a site's ads loses them now); null
+    /// when there is none or it has no text.
+    /// </summary>
     private static ScrapedChapter? ReadSaved(string file)
     {
         try
         {
             if (!File.Exists(file)) return null;
             var lines = File.ReadAllLines(file);
-            return lines.Length > 1 ? new ScrapedChapter(lines[0], lines[1..]) : null;
+            if (lines.Length < 2) return null;
+            var paragraphs = ChapterText.Clean(string.Join('\n', lines[1..]), null, null, lines[0]);
+            return paragraphs.Count > 0 ? new ScrapedChapter(lines[0], paragraphs) : null;
         }
         catch (IOException)
         {
             return null;
         }
     }
+
+    /// <summary>
+    /// What earlier runs on <paramref name="url"/> left on this device, for a download that stopped (cancelled, the site
+    /// refused, Helm closed) to be kept in the library as unfinished: the chapters kept, in the order of the chapter list
+    /// kept with them (those the list has and the folder lacks are failed), or, where no list was kept (versions before
+    /// Novel Reader 0.1.1), in the order of their chapter numbers. Null when no chapter is kept.
+    /// </summary>
+    public ScrapeResult? Kept(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var start)) return null;
+        try
+        {
+            var list = LoadList(start);
+            var folder = Path.Combine(_cache, Hash(list?.TocUrl ?? start.AbsoluteUri));
+            if (!Directory.Exists(folder)) return null;
+            ScrapeResult result;
+            if (list is not null)
+            {
+                result = new ScrapeResult(list.Book, list.TocUrl, [.. list.Chapters.Select(link =>
+                    ReadSaved(Path.Combine(folder, Hash(link.Url) + ".txt")) is { } chapter
+                        ? new ScrapeItem(link with { Text = chapter.Title }, ScrapeOutcome.Got, chapter)
+                        : new ScrapeItem(link, ScrapeOutcome.Failed, null))]);
+            }
+            else
+            {
+                var chapters = Directory.EnumerateFiles(folder, "*.txt").Select(ReadSaved).OfType<ScrapedChapter>()
+                    .OrderBy(c => ChapterNumber(c.Title) ?? int.MaxValue).ThenBy(c => c.Title, StringComparer.Ordinal).ToList();
+                result = new ScrapeResult(start.Host, start.AbsoluteUri,
+                    [.. chapters.Select(c => new ScrapeItem(new WebLink(c.Title, ""), ScrapeOutcome.Got, c))]);
+            }
+            if (result.Count(ScrapeOutcome.Got) == 0) return null;
+            _logger.LogInformation("Kept {Got} chapters of {Book} from earlier runs ({Missing} missing)", result.Count(ScrapeOutcome.Got), result.Title,
+                result.Count(ScrapeOutcome.Failed));
+            return _settings.Current.ConvertTraditional ? ScrapedBook.Simplified(result) : result;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogInformation(ex, "Could not read the chapters kept for {Url}", url);
+            return null;
+        }
+    }
+
+    /// <summary>"第45章 …" → 45; null when the title has no chapter number in digits.</summary>
+    internal static int? ChapterNumber(string title) =>
+        ChapterNumberPattern().Match(title) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n) ? n : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"第\s*(\d+)\s*[章节節回]")]
+    private static partial System.Text.RegularExpressions.Regex ChapterNumberPattern();
 
     /// <summary>
     /// Deletes the chapters kept from scraping <paramref name="sourceUrl"/>: the novel was saved. Until then they stay, so
