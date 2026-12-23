@@ -296,7 +296,9 @@ public sealed class ToolDeveloper : IDisposable
                     continue;
                 }
                 var bin = _registry.BinDirectory(session.Id);
-                var same = SameFile(built.EntryPath!, Path.Combine(bin, Path.GetFileName(built.EntryPath!)));
+                // Every assembly of the build, not only the entry: a change in a tool's second assembly (its UI) alone
+                // leaves the entry byte for byte the same.
+                var same = Directory.EnumerateFiles(output, "*.dll").All(dll => SameFile(dll, Path.Combine(bin, Path.GetFileName(dll))));
                 CopyInto(output, bin);
                 if (same && session.State != ToolDevState.Failed && Slot(session.Id)?.Current.IsDevelopment == true)
                 {
