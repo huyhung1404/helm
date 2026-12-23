@@ -207,6 +207,8 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
     private async Task LogIn(BookCardViewModel? card)
     {
         var url = card is null ? Url.Trim() : _novels.SourceUrlOf(card.Id) ?? "";
+        // A novel's card logs in on its site's home page, where sites have their login (the novel's own page may be gone).
+        if (card is not null && Uri.TryCreate(url, UriKind.Absolute, out var source)) url = source.GetLeftPart(UriPartial.Authority) + "/";
         if (url.Length == 0)
         {
             StatusText = "Paste the address of the site (or of the novel) first, then press Log in.";
