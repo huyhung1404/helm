@@ -119,6 +119,6 @@ public sealed class VaultShots
     {
         for (var i = 0; i < 30; i++) Pump();
         using var frame = window.CaptureRenderedFrame();
-        frame?.Save(Path.Combine(folder, name + ".png"));
+        frame?.Save(Path.Combine(folder, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }
 }

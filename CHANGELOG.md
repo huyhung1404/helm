@@ -3,7 +3,24 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.113.0] - 2026-12-23
+
+### Changed
+- Novel Reader is a tool package on the PC (id `novel`): it updates on its own from General → Tools, without a Helm
+  release. Until its package arrives (`tool/novel/v0.1.0`, right after this release), a PC on this version has no Novel
+  Reader. When it starts the first time, Helm moves what Novel Reader kept on the PC to the package's folder: settings,
+  dictionaries, the scraper's Edge profile (logins to sites stay) and the VieNeu voice (no new download). Novels, names
+  and reading places sync as before.
+- Android keeps Novel Reader built in, on the same code as the PC's package; the phone gets the package later.
+- Novel Reader's settings sheet no longer has an on/off switch: General → Tools turns it on and off, as every package.
+- Vocabulary no longer says words aloud (that was Novel Reader's voice); YouGlish stays.
+
+### Added
+- Tool SDK 1.5: the device's name, handing text to another tool (a held sentence's words to Vocabulary),
+  notifications that open the tool, the blob store's local side (evict, discard, waiting uploads) and its errors, MCP
+  argument helpers, and pinned downloads (a model, a voice).
+- Helm moves a former built-in tool's files to its package's places once (ToolMoves), and runs an SDK tool compiled into
+  an app (Android's Novel Reader, the agent part of Novel Reader in Fairy's connector).
 
 ### Fixed
 - Vault with many items: opening it, typing a search and clearing it no longer wait on the whole vault each time

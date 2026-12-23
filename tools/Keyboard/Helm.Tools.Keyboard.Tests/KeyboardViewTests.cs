@@ -132,7 +132,7 @@ public sealed class KeyboardViewTests
         if (Environment.GetEnvironmentVariable("KEYBOARD_SHOT") is { Length: > 0 } folder)
         {
             Dispatcher.UIThread.RunJobs();
-            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "keyboard-reports.png"));
+            window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "keyboard-reports.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
         window.Close();
     }
