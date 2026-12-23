@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:ui="using:Helm.Tools.NovelReader.Ui"
+             xmlns:core="using:Helm.Core.Ui"
+             x:Class="Helm.Tools.NovelReader.Ui.NovelDownloadSheet"
+             x:DataType="ui:NovelDownloadSheet">
+
+    <!-- A web novel's download, chapter by chapter: the site's list in its order, each chapter in the novel, downloaded
+         and waiting, or missing (failed, or not reached yet); the running download live; Log in and Continue. -->
+    <UserControl.Styles>
+        <Style Selector="Border.state">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        </Style>
+        <Style Selector="Border.state > TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+        <Style Selector="Border.state.kept > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <Style Selector="Border.state.missing > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource HelmDanger}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="WEB DOWNLOAD" />
+                <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="SourceText" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+        </Grid>
+
+        <!-- Where it stands, in one line; and the download running now, live -->
+        <Border Classes="glass">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock x:Name="NoteText" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                <StackPanel x:Name="LivePanel" Spacing="6" IsVisible="False" core:Motion.EnterOnShow="True">
+                    <TextBlock x:Name="LiveText" Classes="muted" TextWrapping="Wrap" />
+                    <ProgressBar x:Name="LiveBar" Height="4" MinHeight="4" CornerRadius="2" Minimum="0" Maximum="1" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <RadioButton x:Name="AllTab" Classes="seg" GroupName="DownloadFilter" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed" />
+                <RadioButton x:Name="MissingTab" Classes="seg" GroupName="DownloadFilter" Content="Not in yet" IsCheckedChanged="Filter_Changed" />
+                <RadioButton x:Name="InNovelTab" Classes="seg" GroupName="DownloadFilter" Content="In the novel" IsCheckedChanged="Filter_Changed" />
+            </StackPanel>
+        </Border>
+
+        <ListBox x:Name="ChapterList" Classes="glass" Height="360" Background="Transparent" AutomationProperties.Name="Chapters">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="ui:DownloadRowItem">
+                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding Number}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <Border Grid.Column="2" Classes="state" Classes.kept="{Binding IsKept}" Classes.missing="{Binding IsMissing}">
+                            <TextBlock Text="{Binding StateText}" />
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="LogInButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="Log in to the site first (paid chapters, sites that show only the first ones)">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="Person" FontSize="15" />
+                    <TextBlock Text="Log in" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="ContinueButton" Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    ToolTip.Tip="Continue the download: the missing chapters from the web">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="ArrowDownload" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Continue" Foreground="{DynamicResource HelmPillForeground}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+    </StackPanel>
+</UserControl>

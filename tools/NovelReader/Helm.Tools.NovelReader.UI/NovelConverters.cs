@@ -79,3 +79,14 @@ public static class NovelText
     /// <summary>"Chapter 3 / 180" from "3 / 180".</summary>
     public static IValueConverter Chapter { get; } = new FuncValueConverter<string, string>(p => string.IsNullOrEmpty(p) ? "" : "Chapter " + p);
 }
+
+/// <summary>The tip of a card's text: a web novel shows its download, another novel opens.</summary>
+public sealed class DownloadTip : IValueConverter
+{
+    public static DownloadTip Instance { get; } = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is true ? "Download details: which chapters are in, which are missing" : "Read";
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}

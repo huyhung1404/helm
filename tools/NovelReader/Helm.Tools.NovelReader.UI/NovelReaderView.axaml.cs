@@ -42,6 +42,7 @@ public partial class NovelReaderView : UserControl
         InitializeComponent();
         Library.Setup(viewModel, host);
         Library.EditRequested += (_, card) => OpenBook(card);
+        Library.DownloadRequested += (_, card) => OpenDownload(card);
         Text.SentenceHeld += (_, paragraph) => _heldParagraph = paragraph;
         Text.ParagraphMenu += (_, paragraph) => OpenParagraphMenu(paragraph);
         Player.OptionsRequested += (_, _) => OpenOptions();

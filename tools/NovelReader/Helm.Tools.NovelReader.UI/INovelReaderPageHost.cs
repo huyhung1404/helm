@@ -112,6 +112,12 @@ public interface INovelWebScraper : INotifyPropertyChanged
 
     /// <summary>Opens the site in a browser window to log in (a <see cref="BookCardViewModel"/>, or none for the address typed).</summary>
     ICommand LogInCommand { get; }
+
+    /// <summary>The library novel the running download is for (Continue, or the novel "Read now" made); null otherwise.</summary>
+    string? RunningBookId { get; }
+
+    /// <summary>The site's chapter list of a novel's source as this device last read it, with the chapters kept; null when none was kept.</summary>
+    Task<SiteChapters?> SiteChaptersAsync(string sourceUrl);
 }
 
 /// <summary>What only the phone has: its own text-to-speech voices and the battery settings that keep reading aloud going.</summary>

@@ -186,6 +186,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         if (_early is not { } first || _readingBookId is not null) return;
         CanReadNow = false;
         _readingBookId = await _novels.AddFromWebNowAsync(first);
+        if (IsRunning) RunningBookId = _readingBookId;
         if (_readingBookId is not null && IsRunning)
             StatusText = "Reading the first chapters; the rest go into the novel when they are downloaded.";
     }
@@ -245,6 +246,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         _last = (url, bookId);
+        RunningBookId = bookId;
 
         IsRunning = true;
         ChapterDone = 0;
@@ -410,6 +412,10 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
             }
         }
     }
+
+    [ObservableProperty] private string? _runningBookId;
+
+    public Task<SiteChapters?> SiteChaptersAsync(string sourceUrl) => Task.Run(() => _service.SiteList(sourceUrl));
 
     /// <summary>The site's cover made small like a picked one, or null.</summary>
     private byte[]? SmallCover(byte[]? picture)

@@ -118,6 +118,7 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Novel Reader", "Chapters", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.Chapters), Framed: false),
         new("Novel Reader", "Reading options", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.Options), Framed: false),
         new("Novel Reader", "A novel", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.Book), Framed: false),
+        new("Novel Reader", "Download details", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.Download), Framed: false),
         new("Novel Reader", "Settings", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.Settings), Framed: false),
         new("Novel Reader", "Settings (phone)", "Novel Reader", _ => Helm.Tools.NovelReader.Demo.NovelDemo.Create(Helm.Tools.NovelReader.Demo.NovelStage.SettingsPhone), Framed: false),
         new("SSH", "Connected", "SSH", m => SshDemo.Create(m, SshStage.Connected), Framed: false),

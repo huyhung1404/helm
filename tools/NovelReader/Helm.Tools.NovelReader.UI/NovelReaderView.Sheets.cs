@@ -164,6 +164,13 @@ public partial class NovelReaderView
         return ShowOther(close => new NovelBookSheet(_viewModel, card, _host, close), 480);
     }
 
+    /// <summary>A web novel's download chapter by chapter: what is in, what is missing, the download running now.</summary>
+    public SheetHandle? OpenDownload(BookCardViewModel card)
+    {
+        if (_viewModel is null || _host is null) return null;
+        return ShowOther(close => new NovelDownloadSheet(_viewModel, card, _host, close), 560);
+    }
+
     private void Chapters_Click(object? sender, RoutedEventArgs e) => OpenChapters();
 
     private void Options_Click(object? sender, RoutedEventArgs e) => OpenOptions();

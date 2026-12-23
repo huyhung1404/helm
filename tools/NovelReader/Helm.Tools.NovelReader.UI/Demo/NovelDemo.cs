@@ -56,6 +56,8 @@ public enum NovelStage
     Options,
     /// <summary>A novel's sheet from its card.</summary>
     Book,
+    /// <summary>A web novel's download chapter by chapter (its card's text).</summary>
+    Download,
     /// <summary>The settings sheet (the gear), PC.</summary>
     Settings,
     /// <summary>The settings sheet on the phone.</summary>
@@ -125,7 +127,7 @@ public static class NovelDemo
     {
         await view.Activation;
         var library = stage is NovelStage.Library or NovelStage.LibraryPhone or NovelStage.FirstRun or NovelStage.NoDictionaries or NovelStage.Adding
-            or NovelStage.Book or NovelStage.Settings or NovelStage.SettingsPhone;
+            or NovelStage.Book or NovelStage.Download or NovelStage.Settings or NovelStage.SettingsPhone;
         if (library && vm.IsBookOpen) vm.ShowLibraryCommand.Execute(null);
         var first = vm.Paragraphs.Skip(1).FirstOrDefault(p => p.Line is { IsSceneBreak: false });
         switch (stage)
@@ -168,6 +170,9 @@ public static class NovelDemo
                 break;
             case NovelStage.Book when vm.Books.FirstOrDefault(b => b.HasSource) is { } card:
                 view.OpenBook(card);
+                break;
+            case NovelStage.Download when vm.Books.FirstOrDefault(b => b.HasSource) is { } card:
+                view.OpenDownload(card);
                 break;
             case NovelStage.Settings or NovelStage.SettingsPhone:
                 view.OpenSettings();
@@ -501,6 +506,13 @@ public static class NovelDemo
         public ICommand RetryFailedCommand { get; } = new RelayCommand(() => { });
         public ICommand ContinueCommand { get; } = new RelayCommand<BookCardViewModel>(_ => { });
         public ICommand LogInCommand { get; } = new RelayCommand<BookCardViewModel>(_ => { });
+        public string? RunningBookId => null;
+
+        /// <summary>A site list one chapter longer than the novel, its last chapter downloaded and two never reached.</summary>
+        public Task<SiteChapters?> SiteChaptersAsync(string sourceUrl) => Task.FromResult<SiteChapters?>(new SiteChapters(
+            [.. Enumerable.Range(1, 6).Select(n => new WebLink($"第{n}章", $"https://example.com/{n}.html"))],
+            new HashSet<string> { "https://example.com/4.html" }, DateTimeOffset.Now.AddMinutes(-20)));
+
         public event PropertyChangedEventHandler? PropertyChanged
         {
             add { }

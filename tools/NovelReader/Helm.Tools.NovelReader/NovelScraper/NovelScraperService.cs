@@ -960,6 +960,27 @@ public sealed partial class NovelScraperService
         }
     }
 
+    /// <summary>
+    /// The chapter list of <paramref name="url"/> as this device last read it, and which of its chapters are kept here;
+    /// null when no list was kept (never read here, or read by a version before Novel Reader 0.1.1).
+    /// </summary>
+    public SiteChapters? SiteList(string url)
+    {
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var start) || LoadList(start) is not { } list) return null;
+        try
+        {
+            var folder = Path.Combine(_cache, Hash(list.TocUrl));
+            var kept = list.Chapters.Where(c => File.Exists(Path.Combine(folder, Hash(c.Url) + ".txt"))).Select(c => c.Url)
+                .ToHashSet(StringComparer.Ordinal);
+            return new SiteChapters(list.Chapters, kept, File.GetLastWriteTimeUtc(ListFile(start)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogInformation(ex, "Could not read the chapters kept for {Url}", url);
+            return null;
+        }
+    }
+
     /// <summary>The file in a cache folder that names the chapter list its chapters came from.</summary>
     private const string SourceFile = "source.url";
 

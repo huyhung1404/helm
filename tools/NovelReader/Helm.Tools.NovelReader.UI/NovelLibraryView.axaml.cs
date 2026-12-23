@@ -163,6 +163,16 @@ public partial class NovelLibraryView : UserControl
         if ((sender as Control)?.DataContext is BookCardViewModel card) EditRequested?.Invoke(this, card);
     }
 
+    /// <summary>A web novel's card text: its download chapter by chapter; another novel's opens it.</summary>
+    public event EventHandler<BookCardViewModel>? DownloadRequested;
+
+    private void CardText_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not BookCardViewModel card || _viewModel is null) return;
+        if (card.HasSource) DownloadRequested?.Invoke(this, card);
+        else _viewModel.OpenBookCommand.Execute(card);
+    }
+
     /// <summary>Opens the novel's site in the scraper's Edge to log in (the login stays for every later download).</summary>
     private void LogIn_Click(object? sender, RoutedEventArgs e)
     {
