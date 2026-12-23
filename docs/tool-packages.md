@@ -524,3 +524,31 @@ Two places outside Helm use Novel's core, and its core can only change once (no 
 Steps: **N0** core release (SDK 1.5, native DLLs in packages, built-in tool host, id/paths move) → **N1** `tools/NovelReader`
 (Core, UI, Windows, Tests; Gallery) on PC in developer mode on test data → **N2** Android and Connector on the built-in
 host → **N3** tool release `tool/novel/v0.1.0` + Helm release that drops the built-in PC module.
+
+## P5 as built (2026-12-23, `feat/novel-package`): Novel Reader
+
+- **`tools/NovelReader`**: `Helm.Tools.NovelReader.Core` (logic, SDK only), `.UI` (the one view, and `Demo/` for the
+  Gallery and tests, on in-memory stand-ins), `Helm.Tools.NovelReader` (Windows entry `NovelReaderTool`: Windows voices
+  and player, pickers, the web scraper), `Helm.Speech.Vietnamese` (VieNeu's G2P). tool.json id **`novel`**, windows only.
+  ONNX Runtime and SkiaSharp are Helm's (Notes' search carries ONNX Runtime), so the package is 8 managed files.
+- What the core needs from the app is `Host/NovelHost.cs` (IUiDispatcher, IClipboardService, IDialogService,
+  IDeviceInfo, IProcessLauncher, INovelFolders: the names of Helm's services it used), given by each place it runs.
+- **SDK 1.5** (add-only): `IToolDevice`, `IToolCapture` (a held sentence's words → Vocabulary), `IToolNotifications`
+  (a notification that opens the tool), `IToolBlobCache` (Evict, Discard, IsPending, Uploaded) and the blob exceptions
+  `ToolBlobUnavailableException`, `ToolBlobTooLargeException`, `ToolSyncException`, `Helm.Sdk.Mcp.McpArgs`, and
+  `Helm.Sdk.Downloads` (`PinnedDownload`, moved from Helm.Core: Notes' model uses it too).
+- **ToolHost**: `ToolMoves` moves a former built-in tool's files once before it starts (novel:
+  `settings/novel-reader.json`, `settings/novel-reader/dictionaries`, `cache/novel-reader` with the scraper's Edge
+  profile, `models/vieneu-v3-turbo` → `settings/novel[.json|/files/…]`); `BuiltInTool` + `ToolInstance.Of` run an SDK
+  tool compiled into an app: **Android** keeps Novel Reader built in this way (`AndroidNovelReaderTool`, Lens and the
+  player resolve from the tool's services), **Helm.Connector** hosts `NovelAgentTool` (store + MCP, no dictionaries).
+- Dropped with the move (Hùng): Vocabulary's spoken words (YouGlish stays), the on/off switch inside Novel's settings
+  sheet (General → Tools has it), cleaning up the audio folder of old versions.
+- Checked: Helm.Tests 1688 pass (NovelPackageTests: the package starts through ToolInstance with its DI checked, its MCP
+  tools answer, the old files move and the old settings read on), Novel's Ui tests pass, `helm-toolpack check` passes,
+  Helm.App, Gallery, Connector and Helm.App.Android build; a test Helm installed the dev-signed package from its inbox
+  and showed the page (UIA + PrintWindow). Not yet: Android on a phone, the scraper on a real site from the package,
+  Novel's tests in a test project of the tool (they stay in Helm.Tests / Helm.Ui.Tests for now: they use Helm's real
+  sync and ToolHost's adapters).
+- Release order: a **Helm release** first (SDK 1.5, ToolMoves, no built-in Novel on the PC), then the tag
+  `tool/novel/v0.1.0`. Between the two, a PC on the new Helm has no Novel Reader until the package arrives.

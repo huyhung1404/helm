@@ -34,6 +34,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Helm.Core.Android\Helm.Core.Android.csproj" />
+    <!-- Novel Reader is a tool package on the PC; here it stays built in, hosted the same way (BuiltInTool). -->
+    <ProjectReference Include="..\Helm.ToolHost\Helm.ToolHost.csproj" />
     <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj" />
     <ProjectReference Include="..\..\tools\NovelReader\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj" />
   </ItemGroup>

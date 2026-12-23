@@ -72,7 +72,7 @@ public sealed class NovelReaderPlaybackService : Service
     {
         base.OnCreate();
         s_current = this;
-        var services = HelmAndroidServices.Current;
+        var services = NovelReaderModule.Current ?? throw new InvalidOperationException("Novel Reader is not running.");
         _output = services.GetRequiredService<AndroidAudioOutput>();
         _logger = services.GetService<ILoggerFactory>()?.CreateLogger("NovelReader.Playback");
         _output.Changed += OnOutputChanged;
@@ -148,7 +148,7 @@ public sealed class NovelReaderPlaybackService : Service
     {
         try
         {
-            HelmAndroidServices.Current.GetService<NovelReaderViewModel>()?.FlushProgress();
+            NovelReaderModule.Current?.GetService<NovelReaderViewModel>()?.FlushProgress();
         }
         catch (Exception ex)
         {

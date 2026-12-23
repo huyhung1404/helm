@@ -33,7 +33,7 @@ internal static class AndroidModules
         services.AddScratchModule();
         services.AddQuickCaptureModule();
         services.AddSshModule();
-        services.AddNovelReaderModule();
+        services.AddNovelReaderModule(sp => sp.GetRequiredService<AndroidToolShell>());
         services.AddVocabModule();
     }
 }

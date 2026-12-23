@@ -1,0 +1,9 @@
+{
+  "id": "novel",
+  "version": "0.1.0",
+  "channel": "stable",
+  "platforms": [
+    "windows"
+  ],
+  "windows": "Helm.Tools.NovelReader/Helm.Tools.NovelReader.csproj"
+}

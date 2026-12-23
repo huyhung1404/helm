@@ -2,7 +2,9 @@ using Avalonia.Media;
 using FluentIcons.Common;
 using Helm.Core.Modules;
 using Helm.Core.Platform;
+using Helm.Core;
 using Helm.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Helm.Tools.NovelReader.Playback;
 using Helm.Tools.NovelReader.Speech.VieNeu;
 
@@ -21,17 +23,28 @@ public sealed class NovelReaderModule : AndroidModuleBase, IModuleContent, IBack
     private readonly IUiDispatcher _ui;
     private readonly VieNeuSpeechEngine _vieneu;
 
-    public NovelReaderModule(NovelReaderViewModel viewModel, IUiDispatcher ui, AndroidAudioOutput output, AndroidTtsEngine voices,
-        VieNeuSpeechEngine vieneu)
+    /// <summary>The tool, started with Helm (its synced data opens then, as a package's does).</summary>
+    public NovelReaderModule(Helm.ToolHost.BuiltInTool tool, IUiDispatcher ui)
     {
+        Services = tool.Instance.Services ?? throw new InvalidOperationException("Novel Reader did not start.");
+        var viewModel = Services.GetRequiredService<NovelReaderViewModel>();
+        var output = Services.GetRequiredService<AndroidAudioOutput>();
+        var voices = Services.GetRequiredService<AndroidTtsEngine>();
         _viewModel = viewModel;
         _ui = ui;
-        _vieneu = vieneu;
+        _vieneu = Services.GetRequiredService<VieNeuSpeechEngine>();
         // The cover on the media notification and the lock screen.
         output.Artwork = () => viewModel.OpenBookCard?.Cover;
         // The phone's voices load after Helm starts: pick the saved one once they are there.
         voices.VoicesChanged += (_, _) => ui.Post(() => viewModel.RefreshVoicesCommand.Execute(null));
     }
+
+    /// <summary>The tool's services: the page, Novel Lens and the media service resolve Novel Reader's parts here.</summary>
+    public IServiceProvider Services { get; }
+
+    /// <summary>The tool's services, for what Android makes itself (the accessibility and media services).</summary>
+    public static IServiceProvider? Current =>
+        HelmAndroidServices.IsConfigured ? HelmAndroidServices.Current.GetService<NovelReaderModule>()?.Services : null;
 
     public override string Id => NovelReaderIds.ModuleId;
     public override string DisplayName => NovelReaderIds.DisplayName;

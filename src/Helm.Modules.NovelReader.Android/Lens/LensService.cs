@@ -44,9 +44,8 @@ public sealed class LensService : AccessibilityService
         {
             LensTranslator? translator = null;
             Speech.WordPronouncer? pronouncer = null;
-            if (HelmAndroidServices.IsConfigured)
+            if (NovelReaderModule.Current is { } services)
             {
-                var services = HelmAndroidServices.Current;
                 _logger = (ILogger?)services.GetService<ILoggerFactory>()?.CreateLogger<LensService>() ?? NullLogger.Instance;
                 translator = services.GetService<LensTranslator>();
                 pronouncer = services.GetService<Speech.WordPronouncer>();

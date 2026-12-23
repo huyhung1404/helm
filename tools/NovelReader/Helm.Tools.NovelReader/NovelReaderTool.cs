@@ -41,16 +41,12 @@ public sealed class NovelReaderTool : IHelmTool
             .AddSingleton<NovelScraperService>()
             .AddSingleton<NovelScraperViewModel>()
             .AddSingleton<NovelSourceWatcher>()
+            // The view model takes what is registered of its optional parts (VieNeu, the pronouncer, the reports, Vocabulary).
             .AddNovelReaderCore(context)
-            .AddSingleton(sp => new NovelReaderViewModel(
-                sp.GetRequiredService<Library.NovelStore>(), sp.GetRequiredService<Dictionaries.DictionaryLibrary>(),
-                sp.GetRequiredService<Helm.Sdk.Data.IToolSettingsStore<NovelReaderSettings>>(), sp.GetRequiredService<IUiDispatcher>(),
-                sp.GetRequiredService<IDialogService>(), sp.GetRequiredService<IDeviceInfo>(), sp.GetRequiredService<SpeechCatalog>(),
-                sp.GetRequiredService<IAudioOutput>(), sp.GetRequiredService<IProcessLauncher>(), sp.GetRequiredService<IClipboardService>(),
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NovelReaderViewModel>>(), vieneu: sp.GetRequiredService<VieNeuInstaller>(),
-                pronouncer: sp.GetRequiredService<WordPronouncer>(), reports: sp.GetRequiredService<Reports.TranslationReportStore>(),
-                capture: sp.GetRequiredService<Helm.Sdk.Shell.IToolCapture>()))
             .AddTransient<WindowsNovelReaderPageHost>()
+            // The page: registered as the tool's page first, then made here (the last registration is the one used), with
+            // the Windows host that gives it the pickers and the scraper.
+            .AddToolPage<NovelReaderView>()
             .AddTransient(sp =>
             {
                 var host = sp.GetRequiredService<WindowsNovelReaderPageHost>();
@@ -58,7 +54,6 @@ public sealed class NovelReaderTool : IHelmTool
                 host.View = view;
                 return view;
             })
-            .AddToolPage<NovelReaderView>()
             .AddToolBackground<NovelReaderBackground>();
     }
 

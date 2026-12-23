@@ -49,11 +49,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Scratch.Core",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Scratch", "src\Helm.Modules.Scratch\Helm.Modules.Scratch.csproj", "{A30E1EA5-A68E-4CAC-8736-9CCB832B64C3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.NovelReader.Core", "src\Helm.Modules.NovelReader.Core\Helm.Modules.NovelReader.Core.csproj", "{CC15F5DD-FDFC-4C7F-88B0-FCF14749B4C3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.NovelReader.Core", "tools\NovelReader\Helm.Tools.NovelReader.Core\Helm.Tools.NovelReader.Core.csproj", "{CC15F5DD-FDFC-4C7F-88B0-FCF14749B4C3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.NovelReader", "src\Helm.Modules.NovelReader\Helm.Modules.NovelReader.csproj", "{1CB8E45A-10AE-4F48-9070-B66C8B16C03C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.NovelReader", "tools\NovelReader\Helm.Tools.NovelReader\Helm.Tools.NovelReader.csproj", "{1CB8E45A-10AE-4F48-9070-B66C8B16C03C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Speech.Vietnamese", "src\Helm.Speech.Vietnamese\Helm.Speech.Vietnamese.csproj", "{C2B54872-9FC2-4527-9101-AE9394B5DCBF}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Speech.Vietnamese", "tools\NovelReader\Helm.Speech.Vietnamese\Helm.Speech.Vietnamese.csproj", "{C2B54872-9FC2-4527-9101-AE9394B5DCBF}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Vocab.Core", "src\Helm.Modules.Vocab.Core\Helm.Modules.Vocab.Core.csproj", "{F0B135E4-4027-4926-9FCB-AB7F842CF508}"
 EndProject
@@ -99,7 +99,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Habits.UI", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Missions.UI", "src\Helm.Modules.Missions.UI\Helm.Modules.Missions.UI.csproj", "{D92768F3-8527-40A6-9282-D5DD2B150B2F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.NovelReader.UI", "src\Helm.Modules.NovelReader.UI\Helm.Modules.NovelReader.UI.csproj", "{D7778C5C-3953-4F7C-932B-0EDE603904CB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Tools.NovelReader.UI", "tools\NovelReader\Helm.Tools.NovelReader.UI\Helm.Tools.NovelReader.UI.csproj", "{D7778C5C-3953-4F7C-932B-0EDE603904CB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Helm.Modules.Ssh.UI", "src\Helm.Modules.Ssh.UI\Helm.Modules.Ssh.UI.csproj", "{C6AD44FD-C205-410D-B53B-BD559C5FD931}"
 EndProject

@@ -4,7 +4,6 @@ using Avalonia.Threading;
 using Helm.Core;
 using Helm.Core.Platform;
 using Helm.Core.Ui;
-using Helm.Shell.Services;
 using Helm.Tools.NovelReader.Grammar;
 using Helm.Tools.NovelReader.Lens;
 using Helm.Tools.NovelReader.Ui;
@@ -30,20 +29,25 @@ public sealed class NovelReaderContentPage : UserControl, IFullPage, INovelReade
 
     /// <summary>For the XAML runtime loader and the designer; the shell resolves the page from DI.</summary>
     public NovelReaderContentPage()
-        : this(HelmAndroidServices.Current.GetRequiredService<NovelReaderModule>(), HelmAndroidServices.Current.GetRequiredService<NovelReaderViewModel>(),
-            HelmAndroidServices.Current.GetRequiredService<INovelPlatform>(), HelmAndroidServices.Current.GetRequiredService<IClipboardService>(),
-            HelmAndroidServices.Current.GetService<LensTranslator>())
+        : this(HelmAndroidServices.Current.GetRequiredService<NovelReaderModule>())
     {
     }
 
-    public NovelReaderContentPage(NovelReaderModule module, NovelReaderViewModel viewModel, INovelPlatform platform, IClipboardService clipboard,
+    /// <summary>Made from the tool's services (Novel Reader runs as a tool built into the app).</summary>
+    public NovelReaderContentPage(NovelReaderModule module)
+        : this(module, module.Services.GetRequiredService<NovelReaderViewModel>(), module.Services.GetRequiredService<INovelPlatform>(),
+            module.Services.GetRequiredService<Host.IClipboardService>(), module.Services.GetService<LensTranslator>())
+    {
+    }
+
+    public NovelReaderContentPage(NovelReaderModule module, NovelReaderViewModel viewModel, INovelPlatform platform, Host.IClipboardService clipboard,
         LensTranslator? lens)
     {
         _module = module;
         _platform = platform;
         _phone = new PhoneAdapter(platform);
         _lens = lens is null ? null : new LensAdapter(lens);
-        _view = new NovelReaderView(module, viewModel, this, clipboard);
+        _view = new NovelReaderView(viewModel, this, clipboard);
         Content = _view;
     }
 

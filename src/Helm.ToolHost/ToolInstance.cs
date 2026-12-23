@@ -159,6 +159,12 @@ public sealed class ToolInstance : IDisposable
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
+    /// <summary>
+    /// The tool's services once started, for what the platform makes itself and the tool cannot hand over (Android's
+    /// accessibility and media services of a built-in tool); null before.
+    /// </summary>
+    public IServiceProvider? Services => _services;
+
     /// <summary>A new page of the tool.</summary>
     /// <exception cref="InvalidOperationException">Not started, or the tool registered no page.</exception>
     public Control CreatePage()

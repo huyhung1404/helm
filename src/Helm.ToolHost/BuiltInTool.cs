@@ -82,12 +82,20 @@ public sealed class HeadlessToolShell : IToolShell
 public static class BuiltInToolServices
 {
     /// <summary>Registers <paramref name="tool"/> as a built-in tool, its MCP tools among Helm's (<see cref="IMcpToolProvider"/>).</summary>
-    public static IServiceCollection AddBuiltInTool(this IServiceCollection services, IHelmTool tool, string platform, Func<IServiceProvider, IToolShell> shell)
+    public static IServiceCollection AddBuiltInTool(this IServiceCollection services, IHelmTool tool, string platform, Func<IServiceProvider, IToolShell> shell) =>
+        services.AddBuiltInTool(tool.Info, _ => tool, platform, shell);
+
+    /// <summary>
+    /// Registers a built-in tool made from Helm's services (<paramref name="tool"/> gets Helm's container: a tool built
+    /// into an app may lean on the app's own services, which a package never sees).
+    /// </summary>
+    public static IServiceCollection AddBuiltInTool(this IServiceCollection services, ToolInfo info, Func<IServiceProvider, IHelmTool> tool, string platform,
+        Func<IServiceProvider, IToolShell> shell)
     {
-        services.AddSingleton(sp => new BuiltInTool(tool, sp, shell(sp), platform, sp.GetRequiredService<ILogger<BuiltInTool>>()));
+        services.AddSingleton(sp => new BuiltInTool(tool(sp), sp, shell(sp), platform, sp.GetRequiredService<ILogger<BuiltInTool>>()));
         // Listed in General → Sync (and the connector's selection) as a package is.
-        Helm.Core.Sync.SyncServices.AddSyncGroup(services, tool.Info.DataPrefix, tool.Info.Name);
-        services.AddSingleton<IMcpToolProvider>(sp => sp.GetServices<BuiltInTool>().First(t => t.Info.Id == tool.Info.Id));
+        Helm.Core.Sync.SyncServices.AddSyncGroup(services, info.DataPrefix, info.Name);
+        services.AddSingleton<IMcpToolProvider>(sp => sp.GetServices<BuiltInTool>().First(t => t.Info.Id == info.Id));
         return services;
     }
 }
