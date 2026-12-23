@@ -37,6 +37,9 @@ public partial class NovelLibraryView : UserControl
     /// <summary>The tip of a card's download button: the PC downloads, the phone asks the PC.</summary>
     public string NewChaptersTip { get; private set; } = "Get new chapters (on the PC)";
 
+    /// <summary>This device downloads from the web itself (a PC): a web novel's card can log in to its site.</summary>
+    public bool CanScrape => Scraper is not null;
+
     public void Setup(NovelReaderViewModel viewModel, INovelReaderPageHost host)
     {
         _viewModel = viewModel;
@@ -158,6 +161,13 @@ public partial class NovelLibraryView : UserControl
     private void Edit_Click(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is BookCardViewModel card) EditRequested?.Invoke(this, card);
+    }
+
+    /// <summary>Opens the novel's site in the scraper's Edge to log in (the login stays for every later download).</summary>
+    private void LogIn_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is BookCardViewModel card && Scraper is { } scraper && scraper.LogInCommand.CanExecute(card))
+            scraper.LogInCommand.Execute(card);
     }
 
     /// <summary>The PC downloads the new chapters from the web; the phone asks the PC to (it has no browser for it).</summary>
