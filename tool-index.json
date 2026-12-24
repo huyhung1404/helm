@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-24T07:27:38.2333516+00:00",
+  "updated": "2026-12-24T10:23:41.6999684+00:00",
   "tools": {
     "keyboard": {
       "windows": {
@@ -123,20 +123,20 @@
     "claude-env": {
       "windows": {
         "preview": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/claude-env-0.1.0-windows.zip",
-          "sha256": "sha256:51f7a00116ba50df1fc68ddb3157a9fff320f5f75ccbc47466868034c0bea44c",
+          "version": "0.1.1",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/claude-env-0.1.1-windows.zip",
+          "sha256": "sha256:7eb56a3b16a973021913d356394de65721ab1091ded77d7fc0dbc9237c3b2f39",
           "sdk": "1.5",
-          "commit": "a618fb61e535744b9bfc66d1e8e1778fb1e97ee6",
-          "builtAt": "2026-12-24T04:05:54.8795985+00:00"
+          "commit": "2ac65cc95d19a0150abd3d216c349b3883265353",
+          "builtAt": "2026-12-24T10:23:35.6073324+00:00"
         },
         "stable": {
-          "version": "0.1.0",
-          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/claude-env-0.1.0-windows.zip",
-          "sha256": "sha256:51f7a00116ba50df1fc68ddb3157a9fff320f5f75ccbc47466868034c0bea44c",
+          "version": "0.1.1",
+          "url": "https://raw.githubusercontent.com/huyhung1404/helm/tool-packages/packages/claude-env-0.1.1-windows.zip",
+          "sha256": "sha256:7eb56a3b16a973021913d356394de65721ab1091ded77d7fc0dbc9237c3b2f39",
           "sdk": "1.5",
-          "commit": "a618fb61e535744b9bfc66d1e8e1778fb1e97ee6",
-          "builtAt": "2026-12-24T04:05:54.8795985+00:00"
+          "commit": "2ac65cc95d19a0150abd3d216c349b3883265353",
+          "builtAt": "2026-12-24T10:23:35.6073324+00:00"
         }
       }
     }
