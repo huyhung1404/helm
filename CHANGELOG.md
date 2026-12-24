@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 
 ## [Unreleased]
 
+### Changed
+- Novel Reader on Android has the new look its PC package got in 0.1.2: an ink-wash page, the novels on a 3D bookshelf,
+  painted heads and sheets in the same style; the reading text itself is unchanged. All its text is in Vietnamese, the
+  Lens and the playback notification included.
+- The release prompt and General's release setup (the token, the 9-dot pattern) look like the Deploy tool's harbour: the
+  items wait as ships behind a locked boom, the pattern is drawn on a sea chart. Their text is in Vietnamese. What is
+  checked and asked before a release is the same.
+
 ### Fixed
 - Developer mode loads a new build when only a tool's second assembly changed (its page, in a tool split in parts):
   it compared the entry assembly alone, so such a change was built but never shown.
