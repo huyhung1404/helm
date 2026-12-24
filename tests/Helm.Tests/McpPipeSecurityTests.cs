@@ -11,6 +11,9 @@ namespace Helm.Tests;
 /// <summary>Helm's MCP pipe: who may open it, how many at once, how long a message may be, and what it learns about the caller.</summary>
 public sealed class McpPipeSecurityTests
 {
+    /// <summary>Long: a busy CI runner took more than 3 s to open the pipe. A working one connects at once.</summary>
+    private const int ConnectMs = 20_000;
+
     private static McpServer Server(int maxMessageLength = McpServer.DefaultMaxMessageLength) =>
         new([new McpTool("echo", "Echoes.", McpTool.NoArguments(), (_, _) => Task.FromResult<object?>("hi")) { ReadOnly = true }], "0.29.0", "test")
         {
@@ -24,7 +27,7 @@ public sealed class McpPipeSecurityTests
         var paths = new HelmPaths(dir.Path);
         using var host = new McpPipeHost(paths, () => Server(), NullLogger<McpPipeHost>.Instance);
         host.Start();
-        await using var pipe = await McpBridge.ConnectAsync(paths, 3000);
+        await using var pipe = await McpBridge.ConnectAsync(paths, ConnectMs);
         var security = pipe.GetAccessControl();
         using var me = WindowsIdentity.GetCurrent();
         Assert.Equal(me.User, security.GetOwner(typeof(SecurityIdentifier)));
@@ -63,7 +66,7 @@ public sealed class McpPipeSecurityTests
         await using var second = await Open(paths);
         Assert.Equal(2, host.Connections.Count);
 
-        await using var third = await McpBridge.ConnectAsync(paths, 3000);
+        await using var third = await McpBridge.ConnectAsync(paths, ConnectMs);
         var read = await third.ReadAsync(new byte[16]).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(0, read); // closed without an answer
 
@@ -82,7 +85,7 @@ public sealed class McpPipeSecurityTests
         var paths = new HelmPaths(dir.Path);
         using var host = new McpPipeHost(paths, () => Server(maxMessageLength: 1000), NullLogger<McpPipeHost>.Instance);
         host.Start();
-        await using var pipe = await McpBridge.ConnectAsync(paths, 3000);
+        await using var pipe = await McpBridge.ConnectAsync(paths, ConnectMs);
 
         var huge = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{\"pad\":\"" + new string('x', 50_000) + "\"}}";
         var reply = await Send(pipe, huge);
@@ -110,14 +113,14 @@ public sealed class McpPipeSecurityTests
 
     private static async Task<NamedPipeClientStream> Open(HelmPaths paths)
     {
-        var pipe = await McpBridge.ConnectAsync(paths, 3000);
+        var pipe = await McpBridge.ConnectAsync(paths, ConnectMs);
         Assert.Contains("\"id\":0", await Send(pipe, """{"jsonrpc":"2.0","id":0,"method":"ping"}"""));
         return pipe;
     }
 
     private static async Task<string> RoundTrip(HelmPaths paths, string line)
     {
-        await using var pipe = await McpBridge.ConnectAsync(paths, 3000);
+        await using var pipe = await McpBridge.ConnectAsync(paths, ConnectMs);
         return await Send(pipe, line);
     }
 
