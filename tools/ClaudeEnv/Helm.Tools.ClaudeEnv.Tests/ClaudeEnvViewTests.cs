@@ -130,6 +130,10 @@ public sealed class ClaudeEnvViewTests : IDisposable
         view.OpenGroup();
         Frames(20);
         var sheet = Find<GroupView>(view);
+        // The sheet wears the tool's own sky, not Helm's plain card.
+        var sky = sheet.GetVisualAncestors().OfType<Panel>().First(p => p.Name == "Dressed").GetVisualDescendants().OfType<SkyView>().Single();
+        // Cut to the card's round corners, which come from the theme after the sheet is dressed.
+        Assert.Equal(25, sky.GetVisualAncestors().OfType<Border>().First().CornerRadius.TopLeft);
         sheet.SaveAsync().Wait(TestContext.Current.CancellationToken);
         Assert.True(Find<TextBlock>(sheet, t => t.Name == "Problem").IsVisible);
 

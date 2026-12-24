@@ -49,6 +49,7 @@ public partial class ClaudeEnvView : UserControl
         var view = new SwitchView(model);
         // While it writes and restarts, the sheet stays: it is where the result shows.
         var sheet = Sheet.Show(this, view, width: 480, canClose: () => !model.IsBusy);
+        SpaceSheet.DressLast(this);
         view.CloseRequested += () => sheet?.Close();
         view.EditGroupRequested += () => OpenGroup(model.MadeGroupId);
         _sheet = sheet;
@@ -60,6 +61,7 @@ public partial class ClaudeEnvView : UserControl
         _sheet?.Close();
         var view = new GroupView(Model.Backend, id);
         var sheet = Sheet.Show(this, view, width: 480);
+        SpaceSheet.DressLast(this);
         view.CloseRequested += () => sheet?.Close();
         _sheet = sheet;
     }
@@ -69,6 +71,7 @@ public partial class ClaudeEnvView : UserControl
         _sheet?.Close();
         var view = new ProfilesView(Model.Backend);
         var sheet = Sheet.Show(this, view, width: 480);
+        SpaceSheet.DressLast(this);
         view.CloseRequested += () => sheet?.Close();
         _sheet = sheet;
     }
