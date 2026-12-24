@@ -4,20 +4,68 @@
              xmlns:vm="using:Helm.Tools.NovelReader"
              xmlns:scr="using:Helm.Tools.NovelReader.Scraping"
              xmlns:ui="using:Helm.Tools.NovelReader.Ui"
+             xmlns:ink="using:Helm.Tools.NovelReader.Ui.Ink"
              xmlns:core="using:Helm.Core.Ui"
              x:Class="Helm.Tools.NovelReader.Ui.NovelLibraryView"
              x:DataType="vm:NovelReaderViewModel">
 
-    <!-- The library, top to bottom: the first run (or the novels' title), adding a novel (a .txt file; on the PC also an
-         address or a name to scrape from the web), the preview of what is about to be added, and one card per novel
-         (tap the cover or Read; Edit opens the novel's sheet; a picture dropped on a card becomes its cover). -->
+    <!-- The library, a pavilion of books in an ink-wash landscape, top to bottom: the novel read last over the painting
+         (or the first run), adding a novel (a .txt file; on the PC also an address or a name to scrape from the web), the
+         preview of what is about to be added, and the shelf with every novel (tap a book to read; the pencil opens its
+         sheet; a picture dropped on a book becomes its cover). -->
     <UserControl.Styles>
-        <Style Selector="Border.cover">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="ClipToBounds" Value="True" />
+        <!-- The painting and what lies over it -->
+        <Style Selector="Border.scene">
+            <Setter Property="CornerRadius" Value="16" />
+        </Style>
+        <!-- A painted card's stroke lies over the painting: under it, the painting eats into the corners and thins them -->
+        <Style Selector="Border.rim">
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="ProgressBar.read">
+            <Setter Property="Height" Value="5" />
+            <Setter Property="MinHeight" Value="5" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="2.5" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource HelmEyebrow}" />
+        </Style>
+        <!-- A book lights up under the pointer -->
+        <Style Selector="Button.book ink|BookCover">
+            <Setter Property="Opacity" Value="0.94" />
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.book:pointerover ink|BookCover">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- What can be done with a book, on its cover: small dark plates that read on any painting -->
+        <Style Selector="Button.chip.plate">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="{x:Static ink:BookPlate.Fill}" />
+            <Setter Property="BorderBrush" Value="{x:Static ink:BookPlate.Stroke}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.chip.plate:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{x:Static ink:BookPlate.Hover}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Border.new">
+            <Setter Property="Background" Value="{x:Static ink:BookPlate.Seal}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="7,1" />
         </Style>
         <!-- Chosen rows in the accent colour, not a blue fill -->
         <Style Selector="ListBox.glass">
+            <!-- The scrollbar's own lane: it never lies on a row -->
+            <Setter Property="Padding" Value="0,0,14,0" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="ListBox.glass ListBoxItem">
@@ -39,89 +87,117 @@
 
     <StackPanel>
         <!-- First run: the way in, step by step (1 is the only thing to do now) -->
-        <Border x:Name="FirstRun" Classes="glass hero enter" Margin="0,16,0,0" Padding="28,26" IsVisible="False">
-            <StackPanel Spacing="18">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="eyebrow" Text="START HERE" />
-                    <TextBlock Text="Read Chinese novels in Vietnamese" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <!-- The small shadow: the big one is cut off at the page's edge and shows as a dark band above the next card -->
+        <Border x:Name="FirstRun" Classes="glass hero enter" Margin="0,16,0,0" Padding="0" BorderThickness="0" BoxShadow="{DynamicResource HelmGlassShadow}" IsVisible="False">
+            <Panel>
+            <StackPanel>
+            <Panel Height="190">
+                <!-- Rounded by itself, inside the card's stroke -->
+                <Border Margin="1,1,1,0" CornerRadius="15,15,0,0" ClipToBounds="True"><ink:InkScene x:Name="FirstScene" /></Border>
+                <StackPanel Spacing="6" Margin="28,26,28,0" MaxWidth="330" HorizontalAlignment="Left">
+                    <TextBlock Classes="eyebrow" Text="BẮT ĐẦU TỪ ĐÂY" />
+                    <TextBlock Text="Đọc truyện Trung bằng tiếng Việt" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" />
                 </StackPanel>
-                <UniformGrid x:Name="FirstRunSteps" Columns="3">
+            </Panel>
+            <StackPanel Spacing="18" Margin="28,22,28,26">
+                <UniformGrid x:Name="FirstRunSteps" Columns="3" Margin="0,0,-10,0">
                     <Border Classes="glass" Margin="0,0,10,10" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="1" />
-                            <TextBlock x:Name="FirstStepTitle" Text="Add a novel" FontWeight="SemiBold" />
-                            <TextBlock x:Name="FirstStepText" Classes="muted" TextWrapping="Wrap" Text="A Chinese .txt file in any encoding. It syncs to your other devices." />
+                            <TextBlock x:Name="FirstStepTitle" Text="Thêm truyện" FontWeight="SemiBold" />
+                            <TextBlock x:Name="FirstStepText" Classes="muted" TextWrapping="Wrap" Text="File .txt tiếng Trung, bảng mã nào cũng được. Tự đồng bộ sang các máy khác." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="2" />
-                            <TextBlock Text="Tap a word to fix it" FontWeight="SemiBold" TextWrapping="Wrap" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Save a name or a meaning; hold a word to have its sentence explained." />
+                            <TextBlock Text="Chạm vào từ để sửa" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Lưu tên riêng hoặc nghĩa; giữ một từ để được giải thích cả câu." />
                         </StackPanel>
                     </Border>
                     <Border Classes="glass" Margin="0,0,10,10" Opacity="0.55">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="eyebrow" Text="3" />
-                            <TextBlock Text="Read or listen" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Like an audiobook, chapter after chapter. Your place follows you to every device." />
+                            <TextBlock Text="Đọc hoặc nghe" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Như sách nói, hết chương này sang chương khác. Chỗ đang đọc theo sang mọi máy." />
                         </StackPanel>
                     </Border>
                 </UniformGrid>
-                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="FirstStep_Click" AutomationProperties.Name="Add my first novel">
+                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="FirstStep_Click" AutomationProperties.Name="Thêm truyện đầu tiên">
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                        <TextBlock x:Name="FirstStepButton" Text="Add my first novel" Foreground="{DynamicResource HelmPillForeground}" />
+                        <TextBlock x:Name="FirstStepButton" Text="Thêm truyện đầu tiên" Foreground="{DynamicResource HelmPillForeground}" />
                         <ic:SymbolIcon Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
                     </StackPanel>
                 </Button>
             </StackPanel>
+            </StackPanel>
+            <Border Classes="rim" BorderBrush="{DynamicResource HelmGlassStrokeStrong}" />
+            </Panel>
         </Border>
 
-        <!-- The novels' title -->
-        <StackPanel x:Name="Heading" Margin="0,10,0,16" IsVisible="False">
-            <TextBlock Classes="display" Text="Library" />
-            <TextBlock x:Name="Summary" Classes="muted" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap" />
-        </StackPanel>
-
-        <!-- ADD: a .txt file; on the PC also an address or a name, scraped from the web -->
-        <StackPanel x:Name="AddArea" Spacing="10" IsVisible="{Binding !IsAdding}">
-            <Border x:Name="FileCard" Classes="glass">
-                <Grid x:Name="FileGrid" ColumnDefinitions="Auto,*,Auto">
-                    <Border Width="40" Height="40" CornerRadius="10" Margin="0,0,12,0" VerticalAlignment="Center" Background="{DynamicResource HelmGlassHover}"
-                            BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1">
-                        <ic:SymbolIcon Symbol="DocumentAdd" FontSize="18" Foreground="{DynamicResource HelmEyebrow}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="Add a novel" Classes="head" />
-                        <TextBlock x:Name="FileHint" Classes="muted" TextWrapping="Wrap" Text="A Chinese .txt file in any encoding. It is kept privately and syncs to your other devices." />
-                    </StackPanel>
-                    <Button x:Name="AddFileButton" Grid.Column="2" Classes="pill" Margin="12,0,0,0" VerticalAlignment="Center" Click="AddFile_Click"
-                            ToolTip.Tip="Add a novel (.txt)" AutomationProperties.Name="Add a novel">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <ic:SymbolIcon Symbol="Add" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
-                            <TextBlock Classes="label" Text="Add a .txt file" Foreground="{DynamicResource HelmPillForeground}" />
-                        </StackPanel>
+        <!-- The novel read last, over the painting: one tap back into it -->
+        <Border x:Name="Continue" Classes="scene enter" Margin="0,14,0,0" IsVisible="False">
+            <Panel>
+                <Border Margin="1" CornerRadius="15" ClipToBounds="True"><ink:InkScene x:Name="Scene" /></Border>
+                <Border Classes="rim" />
+                <Grid x:Name="ContinueGrid" ColumnDefinitions="Auto,*" Margin="26,24" DataContext="{Binding ContinueCard}" x:DataType="vm:BookCardViewModel">
+                    <Button x:Name="ContinueCover" Classes="rowhit book" Padding="0" Width="132" VerticalAlignment="Center" ToolTip.Tip="Đọc"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Đọc {0}'}" Click="Continue_Click">
+                        <ink:BookCover BookId="{Binding Id}" Title="{Binding Title}" Picture="{Binding Cover}" ReadPart="{Binding ReadPart}" />
                     </Button>
+                    <StackPanel x:Name="ContinueWords" Grid.Column="1" Margin="24,0,0,0" MaxWidth="340" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Text="ĐỌC TIẾP" IsVisible="{Binding IsStarted}" />
+                        <TextBlock Classes="eyebrow" Text="MỚI LÊN KỆ" IsVisible="{Binding !IsStarted}" />
+                        <TextBlock x:Name="ContinueTitle" Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Subtitle}" Classes="muted" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,12,0,0" IsVisible="{Binding IsStarted}">
+                            <ProgressBar Classes="read" VerticalAlignment="Center" Value="{Binding ReadPart, FallbackValue=0, TargetNullValue=0}" AutomationProperties.Name="Đã đọc bao nhiêu" />
+                            <TextBlock Grid.Column="1" Text="{Binding ReadPercent}" FontSize="12" FontWeight="SemiBold" />
+                        </Grid>
+                        <Button x:Name="ContinueButton" Classes="pill" Margin="0,16,0,0" Padding="18,0" Click="Continue_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <ic:SymbolIcon Symbol="BookOpen" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
+                                <TextBlock x:Name="ContinueLabel" Text="Tiếp tục" Foreground="{DynamicResource HelmPillForeground}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
-            </Border>
+            </Panel>
+        </Border>
 
+        <!-- The shelf's title, and adding a .txt file -->
+        <Grid x:Name="Heading" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,26,0,0" IsVisible="False">
+            <StackPanel>
+                <TextBlock Classes="display" Text="Tủ sách" />
+                <TextBlock x:Name="Summary" Classes="muted" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button x:Name="AddFileButton" Grid.Column="1" Classes="ghost" VerticalAlignment="Bottom" Click="AddFile_Click" AutomationProperties.Name="Thêm truyện">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ic:SymbolIcon Symbol="Add" FontSize="16" />
+                    <TextBlock Classes="label" Text="Thêm file .txt" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- ADD, on the PC: an address or a name, scraped from the web -->
+        <StackPanel x:Name="AddArea" Spacing="10" Margin="0,12,0,0" IsVisible="{Binding !IsAdding}">
             <!-- Scrape from web (the PC) -->
             <Border x:Name="WebCard" Classes="glass" Padding="16,8,8,8" IsVisible="False" x:DataType="ui:INovelWebScraper">
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                         <ic:SymbolIcon Symbol="Globe" FontSize="18" VerticalAlignment="Center" Foreground="{DynamicResource HelmSecondaryText}" />
-                        <TextBox Grid.Column="1" Classes="bare" VerticalAlignment="Center" Text="{Binding Url}" PlaceholderText="Scrape from the web: a chapter-list address or a novel's name — press Enter"
-                                 AutomationProperties.Name="Chapter list address or novel name">
+                        <TextBox Grid.Column="1" Classes="bare" VerticalAlignment="Center" Text="{Binding Url}" PlaceholderText="Tải từ web: dán địa chỉ mục lục hoặc gõ tên truyện, rồi Enter"
+                                 AutomationProperties.Name="Địa chỉ mục lục hoặc tên truyện">
                             <TextBox.KeyBindings>
                                 <KeyBinding Gesture="Enter" Command="{Binding AutoCommand}" />
                             </TextBox.KeyBindings>
                         </TextBox>
-                        <Button Grid.Column="2" Classes="chip" Command="{Binding LogInCommand}" ToolTip.Tip="Log in to the site in a browser window (paid chapters, or sites that show only the first ones); later scrapes keep the login"
-                                AutomationProperties.Name="Log in to the site">
+                        <Button Grid.Column="2" Classes="chip" Command="{Binding LogInCommand}" ToolTip.Tip="Đăng nhập trang truyện trong cửa sổ trình duyệt (chương trả phí, hoặc trang chỉ cho xem vài chương đầu); các lần tải sau vẫn giữ đăng nhập"
+                                AutomationProperties.Name="Đăng nhập trang truyện">
                             <ic:SymbolIcon Symbol="Person" FontSize="16" />
                         </Button>
                         <Button Grid.Column="3" Classes="pill" Width="40" Padding="0" HorizontalContentAlignment="Center" Command="{Binding AutoCommand}"
-                                IsEnabled="{Binding !IsRunning}" ToolTip.Tip="Scrape it (or look for the name)" AutomationProperties.Name="Scrape from the web">
+                                IsEnabled="{Binding !IsRunning}" ToolTip.Tip="Tải về (hoặc tìm theo tên)" AutomationProperties.Name="Tải từ web">
                             <ic:SymbolIcon Symbol="ArrowDownload" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
                         </Button>
                     </Grid>
@@ -132,8 +208,8 @@
                                 <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
                                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
                                     <TextBlock Grid.Column="1" Text="{Binding Site}" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="10,0" />
-                                    <Button Grid.Column="2" Classes="ghost" Height="36" Content="Scrape" CommandParameter="{Binding}"
-                                            Command="{Binding $parent[ui:NovelLibraryView].Scraper.PickCommand}" AutomationProperties.Name="{Binding Title, StringFormat='Scrape {0}'}" />
+                                    <Button Grid.Column="2" Classes="ghost" Height="36" Content="Tải về" CommandParameter="{Binding}"
+                                            Command="{Binding $parent[ui:NovelLibraryView].Scraper.PickCommand}" AutomationProperties.Name="{Binding Title, StringFormat='Tải {0}'}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -145,8 +221,8 @@
                                      IsIndeterminate="{Binding IsIndeterminate}" IsVisible="{Binding IsRunning}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsRunning}">
                             <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ReadNowCommand}" IsVisible="{Binding CanReadNow}"
-                                    ToolTip.Tip="Add the novel with the chapters in so far and open it; the rest go into it when they are in" Content="Read now" />
-                            <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" Content="Cancel" />
+                                    ToolTip.Tip="Thêm truyện với các chương đã có và mở luôn; các chương còn lại vào sau khi tải xong" Content="Đọc ngay" />
+                            <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" Content="Hủy" />
                         </Grid>
                     </StackPanel>
                     <TextBlock Text="{Binding BrowserStatus}" Classes="muted" FontSize="12" Margin="26,0,0,6" TextWrapping="Wrap"
@@ -157,39 +233,49 @@
 
         <!-- PREVIEW: what is about to be stored, chapter by chapter, before it is saved -->
         <StackPanel x:Name="PreviewArea" Spacing="12" Margin="0,16,0,0" IsVisible="{Binding IsAdding}" core:Motion.EnterOnShow="True">
-            <Border Classes="glass" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
-                <StackPanel Spacing="12">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="eyebrow" Text="ADD A NOVEL" IsVisible="{Binding !IsUpdating}" />
-                        <TextBlock Classes="eyebrow" Text="NEW CHAPTERS" IsVisible="{Binding IsUpdating}" />
+            <!-- The book as it will stand on the shelf: its cover follows the title as it is typed -->
+            <Border Classes="scene">
+                <Panel>
+                <Border Margin="1" CornerRadius="15" ClipToBounds="True"><ink:InkScene x:Name="AddScene" Words="560" /></Border>
+                <Border Classes="rim" />
+                <Grid x:Name="AddGrid" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*" ColumnSpacing="24" Margin="26,24">
+                    <ink:BookCover x:Name="AddCover" Grid.RowSpan="2" Width="150" VerticalAlignment="Center" Title="{Binding AddTitle}" />
+                    <StackPanel x:Name="AddHead" Grid.Column="1" Spacing="4" MaxWidth="460" HorizontalAlignment="Left">
+                        <TextBlock Classes="eyebrow" Text="THÊM TRUYỆN" IsVisible="{Binding !IsUpdating}" />
+                        <TextBlock Classes="eyebrow" Text="CHƯƠNG MỚI" IsVisible="{Binding IsUpdating}" />
                         <TextBlock Text="{Binding AddSummary}" Classes="muted" TextWrapping="Wrap" />
                     </StackPanel>
+                <StackPanel x:Name="AddForm" Grid.Column="1" Grid.Row="1" Spacing="12" Margin="0,12,0,0">
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="eyebrow" Text="TITLE" />
-                        <TextBox Classes="glass" Text="{Binding AddTitle}" PlaceholderText="The novel's title" AutomationProperties.Name="Title" />
+                        <TextBlock Classes="eyebrow" Text="TÊN TRUYỆN" />
+                        <TextBox Classes="glass" Text="{Binding AddTitle}" PlaceholderText="Tên truyện" AutomationProperties.Name="Tên truyện" />
                     </StackPanel>
                     <Grid x:Name="PreviewButtons" ColumnDefinitions="*,*,*" ColumnSpacing="8">
                         <Button x:Name="ConfirmAddButton" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding AddButtonText}"
                                 Command="{Binding ConfirmAddCommand}" />
-                        <Button x:Name="RetryButton" Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Retry failed"
-                                ToolTip.Tip="Download the failed chapters again (the others are kept)" Click="Retry_Click" />
-                        <Button x:Name="CancelAddButton" Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel"
+                        <Button x:Name="RetryButton" Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Tải lại chương lỗi"
+                                ToolTip.Tip="Tải lại các chương bị lỗi (các chương khác giữ nguyên)" Click="Retry_Click" />
+                        <Button x:Name="CancelAddButton" Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Hủy"
                                 Command="{Binding CancelAddCommand}" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Show the Chinese" />
-                            <TextBlock Text="Under each line of the preview." Classes="muted" FontSize="12" />
+                            <TextBlock Text="Hiện tiếng Trung" />
+                            <TextBlock Text="Dưới mỗi dòng của bản xem trước." Classes="muted" FontSize="12" />
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreviewShowChinese}" OnContent="" OffContent="" AutomationProperties.Name="Show the Chinese" />
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreviewShowChinese}" OnContent="" OffContent="" AutomationProperties.Name="Hiện tiếng Trung" />
                     </Grid>
                 </StackPanel>
+                </Grid>
+                </Panel>
             </Border>
 
             <Grid x:Name="PreviewGrid" ColumnDefinitions="300,*" RowDefinitions="Auto,Auto">
                 <!-- The chapters (failed, locked and new ones marked): a list on a wide screen, a picker on a phone -->
                 <Border x:Name="PreviewList" Classes="glass" Padding="6" Margin="0,0,12,0" Height="540">
-                    <ListBox Classes="glass" ItemsSource="{Binding PreviewChapters}" SelectedItem="{Binding SelectedPreviewChapter}" AutomationProperties.Name="Chapters to add">
+                    <Panel>
+                    <ink:BambooCorner />
+                    <ListBox Classes="glass" ItemsSource="{Binding PreviewChapters}" SelectedItem="{Binding SelectedPreviewChapter}" AutomationProperties.Name="Các chương sẽ thêm">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="vm:PreviewChapterItem">
                                 <Grid ColumnDefinitions="*,Auto">
@@ -199,9 +285,10 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    </Panel>
                 </Border>
                 <ComboBox x:Name="PreviewPicker" Classes="glass" HorizontalAlignment="Stretch" IsVisible="False" Margin="0,0,0,10"
-                          ItemsSource="{Binding PreviewChapters}" SelectedItem="{Binding SelectedPreviewChapter}" AutomationProperties.Name="Chapter">
+                          ItemsSource="{Binding PreviewChapters}" SelectedItem="{Binding SelectedPreviewChapter}" AutomationProperties.Name="Chương">
                     <ComboBox.ItemTemplate>
                         <DataTemplate DataType="vm:PreviewChapterItem">
                             <Grid ColumnDefinitions="*,Auto">
@@ -229,55 +316,40 @@
             </Grid>
         </StackPanel>
 
-        <!-- BOOKS: one card per novel -->
-        <ItemsControl x:Name="BookList" ItemsSource="{Binding Books}" IsVisible="{Binding !IsAdding}" Margin="0,18,-12,0">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid x:Name="BookGrid" Columns="2" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:BookCardViewModel">
-                    <Border Classes="glass lift fade" Margin="0,0,12,12" Padding="14" DragDrop.AllowDrop="True">
-                        <Grid ColumnDefinitions="Auto,*">
-                            <!-- The cover: a picture, or drawn from the title. Tap to read. -->
-                            <Button Classes="rowhit" Padding="0" Width="88" Height="124" VerticalAlignment="Top" ToolTip.Tip="Read"
-                                    AutomationProperties.Name="{Binding Title, StringFormat='Read {0}'}"
+        <!-- THE SHELF: every novel a book in the case, what can be done with it on its cover, its place under the board -->
+        <Panel x:Name="Shelf" IsVisible="{Binding !IsAdding}" Margin="0,14,0,0">
+            <ink:ShelfBoards x:Name="Boards" />
+            <ItemsControl x:Name="BookList" ItemsSource="{Binding Books}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><ink:ShelfPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:BookCardViewModel">
+                        <Grid Classes="fade" RowDefinitions="Auto,*" Margin="12,34,12,0" Background="Transparent" DragDrop.AllowDrop="True">
+                            <!-- The book: a picture, or painted from the title. Tap to read. -->
+                            <Button Classes="rowhit book" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Subtitle}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat='Đọc {0}'}"
                                     Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).OpenBookCommand}" CommandParameter="{Binding}">
-                                <Panel>
-                                    <Border Classes="cover" Background="{Binding Id, Converter={x:Static ui:CoverGradient.Instance}}" IsVisible="{Binding HasNoCover}">
-                                        <TextBlock Text="{Binding Initials}" FontSize="28" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-                                    <Border Classes="cover" Background="{Binding Cover, Converter={x:Static ui:CoverImage.Instance}}" IsVisible="{Binding HasCover}"
-                                            BorderBrush="{DynamicResource HelmGlassStroke}" BorderThickness="1" />
-                                </Panel>
+                                <ink:BookCover BookId="{Binding Id}" Title="{Binding Title}" Picture="{Binding Cover}" ReadPart="{Binding ReadPart}" />
                             </Button>
-                            <Grid Grid.Column="1" Margin="14,0,0,0" RowDefinitions="*,Auto">
-                                <!-- The text: a web novel's download, chapter by chapter (else it opens the novel, as the cover does) -->
-                                <Button Classes="rowhit" Padding="0" VerticalAlignment="Top" Click="CardText_Click"
-                                        ToolTip.Tip="{Binding HasSource, Converter={x:Static ui:DownloadTip.Instance}}"
-                                        AutomationProperties.Name="{Binding Title, StringFormat='Details of {0}'}">
-                                <StackPanel Spacing="3">
-                                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Subtitle}" Classes="muted" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Names}" Classes="muted" FontSize="12" IsVisible="{Binding HasNames}" />
-                                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource HelmEyebrow}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
-                                    <!-- A web novel: new chapters found, when it was looked at -->
-                                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasSource}" Margin="0,2,0,0">
-                                        <ic:SymbolIcon Symbol="Globe" FontSize="12" Margin="0,2,6,0" VerticalAlignment="Top" Foreground="{DynamicResource HelmSecondaryText}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding SourceStatus}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-                                    </Grid>
-                                </StackPanel>
-                                </Button>
-                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,12,0,0">
-                                    <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="36"
-                                            Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).OpenBookCommand}" CommandParameter="{Binding}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <ic:SymbolIcon Symbol="BookOpen" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
-                                            <TextBlock Text="Read" Foreground="{DynamicResource HelmPillForeground}" />
-                                        </StackPanel>
+                            <!-- On the cover, over the button that opens it -->
+                            <StackPanel VerticalAlignment="Bottom" Margin="6,0,10,10" Spacing="6">
+                                <Border Classes="new" HorizontalAlignment="Right" IsVisible="{Binding HasNewChapters}" IsHitTestVisible="False">
+                                    <TextBlock Text="{Binding NewChaptersLabel}" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                    <Button Classes="chip plate" Click="Edit_Click"
+                                            ToolTip.Tip="Tên, bìa, nguồn web" AutomationProperties.Name="{Binding Title, StringFormat='Sửa {0}'}">
+                                        <ic:SymbolIcon Symbol="Edit" FontSize="15" />
+                                    </Button>
+                                    <!-- New chapters: the PC downloads them; the phone asks the PC to -->
+                                    <Button Classes="chip plate" IsVisible="{Binding HasSource}" IsEnabled="{Binding !IsUpdateRequested}"
+                                            Click="NewChapters_Click" ToolTip.Tip="{Binding $parent[ui:NovelLibraryView].NewChaptersTip}" AutomationProperties.Name="Chương mới">
+                                        <ic:SymbolIcon Symbol="ArrowDownload" FontSize="15" />
                                     </Button>
                                     <!-- Log in to the novel's site first (PC): paid chapters, sites that show only the first ones -->
-                                    <Button Grid.Column="1" Classes="chip" Height="36" Width="36" Padding="0" Click="LogIn_Click" ToolTip.Tip="Log in to the novel's site before downloading"
-                                            AutomationProperties.Name="{Binding Title, StringFormat='Log in to the site of {0}'}">
+                                    <Button Classes="chip plate" Click="LogIn_Click" ToolTip.Tip="Đăng nhập trang truyện trước khi tải"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='Đăng nhập trang của {0}'}">
                                         <Button.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding Path="HasSource" />
@@ -286,21 +358,30 @@
                                         </Button.IsVisible>
                                         <ic:SymbolIcon Symbol="Person" FontSize="15" />
                                     </Button>
-                                    <!-- New chapters: the PC downloads them; the phone asks the PC to -->
-                                    <Button Grid.Column="2" Classes="chip" Height="36" Width="36" Padding="0" IsVisible="{Binding HasSource}" IsEnabled="{Binding !IsUpdateRequested}"
-                                            Click="NewChapters_Click" ToolTip.Tip="{Binding $parent[ui:NovelLibraryView].NewChaptersTip}" AutomationProperties.Name="New chapters">
-                                        <ic:SymbolIcon Symbol="ArrowDownload" FontSize="15" />
-                                    </Button>
-                                    <Button Grid.Column="3" Classes="chip" Height="36" Width="36" Padding="0" Click="Edit_Click"
-                                            ToolTip.Tip="Title, cover, web source" AutomationProperties.Name="{Binding Title, StringFormat='Edit {0}'}">
-                                        <ic:SymbolIcon Symbol="Edit" FontSize="15" />
-                                    </Button>
-                                </Grid>
-                            </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                            <!-- The words: a web novel's download, chapter by chapter (else it opens the novel, as the book does) -->
+                            <Button Grid.Row="1" Classes="rowhit" Padding="0" Margin="0,34,0,0" VerticalAlignment="Top" HorizontalAlignment="Stretch" Click="CardText_Click"
+                                    ToolTip.Tip="{Binding HasSource, Converter={x:Static ui:DownloadTip.Instance}}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat='Chi tiết {0}'}">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Place}" Classes="muted" FontSize="13" TextWrapping="Wrap" />
+                                    <ProgressBar Classes="read" Margin="0,3" Value="{Binding ReadPart, FallbackValue=0, TargetNullValue=0}" IsVisible="{Binding IsStarted}" AutomationProperties.Name="Đã đọc bao nhiêu" />
+                                    <TextBlock Text="{Binding When}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Names}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasNames}" />
+                                    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource HelmEyebrow}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
+                                    <!-- A web novel: new chapters found, when it was looked at -->
+                                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasSource}">
+                                        <ic:SymbolIcon Symbol="Globe" FontSize="12" Margin="0,2,6,0" VerticalAlignment="Top" Foreground="{DynamicResource HelmSecondaryText}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SourceStatus}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                                    </Grid>
+                                </StackPanel>
+                            </Button>
                         </Grid>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Panel>
     </StackPanel>
 </UserControl>

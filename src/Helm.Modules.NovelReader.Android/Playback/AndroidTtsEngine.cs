@@ -109,7 +109,7 @@ public sealed class AndroidTtsEngine : ISpeechEngine, ILanguageVoices
         {
             ready = false;
         }
-        if (!ready) throw new SpeechUnavailableException("The phone's text-to-speech did not start. Check it in Android's settings (Text-to-speech output).");
+        if (!ready) throw new SpeechUnavailableException("Bộ đọc của điện thoại không khởi động. Kiểm tra trong cài đặt Android (Chuyển văn bản thành giọng nói).");
 
         var id = Guid.NewGuid().ToString("N");
         var path = Path.Combine(_folder, id + ".wav");
@@ -121,7 +121,7 @@ public sealed class AndroidTtsEngine : ISpeechEngine, ILanguageVoices
             lock (_gate)
             {
                 if (_tts is not { } tts || !_native.TryGetValue(voice.EngineVoice, out var native))
-                    throw new SpeechUnavailableException($"The voice {voice.Name} is not on this phone any more.");
+                    throw new SpeechUnavailableException($"Giọng {voice.Name} không còn trên điện thoại này.");
                 // Voice, speed and pitch are taken when the request is queued, so requests in a row do not mix them.
                 tts.SetVoice(native);
                 tts.SetSpeechRate((float)Math.Clamp(options.Rate, 0.5, 3));
@@ -131,7 +131,7 @@ public sealed class AndroidTtsEngine : ISpeechEngine, ILanguageVoices
             if (result != OperationResult.Success)
             {
                 Restart();
-                throw new SpeechUnavailableException("The phone's text-to-speech did not accept the sentence.");
+                throw new SpeechUnavailableException("Bộ đọc của điện thoại không nhận câu này.");
             }
             bool ok;
             try
@@ -142,7 +142,7 @@ public sealed class AndroidTtsEngine : ISpeechEngine, ILanguageVoices
             {
                 ok = false;
             }
-            if (!ok || !File.Exists(path)) throw new SpeechUnavailableException("The phone's text-to-speech could not read the sentence.");
+            if (!ok || !File.Exists(path)) throw new SpeechUnavailableException("Bộ đọc của điện thoại không đọc được câu này.");
             var data = await File.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false);
             if (options.Volume < 0.999) data = ScaleWav(data, options.Volume);
             return new SpeechAudio(data, "audio/wav");
@@ -364,10 +364,10 @@ public sealed class AndroidTtsEngine : ISpeechEngine, ILanguageVoices
         if (british is not null) _native[british.Name!] = british;
         _english = british is null ? null
             : new SpeechVoice($"{EnginePrefix}:{british.Name}", "English", british.Locale?.Country == "US" ? "en-US" : "en-GB", british.IsNetworkConnectionRequired);
-        _voices = ordered.Select((v, i) => new SpeechVoice($"{EnginePrefix}:{v.Name}", $"Vietnamese {i + 1}", "vi-VN", v.IsNetworkConnectionRequired)
+        _voices = ordered.Select((v, i) => new SpeechVoice($"{EnginePrefix}:{v.Name}", $"Tiếng Việt {i + 1}", "vi-VN", v.IsNetworkConnectionRequired)
         {
-            Description = (v.Name == preferred ? "The phone's default Vietnamese voice" : "A voice of the phone") + $" ({Code(v.Name!)})"
-                + (v.IsNetworkConnectionRequired ? ", needs the network" : ", works offline"),
+            Description = (v.Name == preferred ? "Giọng tiếng Việt mặc định của điện thoại" : "Giọng của điện thoại") + $" ({Code(v.Name!)})"
+                + (v.IsNetworkConnectionRequired ? ", cần mạng" : ", không cần mạng"),
         }).ToList();
     }
 

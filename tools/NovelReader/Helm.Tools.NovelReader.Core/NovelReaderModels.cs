@@ -11,7 +11,7 @@ public static class NovelReaderIds
 
     public const string DisplayName = "Novel Reader";
 
-    public const string Description = "Read Chinese novels in Vietnamese: VietPhrase conversion, the names you fix per novel, and reading aloud. Your novels sync privately.";
+    public const string Description = "Đọc truyện Trung bằng tiếng Việt: dịch VietPhrase, tên riêng sửa theo từng truyện, và nghe đọc. Truyện đồng bộ riêng tư.";
 
     /// <summary>
     /// The tool as Helm lists it. Its icon: an open book with three lines on each page and the spine between them, cut

@@ -336,7 +336,7 @@ public sealed class ReadAloudController
                     if (SleepAtChapterEnd)
                     {
                         SleepAtChapterEnd = false;
-                        Notice?.Invoke(this, "Sleep timer: stopped at the end of the chapter.");
+                        Notice?.Invoke(this, "Hẹn giờ tắt: đã dừng khi hết chương.");
                         Position = position;
                         break;
                     }
@@ -381,7 +381,7 @@ public sealed class ReadAloudController
                     await PlayFadingOutAsync(audio, ct);
                     SleepAt = null;
                     Position = NextOf(position, sentenceStep: true);
-                    Notice?.Invoke(this, "Sleep timer: reading stopped.");
+                    Notice?.Invoke(this, "Hẹn giờ tắt: đã dừng đọc.");
                     break;
                 }
                 await _output.PlayAsync(audio, ct);
@@ -394,7 +394,7 @@ public sealed class ReadAloudController
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Reading aloud stopped");
-            Notice?.Invoke(this, "Reading aloud stopped: " + ex.Message);
+            Notice?.Invoke(this, "Đã dừng đọc: " + ex.Message);
         }
         finally
         {
@@ -416,7 +416,7 @@ public sealed class ReadAloudController
         var voice = CurrentVoice();
         if (voice is null)
         {
-            Notice?.Invoke(this, "There is no voice to read with. Pick one in Novel Reader's settings.");
+            Notice?.Invoke(this, "Chưa có giọng để đọc. Chọn một giọng trong cài đặt Novel Reader.");
             return null;
         }
         try
@@ -429,7 +429,7 @@ public sealed class ReadAloudController
             if (FallbackToOfflineVoice() && _catalog.OfflineVietnamese is { } offline)
             {
                 _fallback = offline;
-                Notice?.Invoke(this, $"The online voice is not reachable, so {offline.Name} reads for now.");
+                Notice?.Invoke(this, $"Không gọi được giọng trên mạng, tạm dùng {offline.Name}.");
                 StopPrefetch();
                 return await EnsureAsync(offline, Options(), text, background: false, ct);
             }
@@ -437,7 +437,7 @@ public sealed class ReadAloudController
             // with the screen off does not just stop.
             foreach (var wait in OnlineRetryWaits)
             {
-                Notice?.Invoke(this, $"{voice.Name} is not answering. Trying again in {wait.TotalSeconds:0} s…");
+                Notice?.Invoke(this, $"{voice.Name} không trả lời. Thử lại sau {wait.TotalSeconds:0} giây…");
                 await Task.Delay(wait, ct);
                 try
                 {
@@ -450,7 +450,7 @@ public sealed class ReadAloudController
                     _logger.LogWarning(again, "Online voice still unavailable");
                 }
             }
-            Notice?.Invoke(this, ex.Message + " Check the connection, or pick a Vietnamese voice that works offline.");
+            Notice?.Invoke(this, ex.Message + " Kiểm tra mạng, hoặc chọn giọng tiếng Việt không cần mạng.");
             return null;
         }
         catch (SpeechUnavailableException ex)
@@ -487,7 +487,7 @@ public sealed class ReadAloudController
         }
         if (running is null)
         {
-            if (_catalog.EngineOf(voice) is not { } engine) throw new SpeechUnavailableException($"The voice {voice.Name} is not available.");
+            if (_catalog.EngineOf(voice) is not { } engine) throw new SpeechUnavailableException($"Không có giọng {voice.Name}.");
             lock (_gate)
             {
                 // Another request may have finished it since the first look.

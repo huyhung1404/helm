@@ -9,6 +9,8 @@
     <!-- The chapters of the open novel, the one being read chosen and in view; type to find one; tap one to open it. -->
     <UserControl.Styles>
         <Style Selector="ListBox.glass">
+            <!-- The scrollbar's own lane: it never lies on a row -->
+            <Setter Property="Padding" Value="0,0,14,0" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="ListBox.glass ListBoxItem">
@@ -28,14 +30,14 @@
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
                 <TextBlock Classes="eyebrow" Text="{Binding BookTitle, Converter={x:Static core:UpperCase.Instance}}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="Chapters" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Mục lục" FontSize="22" FontWeight="SemiBold" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
-        <TextBox x:Name="FilterBox" Classes="glass" PlaceholderText="Find a chapter — its number or a word of its title" AutomationProperties.Name="Find a chapter" />
-        <ListBox x:Name="ChapterList" Classes="glass" Height="460" AutomationProperties.Name="Chapters">
+        <TextBox x:Name="FilterBox" Classes="glass" PlaceholderText="Tìm chương theo số hoặc một từ trong tên chương" AutomationProperties.Name="Tìm chương" />
+        <ListBox x:Name="ChapterList" Classes="glass" Height="460" AutomationProperties.Name="Mục lục">
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="vm:ChapterItem">
                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />

@@ -19,8 +19,8 @@ public sealed record SpeechVoice(string Id, string Name, string Language, bool I
     /// <summary>One of the phone's own voices (Android text-to-speech, e.g. Google's Vietnamese voices).</summary>
     public bool IsOnPhone => Engine == "android";
 
-    public string Label => IsVieNeu ? (Description.Length > 0 ? $"{Name} ({Description})" : Name) : IsOnPhone ? $"{Name} (on this phone)"
-        : IsOnline ? $"{Name} (online)" : $"{Name} ({Language})";
+    public string Label => IsVieNeu ? (Description.Length > 0 ? $"{Name} ({Description})" : Name) : IsOnPhone ? $"{Name} (trên điện thoại này)"
+        : IsOnline ? $"{Name} (trên mạng)" : $"{Name} ({Language})";
 
     /// <summary>The engine's own name of the voice (after "engine:").</summary>
     public string EngineVoice => Id[(Id.IndexOf(':') + 1)..];

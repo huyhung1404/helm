@@ -21,39 +21,39 @@
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
                 <TextBlock Classes="eyebrow" Text="{Binding BookTitle, Converter={x:Static core:UpperCase.Instance}}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="Names" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Tên riêng" FontSize="22" FontWeight="SemiBold" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close names">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng tên riêng">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
 
         <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Spacing="2">
-                <RadioButton x:Name="SavedTab" Classes="seg" GroupName="NamesTab" IsChecked="True" Content="Saved" IsCheckedChanged="Tab_Changed" />
-                <RadioButton x:Name="FoundTab" Classes="seg" GroupName="NamesTab" Content="Found" IsCheckedChanged="Tab_Changed" />
+                <RadioButton x:Name="SavedTab" Classes="seg" GroupName="NamesTab" IsChecked="True" Content="Đã lưu" IsCheckedChanged="Tab_Changed" />
+                <RadioButton x:Name="FoundTab" Classes="seg" GroupName="NamesTab" Content="Tìm thấy" IsCheckedChanged="Tab_Changed" />
             </StackPanel>
         </Border>
 
         <!-- SAVED -->
         <StackPanel x:Name="SavedPanel" Spacing="10" core:Motion.EnterOnShow="True">
-            <TextBox Classes="glass" core:TypingText.Text="{Binding EntryFilter}" PlaceholderText="Search names" AutomationProperties.Name="Search names" />
+            <TextBox Classes="glass" core:TypingText.Text="{Binding EntryFilter}" PlaceholderText="Tìm tên riêng" AutomationProperties.Name="Tìm tên riêng" />
             <Grid x:Name="FileButtons" ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="False">
-                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Export" Click="Export_Click"
-                        ToolTip.Tip="This novel's names as a QuickTranslator Names.txt" />
-                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Import" Click="Import_Click"
-                        ToolTip.Tip="Names from a QuickTranslator Names.txt, into this novel" />
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Xuất" Click="Export_Click"
+                        ToolTip.Tip="Tên riêng của truyện này thành file Names.txt của QuickTranslator" />
+                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Nhập" Click="Import_Click"
+                        ToolTip.Tip="Lấy tên riêng từ file Names.txt của QuickTranslator vào truyện này" />
             </Grid>
             <!-- Names the scan added: undo them all at once -->
             <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding UndoFoundNamesCommand}" IsVisible="{Binding HasFoundNames}"
-                    ToolTip.Tip="Remove every name the scan added to this novel (the ones you edited stay)" AutomationProperties.Name="Undo found names">
+                    ToolTip.Tip="Bỏ mọi tên do quét thêm vào truyện này (tên đã sửa tay vẫn giữ)" AutomationProperties.Name="Bỏ các tên tự tìm">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="ArrowUndo" FontSize="15" />
-                    <TextBlock Text="{Binding FoundNameCount, StringFormat='Undo the found names ({0})'}" />
+                    <TextBlock Text="{Binding FoundNameCount, StringFormat='Bỏ các tên tự tìm ({0})'}" />
                 </StackPanel>
             </Button>
             <TextBlock x:Name="NoNames" Classes="muted" TextWrapping="Wrap" IsVisible="False"
-                       Text="No names yet. Tap a word in the text and save it as a name, or let a scan find them (Found)." />
+                       Text="Chưa có tên riêng nào. Chạm vào một từ trong truyện rồi lưu làm tên riêng, hoặc quét để tự tìm (thẻ Tìm thấy)." />
             <ItemsControl ItemsSource="{Binding Entries}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:EntryRowViewModel">
@@ -62,7 +62,7 @@
                                 <StackPanel Spacing="2">
                                     <TextBlock Text="{Binding Chinese}" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding Vietnamese}" TextWrapping="Wrap" IsVisible="{Binding IsNotEditing}" />
-                                    <TextBox Classes="glass" Text="{Binding Draft}" IsVisible="{Binding IsEditing}" AutomationProperties.Name="Meaning">
+                                    <TextBox Classes="glass" Text="{Binding Draft}" IsVisible="{Binding IsEditing}" AutomationProperties.Name="Nghĩa">
                                         <TextBox.KeyBindings>
                                             <KeyBinding Gesture="Enter" Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).SaveEntryCommand}"
                                                         CommandParameter="{Binding}" />
@@ -71,17 +71,17 @@
                                     <TextBlock Text="{Binding KindLabel}" Classes="muted" FontSize="12" />
                                 </StackPanel>
                                 <Panel Grid.Column="1" VerticalAlignment="Top">
-                                    <Button Classes="chip" Width="36" Height="36" Padding="0" IsVisible="{Binding IsNotEditing}" ToolTip.Tip="Edit" AutomationProperties.Name="Edit"
+                                    <Button Classes="chip" Width="36" Height="36" Padding="0" IsVisible="{Binding IsNotEditing}" ToolTip.Tip="Sửa" AutomationProperties.Name="Sửa"
                                             Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).EditEntryCommand}" CommandParameter="{Binding}">
                                         <ic:SymbolIcon Symbol="Edit" FontSize="14" />
                                     </Button>
-                                    <Button Classes="chip" Width="36" Height="36" Padding="0" IsVisible="{Binding IsEditing}" ToolTip.Tip="Save" AutomationProperties.Name="Save"
+                                    <Button Classes="chip" Width="36" Height="36" Padding="0" IsVisible="{Binding IsEditing}" ToolTip.Tip="Lưu" AutomationProperties.Name="Lưu"
                                             Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).SaveEntryCommand}" CommandParameter="{Binding}">
                                         <ic:SymbolIcon Symbol="Checkmark" FontSize="14" />
                                     </Button>
                                 </Panel>
-                                <Button Grid.Column="2" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Delete"
-                                        AutomationProperties.Name="{Binding Chinese, StringFormat='Delete {0}'}"
+                                <Button Grid.Column="2" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Xóa"
+                                        AutomationProperties.Name="{Binding Chinese, StringFormat='Xóa {0}'}"
                                         Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).DeleteEntryCommand}" CommandParameter="{Binding}">
                                     <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
                                 </Button>
@@ -96,10 +96,10 @@
         <StackPanel x:Name="FoundPanel" Spacing="10" IsVisible="False" core:Motion.EnterOnShow="True">
             <Grid x:Name="ScanButtons">
                 <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding FindNamesCommand}" IsEnabled="{Binding !IsFindingNames}"
-                        ToolTip.Tip="Look through the whole novel: sure names are added, doubtful ones are listed here">
+                        ToolTip.Tip="Quét cả truyện: tên chắc chắn được thêm luôn, tên còn ngờ thì liệt kê ở đây">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ic:SymbolIcon Symbol="PeopleSearch" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
-                        <TextBlock Text="Scan for names" Foreground="{DynamicResource HelmPillForeground}" />
+                        <TextBlock Text="Quét tìm tên riêng" Foreground="{DynamicResource HelmPillForeground}" />
                     </StackPanel>
                 </Button>
             </Grid>
@@ -111,15 +111,15 @@
                             <StackPanel Spacing="6">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Text="{Binding Chinese}" FontWeight="SemiBold" />
-                                    <TextBlock Grid.Column="1" Text="{Binding CountLabel}" Classes="muted" ToolTip.Tip="Times it appears" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CountLabel}" Classes="muted" ToolTip.Tip="Số lần xuất hiện" />
                                 </Grid>
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                                    <TextBox Classes="glass" Text="{Binding Vietnamese}" AutomationProperties.Name="Name" />
-                                    <Button Grid.Column="1" Classes="chip" ToolTip.Tip="Save as a name of this novel" AutomationProperties.Name="Save as a name"
+                                    <TextBox Classes="glass" Text="{Binding Vietnamese}" AutomationProperties.Name="Tên" />
+                                    <Button Grid.Column="1" Classes="chip" ToolTip.Tip="Lưu làm tên riêng của truyện này" AutomationProperties.Name="Lưu làm tên riêng"
                                             Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).AddSuggestionCommand}" CommandParameter="{Binding}">
                                         <ic:SymbolIcon Symbol="PersonAdd" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" />
                                     </Button>
-                                    <Button Grid.Column="2" Classes="chip" ToolTip.Tip="Not a name" AutomationProperties.Name="Not a name"
+                                    <Button Grid.Column="2" Classes="chip" ToolTip.Tip="Không phải tên riêng" AutomationProperties.Name="Không phải tên riêng"
                                             Command="{Binding $parent[UserControl].((vm:NovelReaderViewModel)DataContext).DismissSuggestionCommand}" CommandParameter="{Binding}">
                                         <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                                     </Button>

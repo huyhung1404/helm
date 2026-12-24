@@ -37,14 +37,22 @@ public partial class NovelReaderView : UserControl
         DataContext = viewModel;
         // Every question (delete a novel, remove found names, remove the voice) in the same glass sheet on every platform.
         var glass = new GlassDialogs(() => this);
-        viewModel.UseDialogs(new Dialogs(glass.ConfirmAsync));
+        viewModel.UseDialogs(new Dialogs((title, message, confirm) =>
+        {
+            var answer = glass.ConfirmAsync(title, message, confirm);
+            if (!answer.IsCompleted) Ink.InkSheet.DressLast(this);
+            return answer;
+        }));
         SegmentText.WordClasses = host.WordClasses;
         InitializeComponent();
+        // The library and the head of an open novel wear the tool's colours; the text and the player keep Helm's.
+        foreach (var part in (Control[])[LibraryPage, ReaderBand, ReaderHead, ReaderChapter]) Ink.InkSheet.Tint(part);
         Library.Setup(viewModel, host);
         Library.EditRequested += (_, card) => OpenBook(card);
         Library.DownloadRequested += (_, card) => OpenDownload(card);
         Text.SentenceHeld += (_, paragraph) => _heldParagraph = paragraph;
         Text.ParagraphMenu += (_, paragraph) => OpenParagraphMenu(paragraph);
+        LibraryScroller.ScrollChanged += (_, _) => Library.Scrolled(LibraryScroller.Offset.Y);
         Player.OptionsRequested += (_, _) => OpenOptions();
         Text.ShowsPlayHere = host.HasPointer;
     }
@@ -70,7 +78,11 @@ public partial class NovelReaderView : UserControl
         Text.ShowsPlayHere = !narrow && _host?.HasPointer != false;
         // A phone keeps four buttons beside the title: the settings are one tap further, in the reading options.
         ReaderGear.IsVisible = !narrow;
-        BookTitleText.FontSize = narrow ? 17 : 20;
+        BookTitleText.FontSize = narrow ? 17 : 24;
+        ReaderCover.Width = narrow ? 32 : 46;
+        ReaderCover.Margin = narrow ? new Thickness(8, 0) : new Thickness(14, 0);
+        ReaderHead.Margin = narrow ? new Thickness(10, 10, 10, 0) : new Thickness(16, 14, 16, 0);
+        ReaderChapter.Margin = narrow ? new Thickness(10, 10, 10, 9) : new Thickness(16, 12, 16, 12);
         if (changed) UpdateSidePanel();
     }
 
@@ -145,7 +157,7 @@ public partial class NovelReaderView : UserControl
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Not awaited by anyone: never let it take Helm down.
-            _viewModel.Message = "Could not open Novel Reader: " + ex.Message;
+            _viewModel.Message = "Không mở được Novel Reader: " + ex.Message;
         }
     }
 
@@ -175,6 +187,8 @@ public partial class NovelReaderView : UserControl
                 if (_viewModel?.IsBookOpen == false) CloseReaderSheets();
                 UpdateSidePanel();
                 UpdateLibraryLine();
+                // Once it is visible: a hidden painting asks for no frames.
+                Dispatcher.UIThread.Post(_viewModel?.IsBookOpen == false ? Library.WakeScene : ReaderScene.Wake, DispatcherPriority.Loaded);
                 break;
             case nameof(NovelReaderViewModel.ShowNamesPanel):
                 UpdateSidePanel();
@@ -212,8 +226,8 @@ public partial class NovelReaderView : UserControl
         if (_viewModel is null) return;
         var count = _viewModel.Books.Count;
         var parts = new List<string> { "Novel Reader" };
-        if (count > 0) parts.Add(count == 1 ? "1 novel" : count.ToString(CultureInfo.InvariantCulture) + " novels");
-        if (_viewModel.NeedsDictionaries) parts.Add("no dictionaries yet");
+        if (count > 0) parts.Add(count.ToString(CultureInfo.InvariantCulture) + " truyện");
+        if (_viewModel.NeedsDictionaries) parts.Add("chưa có từ điển");
         LibraryLine.Text = string.Join(" · ", parts).ToUpper(CultureInfo.CurrentCulture);
     }
 

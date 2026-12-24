@@ -55,7 +55,7 @@ public sealed class WindowsAudioOutput(ILogger<WindowsAudioOutput> logger) : IAu
         }
         void Ended(MediaPlayer sender, object args) => done.TrySetResult();
         void Failed(MediaPlayer sender, MediaPlayerFailedEventArgs args) => done.TrySetException(new InvalidOperationException(
-            args.ErrorMessage is { Length: > 0 } message ? message : "The sound could not be played."));
+            args.ErrorMessage is { Length: > 0 } message ? message : "Không phát được âm thanh."));
         player.MediaEnded += Ended;
         player.MediaFailed += Failed;
         using var registration = ct.Register(() =>

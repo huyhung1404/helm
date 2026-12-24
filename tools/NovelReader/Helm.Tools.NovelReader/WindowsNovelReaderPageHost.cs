@@ -12,7 +12,7 @@ namespace Helm.Tools.NovelReader;
 /// </summary>
 internal sealed class WindowsNovelReaderPageHost(WordClassDictionary wordClasses, NovelScraperViewModel scraper) : INovelReaderPageHost
 {
-    private static readonly FilePickerFileType TextFiles = new("Text files") { Patterns = ["*.txt"] };
+    private static readonly FilePickerFileType TextFiles = new("File văn bản") { Patterns = ["*.txt"] };
 
     /// <summary>The view this host serves (set right after the view is made): the pickers' owner.</summary>
     public Visual? View { get; set; }
@@ -29,21 +29,21 @@ internal sealed class WindowsNovelReaderPageHost(WordClassDictionary wordClasses
 
     public async Task<string?> PickNovelAsync()
     {
-        var files = await Pickers.PickFilesAsync("Add a novel", [TextFiles, FilePickerFileTypes.All], anchor: View);
+        var files = await Pickers.PickFilesAsync("Thêm truyện", [TextFiles, FilePickerFileTypes.All], anchor: View);
         return files.FirstOrDefault();
     }
 
     public async Task<byte[]?> PickCoverAsync(string bookTitle)
     {
         var pictures = new FilePickerFileType("Pictures") { Patterns = CoverPicture.Extensions.Select(x => "*" + x).ToList() };
-        var files = await Pickers.PickFilesAsync("Cover picture for " + bookTitle, [pictures], anchor: View);
+        var files = await Pickers.PickFilesAsync("Ảnh bìa cho " + bookTitle, [pictures], anchor: View);
         return files.Count > 0 ? Shrink(files[0]) : null;
     }
 
     public Task<byte[]?> CoverFromFileAsync(string path) => Task.FromResult(CoverPicture.IsPicture(path) ? Shrink(path) : null);
 
     public Task<IReadOnlyList<string>> PickDictionariesAsync() =>
-        Pickers.PickFilesAsync("Import dictionary files", [new FilePickerFileType("QuickTranslator dictionaries") { Patterns = ["*.txt"] }],
+        Pickers.PickFilesAsync("Nhập file từ điển", [new FilePickerFileType("Từ điển QuickTranslator") { Patterns = ["*.txt"] }],
             many: true, anchor: View);
 
     public async Task<string?> PickTextFileAsync(string title)
@@ -70,7 +70,7 @@ internal sealed class WindowsNovelReaderPageHost(WordClassDictionary wordClasses
         }
         catch (Exception ex) when (ex is NotSupportedException or UnauthorizedAccessException or ArgumentException or IOException)
         {
-            throw new InvalidOperationException("That picture could not be read (" + ex.Message + ").", ex);
+            throw new InvalidOperationException("Không đọc được ảnh này (" + ex.Message + ").", ex);
         }
     }
 }

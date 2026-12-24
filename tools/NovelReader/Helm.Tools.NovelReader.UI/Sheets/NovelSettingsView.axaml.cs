@@ -35,17 +35,17 @@ public partial class NovelSettingsView : UserControl
         ScrapeSettings.IsVisible = host.Scraper is not null;
         NamesCard.IsVisible = host.CanUseTextFiles;
         NextChapterHint.Text = host.Phone is not null
-            ? "Keeps reading chapter after chapter, also with the screen off."
-            : "At the end of a chapter, reading aloud opens the next one and goes on.";
+            ? "Đọc hết chương này sang chương khác, cả khi tắt màn hình."
+            : "Hết chương thì mở chương sau và đọc tiếp.";
         VoiceHint.Text = host.Phone is not null
-            ? "VieNeu's voices once they are downloaded, and the phone's own Vietnamese voices. Sound is held in memory while you listen, never saved."
+            ? "Giọng VieNeu sau khi tải, và giọng tiếng Việt có sẵn của điện thoại. Âm thanh chỉ nằm trong bộ nhớ khi nghe, không lưu lại."
             : host.CanAddSystemVoices
-                ? "VieNeu's voices once they are downloaded, and the Windows voices. All of them read offline and send nothing."
-                : "VieNeu's voices once they are downloaded, and this device's own voices.";
+                ? "Giọng VieNeu sau khi tải, và giọng của Windows. Tất cả đọc không cần mạng, không gửi gì ra ngoài."
+                : "Giọng VieNeu sau khi tải, và giọng có sẵn của máy.";
         if (host.Phone is { } phone)
             BatteryNote.Text = phone.RunsFreelyInBackground
-                ? "Battery optimization is off for Helm: Android lets it read in the background."
-                : "If reading stops after a while with the screen off, turn off battery optimization for Helm (some phones, e.g. Xiaomi or Oppo, also need Helm allowed to run in the background in their own settings).";
+                ? "Đã tắt tối ưu pin cho Helm: Android cho phép đọc khi chạy nền."
+                : "Nếu tắt màn hình một lúc thì ngừng đọc, hãy tắt tối ưu pin cho Helm (một số máy như Xiaomi, Oppo còn phải cho Helm chạy nền trong cài đặt riêng của hãng).";
         if (host.Lens is { } lens) LensArea.Content = new NovelLensCard(lens, viewModel);
     }
 
@@ -59,7 +59,7 @@ public partial class NovelSettingsView : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _viewModel.Message = "Could not import: " + ex.Message;
+            _viewModel.Message = "Không nhập được: " + ex.Message;
         }
     }
 
@@ -82,7 +82,7 @@ public partial class NovelSettingsView : UserControl
             phone.PreviewVoice(voice, Sample);
             return;
         }
-        ListenNote.Text = "Open a novel and press play to hear this voice.";
+        ListenNote.Text = "Mở một truyện rồi bấm nghe để nghe thử giọng này.";
         ListenNote.IsVisible = true;
     }
 
@@ -95,12 +95,12 @@ public partial class NovelSettingsView : UserControl
     private async void ExportNames_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is null || _host is null) return;
-        if (await _host.PickSaveFileAsync("Export names for all novels", "Names.txt", ".txt") is { } path) _viewModel.ExportEntriesTo(null, EntryKind.Name, path);
+        if (await _host.PickSaveFileAsync("Xuất tên dùng chung cho mọi truyện", "Names.txt", ".txt") is { } path) _viewModel.ExportEntriesTo(null, EntryKind.Name, path);
     }
 
     private async void ImportNames_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is null || _host is null) return;
-        if (await _host.PickTextFileAsync("Import names for all novels") is { } path) _viewModel.ImportEntries(null, EntryKind.Name, path);
+        if (await _host.PickTextFileAsync("Nhập tên dùng chung cho mọi truyện") is { } path) _viewModel.ImportEntries(null, EntryKind.Name, path);
     }
 }

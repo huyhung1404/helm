@@ -39,7 +39,7 @@ public partial class NovelLensCard : UserControl
         };
         TapSlider.ValueChanged += (_, _) =>
         {
-            TapLabel.Text = TapSlider.Value.ToString("P0", CultureInfo.InvariantCulture) + " of the width";
+            TapLabel.Text = TapSlider.Value.ToString("P0", CultureInfo.InvariantCulture) + " chiều rộng";
             if (!_showing) lens.NextTap = Math.Round(TapSlider.Value, 2);
         };
         // Back from Accessibility settings: the state may have changed.
@@ -55,13 +55,13 @@ public partial class NovelLensCard : UserControl
         {
             State.Text = _lens.State;
             Buttons.IsVisible = _lens.IsSupported;
-            OnButton.Content = _lens.IsShown ? "Accessibility settings" : "Turn on Novel Lens";
+            OnButton.Content = _lens.IsShown ? "Cài đặt Trợ năng" : "Bật Novel Lens";
             OffButton.IsVisible = _lens.IsShown;
             Grid.SetColumnSpan(OnButton, _lens.IsShown ? 1 : 2);
             BookBox.ItemsSource = _lens.Books;
             BookBox.SelectedIndex = Math.Clamp(_lens.BookIndex, 0, Math.Max(0, _lens.Books.Count - 1));
             TapSlider.Value = _lens.NextTap;
-            TapLabel.Text = _lens.NextTap.ToString("P0", CultureInfo.InvariantCulture) + " of the width";
+            TapLabel.Text = _lens.NextTap.ToString("P0", CultureInfo.InvariantCulture) + " chiều rộng";
         }
         finally
         {

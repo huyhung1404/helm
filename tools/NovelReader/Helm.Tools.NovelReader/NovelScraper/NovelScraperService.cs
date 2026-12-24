@@ -51,7 +51,7 @@ public sealed partial class NovelScraperService
     }
 
     /// <summary>A Cloudflare check came up while Helm looked by itself, with no one to pass it.</summary>
-    private sealed class CheckNeededException() : Exception("The site asks for a check");
+    private sealed class CheckNeededException() : Exception("Trang đòi xác minh");
 
     /// <summary>Returns the CDP port of a browser already listening on this machine, or null.</summary>
     public async Task<int?> DetectBrowserPortAsync(CancellationToken ct = default)
@@ -83,7 +83,7 @@ public sealed partial class NovelScraperService
         var start = Start(url);
         if (!_busy.Wait(0))
         {
-            progress.Report(("Waiting for Helm's other Edge to finish (a look for new chapters, or a login window still open)…", 0, 0));
+            progress.Report(("Đang chờ cửa sổ Edge khác của Helm xong việc (đang kiểm tra chương mới, hoặc cửa sổ đăng nhập còn mở)…", 0, 0));
             await _busy.WaitAsync(ct);
         }
         try
@@ -122,7 +122,7 @@ public sealed partial class NovelScraperService
         IProgress<(string Status, int Done, int Total)> progress, Action<ScrapeResult>? early, bool quiet, CancellationToken ct)
     {
         TrimCache();
-        progress.Report(("Opening the browser…", 0, 0));
+        progress.Report(("Đang mở trình duyệt…", 0, 0));
         await using var browser = existingPort is { } port
             ? await ScraperBrowser.AttachAsync(port, ct)
             : await ScraperBrowser.LaunchAsync(BrowserPath(), _profile, visible: !quiet && OpensInWindow(start.Host), ct, quiet);
@@ -185,12 +185,12 @@ public sealed partial class NovelScraperService
         if (query.Length == 0) return [];
         if (!_busy.Wait(0))
         {
-            progress.Report(("Waiting for Helm's other Edge to finish…", 0, 0));
+            progress.Report(("Đang chờ cửa sổ Edge khác của Helm xong việc…", 0, 0));
             await _busy.WaitAsync(ct);
         }
         try
         {
-            progress.Report(($"Looking for “{query}” on {SearchSites.Length} sites…", 0, SearchSites.Length));
+            progress.Report(($"Đang tìm “{query}” trên {SearchSites.Length} trang…", 0, SearchSites.Length));
             await using var browser = await ScraperBrowser.LaunchAsync(BrowserPath(), _profile, visible: false, ct, quiet: true);
             var tabs = new List<CdpSession> { browser.Tab };
             for (var i = 1; i < SearchSites.Length; i++)
@@ -205,7 +205,7 @@ public sealed partial class NovelScraperService
                 try
                 {
                     var hits = await SearchSiteAsync(browser, tabs[slot], site, query, ct);
-                    progress.Report(($"Looking for “{query}”…", Interlocked.Increment(ref done), SearchSites.Length));
+                    progress.Report(($"Đang tìm “{query}”…", Interlocked.Increment(ref done), SearchSites.Length));
                     return hits;
                 }
                 finally
@@ -286,7 +286,7 @@ public sealed partial class NovelScraperService
             : throw new InvalidOperationException("Paste the web address of the site to log in to (https://…).");
         if (!_busy.Wait(0))
         {
-            progress.Report(("Waiting for the scrape that is running to finish…", 0, 0));
+            progress.Report(("Đang chờ lượt tải trước xong…", 0, 0));
             await _busy.WaitAsync(ct);
         }
         try
@@ -295,8 +295,8 @@ public sealed partial class NovelScraperService
             var info = new System.Diagnostics.ProcessStartInfo(BrowserPath()) { UseShellExecute = false };
             foreach (var arg in new[] { $"--user-data-dir={_profile}", "--no-first-run", "--no-default-browser-check", "--new-window", start.AbsoluteUri })
                 info.ArgumentList.Add(arg);
-            using var edge = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("Edge did not start.");
-            progress.Report(("Log in to the site in the Edge window, then close the window. Scraping waits until it is closed.", 0, 0));
+            using var edge = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("Edge không khởi động.");
+            progress.Report(("Đăng nhập trang trong cửa sổ Edge rồi đóng cửa sổ. Việc tải chờ đến khi cửa sổ đóng.", 0, 0));
             _logger.LogInformation("Login window opened for {Host}", start.Host);
             await edge.WaitForExitAsync(ct);
             // Edge hands the window to a process already on the profile and the one started exits at once: wait for that one too.
@@ -392,10 +392,10 @@ public sealed partial class NovelScraperService
                 }
                 if (quiet || browser.Quiet || busy >= BusyWaits.Length)
                     throw new InvalidOperationException(busy > 0
-                        ? "The site keeps refusing the chapter list (asked too often). Try again in a while."
-                        : "No chapters on this page. Open the novel's chapter list (目录) and paste that address.");
+                        ? "Trang liên tục từ chối mục lục (hỏi quá nhiều lần). Lát nữa thử lại."
+                        : "Trang này không có chương nào. Mở trang mục lục (目录) của truyện rồi dán địa chỉ đó.");
                 if (busy == 0) RememberSlow(start.Host, ex.Message);
-                await CountDownAsync(TimeSpan.FromSeconds(BusyWaits[busy]), "the chapter list",
+                await CountDownAsync(TimeSpan.FromSeconds(BusyWaits[busy]), "mục lục",
                     status => progress.Report((status, 0, 0)), ct);
             }
         }
@@ -438,7 +438,7 @@ public sealed partial class NovelScraperService
     private async Task<ChapterList> ReadChapterListOnceAsync(ScraperBrowser browser, Uri start, bool quiet,
         IProgress<(string Status, int Done, int Total)> progress, CancellationToken ct)
     {
-        progress.Report(("Reading the chapter list…", 0, 0));
+        progress.Report(("Đang đọc mục lục…", 0, 0));
         var first = await LoadAsync(browser, browser.Tab, start.AbsoluteUri, quiet, progress, ct);
         var list = await ReadListAsync(browser.Tab, ct);
         // A book's information page (a search result) shows its latest chapters only: its chapter list is a link away.
@@ -457,7 +457,7 @@ public sealed partial class NovelScraperService
         while (pending.TryDequeue(out var page) && visited.Count < MaxListPages)
         {
             if (!visited.Add(page)) continue;
-            progress.Report(($"Reading the chapter list, page {visited.Count - 1}…", 0, 0));
+            progress.Report(($"Đang đọc mục lục, trang {visited.Count - 1}…", 0, 0));
             try
             {
                 var state = await LoadAsync(browser, browser.Tab, page, quiet, progress, ct);
@@ -513,7 +513,7 @@ public sealed partial class NovelScraperService
             else todo.Add(i);
         }
         var total = done + todo.Count;
-        var resumed = saved > 0 ? $" ({saved} kept from the last run)" : "";
+        var resumed = saved > 0 ? $" (giữ {saved} chương từ lần trước)" : "";
 
         // Wanted chapters, in list order: the first ones decide when reading can start.
         var order = Enumerable.Range(0, chapters.Count).Where(i => slots[i]?.Outcome != ScrapeOutcome.Skipped).ToList();
@@ -557,9 +557,9 @@ public sealed partial class NovelScraperService
                     }
                     continue;
                 }
-                var slow = pace.Gap > TimeSpan.Zero ? $" · the site limits speed: one chapter every {pace.Gap.TotalSeconds:0} s" : "";
-                progress.Report(($"{Volatile.Read(ref done)}/{total} chapters · now {Name(link, null, i)}{resumed}{slow}", Volatile.Read(ref done), total));
-                void Say(string status) => progress.Report(($"{Volatile.Read(ref done)}/{total} chapters · {status}", Volatile.Read(ref done), total));
+                var slow = pace.Gap > TimeSpan.Zero ? $" · trang giới hạn tốc độ: {pace.Gap.TotalSeconds:0} giây một chương" : "";
+                progress.Report(($"{Volatile.Read(ref done)}/{total} chương · đang tải {Name(link, null, i)}{resumed}{slow}", Volatile.Read(ref done), total));
+                void Say(string status) => progress.Report(($"{Volatile.Read(ref done)}/{total} chương · {status}", Volatile.Read(ref done), total));
                 ScrapeItem item;
                 try
                 {
@@ -608,8 +608,8 @@ public sealed partial class NovelScraperService
         var locked = result.Count(ScrapeOutcome.Locked);
         if (got == 0 && have is null)
             throw new InvalidOperationException(locked > 0
-                ? "Every chapter is locked: the site wants you to log in or pay. Log in to the site (the web menu on a novel, or your own browser) and try again."
-                : "No chapter text came. The site may need a login, or show its text in a way Helm cannot read.");
+                ? "Mọi chương đều bị khóa: trang đòi đăng nhập hoặc trả phí. Đăng nhập trang (nút đăng nhập trên truyện, hoặc trình duyệt riêng) rồi thử lại."
+                : "Không lấy được chữ của chương nào. Có thể trang cần đăng nhập, hoặc hiện chữ theo cách Helm không đọc được.");
 
         _logger.LogInformation("Scraper finished {Book}: {Got}/{Total} chapters, {Locked} locked, {Skipped} already there, {Tabs} tabs, pace {Pace} s{Stop}",
             list.Book, got, total, locked, result.Count(ScrapeOutcome.Skipped), workers.Count, pace.Gap.TotalSeconds,
@@ -632,7 +632,7 @@ public sealed partial class NovelScraperService
         var until = DateTime.UtcNow + wait;
         for (var left = wait; left > TimeSpan.Zero; left = until - DateTime.UtcNow)
         {
-            say($"the site refuses chapters asked for too fast: waiting {Math.Ceiling(left.TotalSeconds):0} s, then {chapter} again");
+            say($"trang từ chối vì tải quá nhanh: chờ {Math.Ceiling(left.TotalSeconds):0} giây rồi thử lại {chapter}");
             await Task.Delay(TimeSpan.FromSeconds(Math.Min(1, left.TotalSeconds)), ct);
         }
     }
@@ -723,7 +723,7 @@ public sealed partial class NovelScraperService
             {
                 _logger.LogWarning(ex, "Scraper attempt {Attempt} failed for {Title} at {Url}", attempt + 1, link.Text, link.Url);
                 if (!(main ? browser.Tab : tab).IsOpen)
-                    throw new InvalidOperationException("The browser window was closed. Scrape again to pick up where it stopped.", ex);
+                    throw new InvalidOperationException("Cửa sổ trình duyệt đã bị đóng. Tải lại để tiếp tục từ chỗ dừng.", ex);
                 if (++attempt >= Attempts) break;
                 await Task.Delay(TimeSpan.FromSeconds(1.5 * attempt), ct);
             }
@@ -762,7 +762,7 @@ public sealed partial class NovelScraperService
             {
                 // Fanqie's own characters: decoded with the table made for its font, never with another one.
                 if (!FanqieText.KnowsFont(read.Fonts ?? ""))
-                    throw new InvalidOperationException("Fanqie changed the font it scrambles its text with; Helm cannot read it until it is updated.");
+                    throw new InvalidOperationException("Fanqie đổi phông chữ xáo trộn; Helm chưa đọc được cho đến khi được cập nhật.");
                 text = FanqieText.Decode(text);
             }
             heading ??= string.IsNullOrWhiteSpace(read.Heading) ? null : FanqieText.Decode(read.Heading.Trim());
@@ -806,7 +806,7 @@ public sealed partial class NovelScraperService
         if (state.Challenge && (quiet || browser.Quiet || tab != browser.Tab)) throw new CheckNeededException();
         if (state.Challenge) state = await PassCheckAsync(browser, url, progress, ct);
         if (state.Href.StartsWith("chrome-error:", StringComparison.Ordinal))
-            throw new InvalidOperationException("The page could not be opened: " + FirstLine(state.Body));
+            throw new InvalidOperationException("Không mở được trang: " + FirstLine(state.Body));
         if (state.Text < 400 && BusyPattern().IsMatch(state.Title + " " + state.Body)) throw new TooBusyException(FirstLine(state.Title + "\n" + state.Body));
         return state;
     }
@@ -840,8 +840,8 @@ public sealed partial class NovelScraperService
         var host = new Uri(url).Host;
         _logger.LogInformation("Scraper hit a Cloudflare check at {Host}", host);
         progress.Report((browser.Attached
-            ? "Cloudflare is checking: confirm it in the browser tab Helm opened. Helm goes on by itself afterwards."
-            : "Cloudflare is checking: tick the box in the Edge window that opened. Helm goes on by itself afterwards.", 0, 0));
+            ? "Cloudflare đang kiểm tra: xác nhận trong thẻ trình duyệt Helm vừa mở. Sau đó Helm tự chạy tiếp."
+            : "Cloudflare đang kiểm tra: tích vào ô trong cửa sổ Edge vừa mở. Sau đó Helm tự chạy tiếp.", 0, 0));
         await browser.ShowAsync(url, ct);
         RememberWindow(host);
         var until = DateTime.UtcNow + CheckLimit;
@@ -856,7 +856,7 @@ public sealed partial class NovelScraperService
             }
             await Task.Delay(1000, ct);
         }
-        throw new InvalidOperationException("The Cloudflare check was not passed within 5 minutes.");
+        throw new InvalidOperationException("Chưa qua được kiểm tra của Cloudflare trong 5 phút.");
     }
 
     private bool OpensInWindow(string host) => Listed(_windowSites, host);
@@ -1071,10 +1071,10 @@ public sealed partial class NovelScraperService
 
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16].ToLowerInvariant();
 
-    private static string FirstLine(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "no answer";
+    private static string FirstLine(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "không trả lời";
 
     private static string BrowserPath() => EdgePath() ?? ChromePath()
-        ?? throw new InvalidOperationException("Microsoft Edge or Chrome is needed to scrape. Install one and try again.");
+        ?? throw new InvalidOperationException("Cần Microsoft Edge hoặc Chrome để tải truyện. Cài một trong hai rồi thử lại.");
 
     /// <summary>Where Edge is installed (App Paths in the registry, or the usual folders).</summary>
     private static string? EdgePath()

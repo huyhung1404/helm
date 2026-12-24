@@ -28,7 +28,7 @@ internal sealed class LensPanel : UserControl
     private readonly Border _editor;
     private readonly TextBox _chinese = new() { FontSize = 20, MinWidth = 120 };
     private readonly TextBlock _hanViet = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBox _vietnamese = new() { PlaceholderText = "Vietnamese" };
+    private readonly TextBox _vietnamese = new() { PlaceholderText = "Tiếng Việt" };
     private readonly CheckBox _forNovel = new();
     private string _source = "";
     private int _start, _length;
@@ -70,10 +70,10 @@ internal sealed class LensPanel : UserControl
             bar.Children.Add(c);
         }
         Add(BarButton("‹ Back", back), 0);
-        Add(BarButton("Read again", readAgain), 1);
+        Add(BarButton("Đọc lại", readAgain), 1);
         Add(BarButton("A−", () => Resize(-2, textSizeChanged), 44), 2);
         Add(BarButton("A+", () => Resize(+2, textSizeChanged), 44), 3);
-        var nextButton = BarButton("Next ›", next);
+        var nextButton = BarButton("Sau ›", next);
         nextButton.Classes.Add("accent");
         Add(nextButton, 4);
         Add(BarButton("✕", () =>
@@ -115,17 +115,17 @@ internal sealed class LensPanel : UserControl
         _hanViet.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("HelmSecondaryText"));
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var name = SmallButton("Save name", () => SaveAsync(EntryKind.Name));
+        var name = SmallButton("Lưu tên riêng", () => SaveAsync(EntryKind.Name));
         name.Classes.Add("accent");
-        _remove = SmallButton("Remove", async () =>
+        _remove = SmallButton("Bỏ", async () =>
         {
             if (RemoveEntry is null || string.IsNullOrWhiteSpace(_chinese.Text)) return;
             await RemoveEntry(_chinese.Text);
             CloseEditor();
         });
         buttons.Children.Add(_remove);
-        buttons.Children.Add(SmallButton("Cancel", CloseEditor));
-        buttons.Children.Add(SmallButton("Save meaning", () => SaveAsync(EntryKind.Phrase)));
+        buttons.Children.Add(SmallButton("Hủy", CloseEditor));
+        buttons.Children.Add(SmallButton("Lưu nghĩa", () => SaveAsync(EntryKind.Phrase)));
         buttons.Children.Add(name);
 
         var sheet = new Border
@@ -164,7 +164,7 @@ internal sealed class LensPanel : UserControl
         // A text block, not a string: a string content would take "_" in the title as an access key.
         _forNovel.Content = new TextBlock
         {
-            Text = title is null ? "Only for this novel (choose one in Novel Reader settings)" : $"Only for {title}",
+            Text = title is null ? "Chỉ cho truyện này (chọn truyện trong cài đặt Novel Reader)" : $"Chỉ cho {title}",
             TextWrapping = TextWrapping.Wrap,
         };
         _forNovel.IsEnabled = title is not null;
@@ -254,7 +254,7 @@ internal sealed class LensPanel : UserControl
     private void Render()
     {
         _rows.Children.Clear();
-        if (_continues.From && _shown.Count > 0) _rows.Children.Add(Note("… from the page before"));
+        if (_continues.From && _shown.Count > 0) _rows.Children.Add(Note("… từ trang trước"));
         foreach (var row in _shown)
         {
             var study = new StudyText
@@ -273,7 +273,7 @@ internal sealed class LensPanel : UserControl
             });
             _rows.Children.Add(study);
         }
-        if (_continues.On && _shown.Count > 0) _rows.Children.Add(Note("goes on on the next page …"));
+        if (_continues.On && _shown.Count > 0) _rows.Children.Add(Note("còn tiếp ở trang sau …"));
     }
 
     private TextBlock Note(string text)

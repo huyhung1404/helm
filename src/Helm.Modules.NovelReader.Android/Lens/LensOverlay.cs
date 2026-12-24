@@ -64,7 +64,7 @@ internal sealed class LensOverlay : IDisposable
             SaveEntry = SaveEntryAsync,
             HasEntry = chinese => _translator?.HasEntry(chinese) == true,
             RemoveEntry = RemoveEntryAsync,
-            Pronounce = chinese => pronouncer?.SayAsync(chinese) ?? Task.FromResult<string?>("Helm's services are not ready: open Helm once, then try again."),
+            Pronounce = chinese => pronouncer?.SayAsync(chinese) ?? Task.FromResult<string?>("Helm chưa sẵn sàng: mở Helm một lần rồi thử lại."),
         };
         _panel = new PanelHost(service) { Back = Close };
         _panel.AddView(new AvaloniaView(service) { Content = _content });
@@ -134,7 +134,7 @@ internal sealed class LensOverlay : IDisposable
             Text = "译",
             Gravity = GravityFlags.Center,
             Background = background,
-            ContentDescription = "Novel Lens: read this page",
+            ContentDescription = "Novel Lens: đọc trang này",
         };
         view.SetTextColor(global::Android.Graphics.Color.White);
         view.SetTextSize(global::Android.Util.ComplexUnitType.Px, size * 0.45f);
@@ -184,7 +184,7 @@ internal sealed class LensOverlay : IDisposable
     private Task ReadAsync() => RunAsync(async watch =>
     {
         var shot = await ScreenshotAsync();
-        return (shot, $"Read in {{0}} ms");
+        return (shot, $"Đọc trong {{0}} ms");
     });
 
     /// <summary>Taps the reading app to turn the page, waits until the new page is shown and still, then reads it.</summary>
@@ -193,9 +193,9 @@ internal sealed class LensOverlay : IDisposable
         var metrics = _service.Resources!.DisplayMetrics!;
         var share = (float)Math.Clamp(_translator?.Settings.LensNextTap ?? 0.9, 0.55, 0.98);
         if (!await _service.TapAsync(metrics.WidthPixels * (back ? 1 - share : share), metrics.HeightPixels * TapY))
-            throw new InvalidOperationException("Android did not let Helm tap the reading app.");
+            throw new InvalidOperationException("Android không cho Helm chạm vào app đang đọc.");
         var (page, changed) = await WaitForTurnAsync();
-        return (page, changed ? "Page turned and read in {0} ms" : "The page did not change (start or end of the chapter?) · {0} ms");
+        return (page, changed ? "Đã lật trang và đọc trong {0} ms" : "Trang không đổi (đầu hoặc cuối chương?) · {0} ms");
     });
 
     /// <summary>
@@ -212,7 +212,7 @@ internal sealed class LensOverlay : IDisposable
             await HideForCaptureAsync();
             var (shot, status) = await capture(watch);
             ShowPanel();
-            _content.SetBusy(true, "Reading the page…");
+            _content.SetBusy(true, "Đang đọc trang…");
             using (shot)
             {
                 _lastPage = Signature(shot);
@@ -222,17 +222,17 @@ internal sealed class LensOverlay : IDisposable
                 if (page.Paragraphs.Count == 0)
                 {
                     _content.Clear();
-                    _content.SetStatus("No text found on this page.");
+                    _content.SetStatus("Trang này không có chữ.");
                     return;
                 }
                 if (_translator is null)
                 {
-                    _content.SetStatus("Helm's services are not ready: open Helm once, then try again.");
+                    _content.SetStatus("Helm chưa sẵn sàng: mở Helm một lần rồi thử lại.");
                     return;
                 }
                 var rows = await _translator.TranslateAsync(page);
                 _content.Show(rows, page.ContinuesFromPrevious, page.ContinuesOnNext);
-                var names = _translator.BookTitle is { } title ? $" · names of {title}" : "";
+                var names = _translator.BookTitle is { } title ? $" · tên riêng của {title}" : "";
                 _content.SetStatus(string.Format(status, watch.ElapsedMilliseconds) + names + (_translator.Problem is { } problem ? " · " + problem : ""));
             }
         }
@@ -240,7 +240,7 @@ internal sealed class LensOverlay : IDisposable
         {
             _logger.LogWarning(ex, "Novel Lens could not read the page");
             ShowPanel();
-            _content.SetStatus("Could not read the page: " + ex.Message);
+            _content.SetStatus("Không đọc được trang: " + ex.Message);
         }
         finally
         {

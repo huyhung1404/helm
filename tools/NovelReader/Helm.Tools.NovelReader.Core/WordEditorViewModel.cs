@@ -157,7 +157,7 @@ public sealed partial class WordEditorViewModel : ObservableObject
         var value = Draft.Trim();
         if (kind == EntryKind.Name && value.Length == 0)
         {
-            Error = "Type the name first.";
+            Error = "Gõ tên riêng trước đã.";
             return;
         }
         var bookId = ForAllNovels ? null : _bookId();
@@ -210,10 +210,10 @@ public sealed partial class WordEditorViewModel : ObservableObject
         }
 
         var bookId = _bookId();
-        SavedAs = DescribeSaved(bookId is null ? null : _store.GetEntry(bookId, EntryKind.Name, Chinese), "a name for this novel")
-            ?? DescribeSaved(bookId is null ? null : _store.GetEntry(bookId, EntryKind.Phrase, Chinese), "a meaning for this novel")
-            ?? DescribeSaved(_store.GetEntry(null, EntryKind.Name, Chinese), "a name for all novels")
-            ?? DescribeSaved(_store.GetEntry(null, EntryKind.Phrase, Chinese), "a meaning for all novels")
+        SavedAs = DescribeSaved(bookId is null ? null : _store.GetEntry(bookId, EntryKind.Name, Chinese), "tên riêng của truyện này")
+            ?? DescribeSaved(bookId is null ? null : _store.GetEntry(bookId, EntryKind.Phrase, Chinese), "nghĩa trong truyện này")
+            ?? DescribeSaved(_store.GetEntry(null, EntryKind.Name, Chinese), "tên riêng cho mọi truyện")
+            ?? DescribeSaved(_store.GetEntry(null, EntryKind.Phrase, Chinese), "nghĩa cho mọi truyện")
             ?? "";
         OnPropertyChanged(nameof(CanShrink));
         OnPropertyChanged(nameof(CanExtendLeft));
@@ -221,5 +221,5 @@ public sealed partial class WordEditorViewModel : ObservableObject
     }
 
     private static string? DescribeSaved(NovelEntry? entry, string what) =>
-        entry is null ? null : $"Saved as {what}: {(entry.Vietnamese.Length > 0 ? entry.Vietnamese : "(nothing)")}";
+        entry is null ? null : $"Đã lưu làm {what}: {(entry.Vietnamese.Length > 0 ? entry.Vietnamese : "(để trống)")}";
 }

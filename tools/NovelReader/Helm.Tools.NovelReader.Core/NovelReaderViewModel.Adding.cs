@@ -52,13 +52,16 @@ public sealed partial class NovelReaderViewModel
 
     public bool HasPreviewFailures => PreviewFailedCount > 0;
 
-    public string AddButtonText => IsUpdating ? "Save to the novel" : "Add to library";
+    public string AddButtonText => IsUpdating ? "Lưu vào truyện" : "Thêm vào tủ sách";
 
     /// <summary>A novel from the web was stored (its source address): the chapters kept while scraping it can go.</summary>
     public event EventHandler<string>? WebNovelSaved;
 
     /// <summary>The book that the open preview continues (its id), or null when the preview is of a new novel.</summary>
     public string? UpdatingBookId => _updateBookId;
+
+    /// <summary>The cover the site gave for the open preview, or null (a file, a site without one).</summary>
+    public byte[]? AddingCover => _addCover;
 
     partial void OnIsUpdatingChanged(bool value) => OnPropertyChanged(nameof(AddButtonText));
 
@@ -73,7 +76,7 @@ public sealed partial class NovelReaderViewModel
     {
         Message = null;
         IsBusy = true;
-        BusyText = "Reading the file…";
+        BusyText = "Đang đọc file…";
         try
         {
             var text = await Task.Run(() => TextFiles.ReadAllText(path));
@@ -87,13 +90,13 @@ public sealed partial class NovelReaderViewModel
             _addChapterCount = chapters.Count;
             AddTitle = Path.GetFileNameWithoutExtension(path);
             var first = chapters.Count > 0 ? chapters[0].Title : "";
-            AddSummary = string.Create(CultureInfo.InvariantCulture, $"{chapters.Count} chapters, {text.Length:N0} characters. First chapter: {first}");
+            AddSummary = string.Create(CultureInfo.InvariantCulture, $"{chapters.Count} chương, {text.Length:N0} chữ. Chương đầu: {first}");
             await FillPreviewAsync(chapters.Select(c => new PreviewChapterItem(c.Title, ScrapeOutcome.Got, c, isNew: false)).ToList());
             IsAdding = true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Message = "Could not read the file: " + ex.Message;
+            Message = "Không đọc được file: " + ex.Message;
         }
         finally
         {
@@ -106,7 +109,7 @@ public sealed partial class NovelReaderViewModel
     {
         Message = null;
         IsBusy = true;
-        BusyText = "Getting the preview ready…";
+        BusyText = "Đang chuẩn bị bản xem trước…";
         try
         {
             var got = result.Items.Where(i => i.Chapter is not null).Select(i => i.Chapter!).ToList();
@@ -120,14 +123,14 @@ public sealed partial class NovelReaderViewModel
             _addCover = result.Cover;
             _addMissing = result.Count(ScrapeOutcome.Failed);
             AddTitle = result.Title;
-            AddSummary = Summary(result, got.Count, $"{got.Count} of {result.Items.Count} chapters");
+            AddSummary = Summary(result, got.Count, $"{got.Count} / {result.Items.Count} chương");
             await FillPreviewAsync(result.Items.Select(i => new PreviewChapterItem(i.Title, i.Outcome, ToChapter(i.Chapter), isNew: false)).ToList());
             IsAdding = true;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogWarning(ex, "Could not prepare a scraped novel");
-            Message = "Could not process the novel: " + ex.Message;
+            Message = "Không xử lý được truyện: " + ex.Message;
         }
         finally
         {
@@ -144,7 +147,7 @@ public sealed partial class NovelReaderViewModel
         if (_store.GetBook(bookId) is not { } book) return;
         Message = null;
         IsBusy = true;
-        BusyText = "Getting the preview ready…";
+        BusyText = "Đang chuẩn bị bản xem trước…";
         try
         {
             var existing = await ReadChaptersAsync(bookId);
@@ -158,8 +161,8 @@ public sealed partial class NovelReaderViewModel
                 RefreshLibrary();
                 var notGot = fresh.Count;
                 Message = notGot == 0
-                    ? $"“{book.Title}” has every chapter of its web page."
-                    : $"No chapter came for “{book.Title}”: {notGot} could not be downloaded (failed or locked). Try again later.";
+                    ? $"“{book.Title}” đã có đủ chương của trang web."
+                    : $"Chưa lấy được chương nào cho “{book.Title}”: {notGot} chương không tải được (lỗi hoặc bị khóa). Thử lại sau.";
                 return;
             }
             var parts = await Task.Run(() => ScrapedBook.Parts([.. merged.Chapters.Select(c => new ScrapedChapter(c.Title, c.Paragraphs))]));
@@ -173,7 +176,7 @@ public sealed partial class NovelReaderViewModel
             _addCover = result.Cover;
             _addMissing = result.Count(ScrapeOutcome.Failed);
             AddTitle = book.Title;
-            AddSummary = Summary(result, merged.Added.Count, $"{merged.Added.Count} new chapters for a novel of {existing.Count}");
+            AddSummary = Summary(result, merged.Added.Count, $"{merged.Added.Count} chương mới cho truyện đang có {existing.Count} chương");
             IsUpdating = true;
             await FillPreviewAsync(fresh.Select(i => new PreviewChapterItem(i.Title, i.Outcome, ToChapter(i.Chapter), isNew: i.Outcome == ScrapeOutcome.Got)).ToList());
             IsAdding = true;
@@ -181,7 +184,7 @@ public sealed partial class NovelReaderViewModel
         catch (Exception ex) when (ex is ToolBlobUnavailableException or IOException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
         {
             _logger.LogWarning(ex, "Could not prepare the new chapters of {Id}", bookId);
-            Message = "Could not read the novel to add its new chapters: " + ex.Message;
+            Message = "Không đọc được truyện để thêm chương mới: " + ex.Message;
         }
         finally
         {
@@ -219,7 +222,7 @@ public sealed partial class NovelReaderViewModel
     {
         Message = null;
         IsBusy = true;
-        BusyText = "Adding the novel…";
+        BusyText = "Đang thêm truyện…";
         try
         {
             var got = result.Items.Where(i => i.Chapter is not null).Select(i => i.Chapter!).ToList();
@@ -238,7 +241,7 @@ public sealed partial class NovelReaderViewModel
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ToolBlobTooLargeException)
         {
             _logger.LogWarning(ex, "Could not add the first chapters of a novel");
-            Message = "Could not add the novel: " + ex.Message;
+            Message = "Không thêm được truyện: " + ex.Message;
             return null;
         }
         finally
@@ -304,7 +307,7 @@ public sealed partial class NovelReaderViewModel
             }
             else
             {
-                Message = $"{merged.Added.Count} chapters were put into this novel; open it again to see them in their place.";
+                Message = $"Đã đưa {merged.Added.Count} chương vào truyện này; mở lại để thấy chúng đúng chỗ.";
             }
         }
         RefreshLibrary();
@@ -325,7 +328,7 @@ public sealed partial class NovelReaderViewModel
     {
         if (_addPath is null || (_addText is null && _addParts is null)) return;
         IsBusy = true;
-        BusyText = IsUpdating ? "Saving the new chapters…" : "Adding the novel…";
+        BusyText = IsUpdating ? "Đang lưu chương mới…" : "Đang thêm truyện…";
         try
         {
             var progress = new Progress<double>(p => BusyProgress = p);
@@ -378,7 +381,7 @@ public sealed partial class NovelReaderViewModel
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
             _logger.LogWarning(ex, "Could not add a novel");
-            Message = (IsUpdating ? "Could not save the new chapters: " : "Could not add the novel: ") + ex.Message;
+            Message = (IsUpdating ? "Không lưu được chương mới: " : "Không thêm được truyện: ") + ex.Message;
         }
         finally
         {
@@ -420,9 +423,9 @@ public sealed partial class NovelReaderViewModel
         var failed = result.Count(ScrapeOutcome.Failed);
         var locked = result.Count(ScrapeOutcome.Locked);
         var text = head + ".";
-        if (failed > 0) text += $" {failed} failed (marked in red): “Retry failed” downloads only those.";
-        if (locked > 0) text += $" {locked} are locked (the site wants a login or payment).";
-        return got == 0 ? text : text + " Look through it, then save.";
+        if (failed > 0) text += $" {failed} chương lỗi (đánh dấu đỏ): “Tải lại chương lỗi” chỉ tải các chương đó.";
+        if (locked > 0) text += $" {locked} chương bị khóa (trang đòi đăng nhập hoặc trả phí).";
+        return got == 0 ? text : text + " Xem qua rồi lưu.";
     }
 
     private static Chapter? ToChapter(ScrapedChapter? chapter) => chapter is null ? null : new Chapter(chapter.Title, chapter.Paragraphs);
@@ -454,8 +457,8 @@ public sealed partial class NovelReaderViewModel
         {
             PreviewLines.Add(new PreviewLine(item.DisplayTitle, item.Title, true));
             PreviewLines.Add(new PreviewLine(item.Outcome == ScrapeOutcome.Locked
-                ? "This chapter is locked on the site (it wants a login or payment), so it is not saved."
-                : "This chapter did not download, so it is not saved. “Retry failed” tries it again.", "", false));
+                ? "Chương này bị khóa trên trang (đòi đăng nhập hoặc trả phí) nên không lưu."
+                : "Chương này chưa tải được nên không lưu. “Tải lại chương lỗi” sẽ thử lại.", "", false));
             return;
         }
         var converter = await PreviewConverterAsync();
@@ -550,10 +553,10 @@ public sealed partial class NovelReaderViewModel
     private static string SourceStatus(NovelBook book, DateTimeOffset now)
     {
         if (book.SourceUrl is null) return "";
-        if (NovelStore.IsUpdateRequested(book)) return "Waiting for the PC to download the new chapters (Helm must be open there)";
-        var checkedAt = book.SourceCheckedAt is { } at ? $"checked {NovelFormat.Ago(at, now)}" : "not checked yet";
-        var found = book.SourceNewChapters > 0 ? $"{book.SourceNewChapters} new chapters on the web · " : "";
-        var self = book.AutoCheck ? book.AutoSave ? " · checks and saves by itself" : " · checks by itself" : "";
+        if (NovelStore.IsUpdateRequested(book)) return "Đang chờ PC tải chương mới (Helm phải đang mở trên PC)";
+        var checkedAt = book.SourceCheckedAt is { } at ? $"đã kiểm tra {NovelFormat.Ago(at, now)}" : "chưa kiểm tra";
+        var found = book.SourceNewChapters > 0 ? $"{book.SourceNewChapters} chương mới trên web · " : "";
+        var self = book.AutoCheck ? book.AutoSave ? " · tự kiểm tra và lưu" : " · tự kiểm tra" : "";
         return $"{found}{checkedAt}{self}";
     }
 }

@@ -43,13 +43,13 @@ public sealed class WordPronouncer(IEnumerable<ISpeechEngine> engines, IClipPlay
     public static readonly SpeechOptions Options = new(0.85, 1, 1);
 
     /// <summary>What to do when no voice can say the word.</summary>
-    public const string NoVoice = "Could not say the word: the online Chinese voice is not reachable and there is no Chinese voice on this " +
-        "device. On the phone: Android Settings → Text-to-speech → Google → Install voice data → Chinese (Mandarin). On the PC: " +
+    public const string NoVoice = "Không đọc được từ: không gọi được giọng Trung trên mạng và máy này không có giọng Trung. " +
+        "Trên điện thoại: Cài đặt Android → Chuyển văn bản thành giọng nói → Google → Cài dữ liệu giọng nói → Tiếng Trung. Trên PC: " +
         "Windows Settings → Time & language → Speech → Add voices → Chinese (Simplified).";
 
     /// <summary>What to do when no voice can say an English word.</summary>
-    public const string NoEnglishVoice = "Could not say the word: the online English voice is not reachable and there is no English voice on " +
-        "this device. On the phone: Android Settings → Text-to-speech → Google → Install voice data → English. On the PC: Windows " +
+    public const string NoEnglishVoice = "Không đọc được từ: không gọi được giọng Anh trên mạng và máy này không có giọng Anh. " +
+        "Trên điện thoại: Cài đặt Android → Chuyển văn bản thành giọng nói → Google → Cài dữ liệu giọng nói → Tiếng Anh. Trên PC: Windows " +
         "Settings → Time & language → Speech → Add voices → English.";
 
     /// <summary>The longest wait for the online voice before an offline one says the word.</summary>
@@ -137,7 +137,7 @@ public sealed class WordPronouncer(IEnumerable<ISpeechEngine> engines, IClipPlay
         catch (Exception ex)
         {
             logger?.LogWarning(ex, "Could not say a word");
-            return "Could not say the word: " + ex.Message;
+            return "Không đọc được từ: " + ex.Message;
         }
         finally
         {

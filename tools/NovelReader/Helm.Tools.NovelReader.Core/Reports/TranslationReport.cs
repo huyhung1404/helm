@@ -85,6 +85,19 @@ public static class ErrorKinds
 
     public static IReadOnlyList<string> All { get; } = [WordOrder, Location, Meaning, Segmentation, Pronoun, Name, Other];
 
+    /// <summary>The kind in words, for the screen (the code is what is stored and what agents use).</summary>
+    public static string Label(string kind) => kind switch
+    {
+        WordOrder => "Sai trật tự từ",
+        Location => "Sai cụm chỉ nơi chốn",
+        Meaning => "Sai nghĩa",
+        Segmentation => "Cắt từ sai",
+        Pronoun => "Sai xưng hô",
+        Name => "Sai tên riêng",
+        Other => "Lỗi khác",
+        _ => kind,
+    };
+
     /// <summary>A known kind as given, anything else as <see cref="Other"/>.</summary>
     public static string Normalize(string? kind) =>
         All.FirstOrDefault(k => string.Equals(k, kind?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? Other;

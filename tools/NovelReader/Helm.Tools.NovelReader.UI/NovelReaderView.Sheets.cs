@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using FluentIcons.Avalonia;
 using FluentIcons.Common;
 using Helm.Core.Ui;
+using Helm.Tools.NovelReader.Ui.Ink;
 using Helm.Tools.NovelReader.Reports;
 
 namespace Helm.Tools.NovelReader.Ui;
@@ -20,6 +21,10 @@ public partial class NovelReaderView
     private SheetHandle? _sentence;
     private SheetHandle? _report;
     private SheetHandle? _panelSheet;
+
+    /// <summary>What the panel beside the text shows now.</summary>
+    private Type? _sideKind;
+
     private int _heldParagraph = -1;
 
     /// <summary>The sheets open over the page, for the Gallery and the tests: the word's, the sentence's, the report form.</summary>
@@ -62,7 +67,7 @@ public partial class NovelReaderView
     private void ShowWord()
     {
         if (_viewModel is not { Editor: { IsOpen: true } editor } || _word is { IsOpen: true } || VisualRoot is null) return;
-        var handle = Sheet.Show(this, new NovelWordSheet(editor, () => editor.CloseCommand.Execute(null)), 440);
+        var handle = OpenSheet(new NovelWordSheet(editor, () => editor.CloseCommand.Execute(null)), 440);
         if (handle is null) return;
         _word = handle;
         handle.Closed += () =>
@@ -75,7 +80,7 @@ public partial class NovelReaderView
     private void ShowSentence()
     {
         if (_viewModel is not { HeldSentence: { IsShown: true } held } || _sentence is { IsOpen: true } || VisualRoot is null) return;
-        var handle = Sheet.Show(this, new NovelSentenceSheet(held, () => held.DismissCommand.Execute(null)), 520);
+        var handle = OpenSheet(new NovelSentenceSheet(held, () => held.DismissCommand.Execute(null)), 520);
         if (handle is null) return;
         _sentence = handle;
         // A phone's sheet covers the bottom of the text: the held line goes up into view.
@@ -90,7 +95,7 @@ public partial class NovelReaderView
     private void ShowReportForm()
     {
         if (_viewModel?.Reports?.Editor is not { IsOpen: true } editor || _report is { IsOpen: true } || VisualRoot is null) return;
-        var handle = Sheet.Show(this, new NovelReportForm(editor), 520);
+        var handle = OpenSheet(new NovelReportForm(editor), 520);
         if (handle is null) return;
         _report = handle;
         handle.Closed += () =>
@@ -99,6 +104,14 @@ public partial class NovelReaderView
             // A tap outside, Escape or Back leaves the form without saving, like Cancel.
             if (editor.IsOpen) editor.CloseCommand.Execute(null);
         };
+    }
+
+    /// <summary>Every sheet of Novel Reader: Helm's, as a page of an old book.</summary>
+    private SheetHandle? OpenSheet(Control body, double width)
+    {
+        var handle = Sheet.Show(this, body, width);
+        if (handle is not null) InkSheet.DressLast(this);
+        return handle;
     }
 
     private static void Close(ref SheetHandle? handle)
@@ -130,7 +143,7 @@ public partial class NovelReaderView
     {
         Close(ref _other);
         SheetHandle? sheet = null;
-        sheet = Sheet.Show(this, body(() => sheet?.Close()), width);
+        sheet = OpenSheet(body(() => sheet?.Close()), width);
         _other = sheet;
         return sheet;
     }
@@ -205,11 +218,11 @@ public partial class NovelReaderView
             var panel = new StackPanel { Spacing = 8 };
             panel.Children.Add(new TextBlock { Classes = { "eyebrow" }, Text = "PARAGRAPH" });
             panel.Children.Add(new TextBlock { Text = paragraph.Text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxLines = 3, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Margin = new Avalonia.Thickness(0, 0, 0, 6) });
-            panel.Children.Add(Row("Read aloud from here", Symbol.Play, () => vm.ReadFrom(paragraph)));
-            panel.Children.Add(Row("Copy the translation", Symbol.Copy, () => _clipboard?.SetText(paragraph.Text)));
-            panel.Children.Add(Row("Copy the Chinese", Symbol.Copy, () => _clipboard?.SetText(paragraph.Chinese)));
+            panel.Children.Add(Row("Nghe đọc từ đây", Symbol.Play, () => vm.ReadFrom(paragraph)));
+            panel.Children.Add(Row("Chép bản dịch", Symbol.Copy, () => _clipboard?.SetText(paragraph.Text)));
+            panel.Children.Add(Row("Chép tiếng Trung", Symbol.Copy, () => _clipboard?.SetText(paragraph.Chinese)));
             if (vm.Reports is { } reports && paragraph.Line is { } line)
-                panel.Children.Add(Row("Report a wrong translation", Symbol.Flag, () => reports.Start(line, 0, 0)));
+                panel.Children.Add(Row("Báo dịch sai", Symbol.Flag, () => reports.Start(line, 0, 0)));
             return panel;
         }, 400);
     }
@@ -233,7 +246,7 @@ public partial class NovelReaderView
         vm.ShowNamesPanel = true;
         Close(ref _panelSheet);
         SheetHandle? sheet = null;
-        sheet = Sheet.Show(this, new NovelNamesView(vm, _host, () => sheet?.Close()), 440);
+        sheet = OpenSheet(new NovelNamesView(vm, _host, () => sheet?.Close()), 440);
         _panelSheet = sheet;
         if (sheet is not null) sheet.Closed += () => vm.ShowNamesPanel = false;
     }
@@ -249,7 +262,7 @@ public partial class NovelReaderView
         reports.IsPanelOpen = true;
         Close(ref _panelSheet);
         SheetHandle? sheet = null;
-        sheet = Sheet.Show(this, new NovelReportsView(reports, _host, () => sheet?.Close()), 480);
+        sheet = OpenSheet(new NovelReportsView(reports, _host, () => sheet?.Close()), 480);
         _panelSheet = sheet;
         if (sheet is not null) sheet.Closed += () => reports.IsPanelOpen = false;
     }
@@ -266,7 +279,8 @@ public partial class NovelReaderView
             : reports && vm.Reports is { } r ? new NovelReportsView(r, _host, () => r.IsPanelOpen = false)
             : null;
         var kind = content?.GetType();
-        if (SidePanel.Child is ScrollViewer { Content: { } shown } && shown.GetType() == kind) return;
+        if (kind is not null && kind == _sideKind) return;
+        _sideKind = kind;
         SidePanel.Child = content is null ? null : new ScrollViewer
         {
             Content = content,
@@ -274,6 +288,7 @@ public partial class NovelReaderView
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
         };
         if (SidePanel.Child is ScrollViewer scroller) ScrollFade.SetEnabled(scroller, true);
+        InkSheet.Dress(SidePanel);
         SidePanel.IsVisible = content is not null;
     }
 }

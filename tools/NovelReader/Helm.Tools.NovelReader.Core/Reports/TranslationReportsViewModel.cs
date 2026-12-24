@@ -37,7 +37,7 @@ public sealed class ReportRowViewModel(string id, TranslationReport report, bool
     public bool HasSuggestion => Report.Suggestion.Length > 0;
 
     /// <summary>The AI's note with the kind of error: "的 bị ngược · word-order".</summary>
-    public string SuggestionNote => string.Join(" · ", new[] { Report.SuggestionNote, Report.ErrorKind }.Where(s => s.Length > 0));
+    public string SuggestionNote => string.Join(" · ", new[] { Report.SuggestionNote, ErrorKinds.Label(Report.ErrorKind) }.Where(s => s.Length > 0));
 
     /// <summary>The suggestion is not the right translation yet, so taking it changes something.</summary>
     public bool CanUseSuggestion => HasSuggestion && Report.Suggestion != Report.Correct;
@@ -131,7 +131,7 @@ public sealed partial class TranslationReportsViewModel : ObservableObject
         var reports = Listed();
         if (reports.Count == 0) return;
         _clipboard.SetText(Document(reports));
-        Status = $"Copied {Count(reports.Count)} as a document.";
+        Status = $"Đã chép {Count(reports.Count)} thành tài liệu.";
     }
 
     /// <summary>Saves the listed reports as a Markdown document (the page asks where).</summary>
@@ -140,11 +140,11 @@ public sealed partial class TranslationReportsViewModel : ObservableObject
         try
         {
             TextFiles.WriteAllTextAtomic(path, Document(Listed()));
-            Status = $"Saved {Path.GetFileName(path)}.";
+            Status = $"Đã lưu {Path.GetFileName(path)}.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = "Could not save: " + ex.Message;
+            Status = "Không lưu được: " + ex.Message;
         }
     }
 
@@ -165,8 +165,8 @@ public sealed partial class TranslationReportsViewModel : ObservableObject
         var here = context is null ? 0 : _store.Count(context.BookId);
         var all = _store.Count();
         Summary = ShowAllNovels || context is null
-            ? $"{Count(all)} in all"
-            : $"{Count(here)} for this novel · {all} in all";
+            ? $"Tất cả {Count(all)}"
+            : $"{Count(here)} của truyện này · tất cả {all}";
         OnPropertyChanged(nameof(HasRows));
     }
 
@@ -196,5 +196,5 @@ public sealed partial class TranslationReportsViewModel : ObservableObject
             : report => report.BookId == context.BookId ? context.Converter.ConvertLine(report.Chinese).Text : null);
     }
 
-    private static string Count(int n) => n == 1 ? "1 report" : $"{n} reports";
+    private static string Count(int n) => $"{n} báo cáo";
 }

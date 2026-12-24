@@ -26,7 +26,7 @@ public sealed class LensTranslator(NovelStore store, DictionaryLibrary dictionar
     public void Save(Action<NovelReaderSettings> change) => _settings.Update(change);
 
     /// <summary>Why the page cannot be converted yet (no dictionaries downloaded), or null.</summary>
-    public string? Problem => dictionaries.HasFiles ? null : "No dictionaries yet: download them in Novel Reader first.";
+    public string? Problem => dictionaries.HasFiles ? null : "Chưa có từ điển: tải trong Novel Reader trước.";
 
     /// <summary>The novel whose names are used, or null when there is none.</summary>
     public string? BookId

@@ -113,9 +113,9 @@ public sealed class LensService : AccessibilityService
             {
                 using var buffer = screenshot.HardwareBuffer;
                 using var hardware = Bitmap.WrapHardwareBuffer(buffer, screenshot.ColorSpace)
-                    ?? throw new InvalidOperationException("The screenshot could not be read");
+                    ?? throw new InvalidOperationException("Không đọc được ảnh chụp màn hình");
                 // Hardware bitmaps cannot be read pixel by pixel; text recognition and the change check need a copy.
-                var copy = hardware.Copy(Bitmap.Config.Argb8888!, false) ?? throw new InvalidOperationException("The screenshot could not be copied");
+                var copy = hardware.Copy(Bitmap.Config.Argb8888!, false) ?? throw new InvalidOperationException("Không chép được ảnh chụp màn hình");
                 done.TrySetResult(copy);
             }
             catch (Exception ex)
@@ -135,7 +135,7 @@ public sealed class LensService : AccessibilityService
 }
 
 /// <summary>Android refused a screenshot; <see cref="TooSoon"/> when it came too soon after the last one (try again shortly).</summary>
-public sealed class ScreenshotRefusedException(int errorCode) : Exception($"Android refused the screenshot (error {errorCode})")
+public sealed class ScreenshotRefusedException(int errorCode) : Exception($"Android từ chối chụp màn hình (lỗi {errorCode})")
 {
     public int ErrorCode { get; } = errorCode;
 

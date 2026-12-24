@@ -109,7 +109,7 @@ internal sealed class ScraperBrowser : IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new InvalidOperationException("An Edge window from an earlier scrape is still open. Close it and try again.");
+            throw new InvalidOperationException("Cửa sổ Edge của lần tải trước còn mở. Đóng nó rồi thử lại.");
         }
 
         var port = FreePort();
@@ -125,7 +125,7 @@ internal sealed class ScraperBrowser : IAsyncDisposable
         else args.Add("--headless=new");
         args.Add("about:blank");
         foreach (var arg in args) start.ArgumentList.Add(arg);
-        var process = Process.Start(start) ?? throw new InvalidOperationException("The browser did not start.");
+        var process = Process.Start(start) ?? throw new InvalidOperationException("Trình duyệt không khởi động.");
 
         try
         {
@@ -161,7 +161,7 @@ internal sealed class ScraperBrowser : IAsyncDisposable
             if (process.HasExited && i > 10) break;
             await Task.Delay(200, ct);
         }
-        throw new InvalidOperationException("The browser did not answer. Close any Edge window left from an earlier scrape and try again.");
+        throw new InvalidOperationException("Trình duyệt không trả lời. Đóng các cửa sổ Edge còn lại từ lần tải trước rồi thử lại.");
     }
 
     private void Stop()
@@ -239,7 +239,7 @@ internal sealed class ScraperBrowser : IAsyncDisposable
         using var target = JsonDocument.Parse(json);
         var id = target.RootElement.GetProperty("id").GetString() ?? "";
         var socket = target.RootElement.GetProperty("webSocketDebuggerUrl").GetString()
-            ?? throw new InvalidOperationException("The browser did not open a tab for Helm.");
+            ?? throw new InvalidOperationException("Trình duyệt không mở thẻ cho Helm.");
         return (id, socket);
     }
 
@@ -295,7 +295,7 @@ internal sealed class CdpSession : IDisposable
         var result = await CallAsync("Page.navigate", new { url }, ct);
         if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("errorText", out var error) && error.GetString() is { Length: > 0 } reason
             && reason != "net::ERR_ABORTED")
-            throw new InvalidOperationException($"The page could not be opened ({reason}).");
+            throw new InvalidOperationException($"Không mở được trang ({reason}).");
     }
 
     public async Task<string> EvaluateStringAsync(string expression, CancellationToken ct)
@@ -316,7 +316,7 @@ internal sealed class CdpSession : IDisposable
         lock (_calls) _calls[id] = tcs;
         try
         {
-            if (_ws.State != WebSocketState.Open) throw new InvalidOperationException("The browser closed the page.");
+            if (_ws.State != WebSocketState.Open) throw new InvalidOperationException("Trình duyệt đã đóng trang.");
             var msg = JsonSerializer.SerializeToUtf8Bytes(new { id, method, @params = parameters ?? new { } });
             await _send.WaitAsync(ct);
             try
@@ -336,12 +336,12 @@ internal sealed class CdpSession : IDisposable
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                throw new InvalidOperationException($"The browser did not answer ({method}).");
+                throw new InvalidOperationException($"Trình duyệt không trả lời ({method}).");
             }
         }
         catch (WebSocketException ex)
         {
-            throw new InvalidOperationException("The browser closed the page.", ex);
+            throw new InvalidOperationException("Trình duyệt đã đóng trang.", ex);
         }
         finally
         {
@@ -372,7 +372,7 @@ internal sealed class CdpSession : IDisposable
         }
         // Calls still waiting will get no answer: the window was closed or the browser quit.
         lock (_calls)
-            foreach (var call in _calls.Values) call.TrySetException(new InvalidOperationException("The browser closed the page."));
+            foreach (var call in _calls.Values) call.TrySetException(new InvalidOperationException("Trình duyệt đã đóng trang."));
     }
 
     private void Handle(byte[] data)

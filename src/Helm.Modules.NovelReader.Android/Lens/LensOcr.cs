@@ -106,7 +106,7 @@ internal sealed class LensOcr : IDisposable
 
         public void OnSuccess(Java.Lang.Object? result)
         {
-            if (result is null) Done.TrySetException(new InvalidOperationException("Text recognition gave nothing"));
+            if (result is null) Done.TrySetException(new InvalidOperationException("Không nhận được chữ"));
             else Done.TrySetResult(result);
         }
 

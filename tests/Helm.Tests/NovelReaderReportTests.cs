@@ -104,7 +104,7 @@ public sealed class NovelReaderReportTests
 
         // Editing changes the translation and the note only.
         form.Edit(id, report);
-        Assert.Equal("Edit the report", form.Title);
+        Assert.Equal("Sửa báo cáo", form.Title);
         Assert.False(form.CanAddAfter);
         form.Note = "";
         form.SaveCommand.Execute(null);
@@ -128,14 +128,14 @@ public sealed class NovelReaderReportTests
         form.Reload(store.Get(id)!);
         Assert.Equal("Kiếm của phụ thân hắn.", form.Suggestion);
         Assert.Equal("的 bị ngược", form.SuggestionNote);
-        Assert.Equal(ErrorKinds.WordOrder, form.ErrorKind);
+        Assert.Equal(ErrorKinds.Label(ErrorKinds.WordOrder), form.ErrorKind);
         Assert.Equal("Hắn phụ thân của kiếm.", form.Correct);
 
         reports.IsPanelOpen = true;
         var row = Assert.Single(reports.Rows);
         Assert.True(row.HasSuggestion);
         Assert.True(row.CanUseSuggestion);
-        Assert.Equal("的 bị ngược · word-order", row.SuggestionNote);
+        Assert.Equal("的 bị ngược · Sai trật tự từ", row.SuggestionNote);
 
         form.UseSuggestionCommand.Execute(null);
         form.SaveCommand.Execute(null);

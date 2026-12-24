@@ -90,7 +90,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         var query = Url.Trim();
         if (query.Length == 0)
         {
-            StatusText = "Type the novel's name (or paste its address), then search.";
+            StatusText = "Gõ tên truyện (hoặc dán địa chỉ) rồi tìm.";
             return;
         }
         _cts = new CancellationTokenSource();
@@ -111,17 +111,17 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
             foreach (var hit in hits) Results.Add(hit);
             HasResults = hits.Count > 0;
             StatusText = hits.Count == 0
-                ? $"Nothing named “{query}” on ixdzs8, Qidian, piaotia or xbanxia (biquge.tw is left out when it asks for a check). Paste the novel's address instead."
-                : $"{hits.Count} found: pick one to scrape it.";
+                ? $"Không có “{query}” trên ixdzs8, Qidian, piaotia và xbanxia (bỏ qua biquge.tw khi trang đòi xác minh). Hãy dán địa chỉ của truyện."
+                : $"Tìm thấy {hits.Count}: chọn một truyện để tải.";
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Search cancelled.";
+            StatusText = "Đã hủy tìm.";
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Searching for {Query} failed", query);
-            StatusText = "Could not search: " + ex.Message;
+            StatusText = "Không tìm được: " + ex.Message;
         }
         finally
         {
@@ -188,7 +188,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         _readingBookId = await _novels.AddFromWebNowAsync(first);
         if (IsRunning) RunningBookId = _readingBookId;
         if (_readingBookId is not null && IsRunning)
-            StatusText = "Reading the first chapters; the rest go into the novel when they are downloaded.";
+            StatusText = "Đọc được các chương đầu rồi; phần còn lại vào truyện khi tải xong.";
     }
 
     /// <summary>The chapters that did not come, said after a run whose result was saved without a preview.</summary>
@@ -196,8 +196,8 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
     {
         var failed = result.Count(ScrapeOutcome.Failed);
         var locked = result.Count(ScrapeOutcome.Locked);
-        return (failed > 0 ? $" {failed} failed: press Continue on the novel to try them again." : "")
-            + (locked > 0 ? $" {locked} are locked (the site wants a login or payment)." : "");
+        return (failed > 0 ? $" {failed} chương lỗi: bấm Tải tiếp ở truyện để thử lại." : "")
+            + (locked > 0 ? $" {locked} chương bị khóa (trang đòi đăng nhập hoặc trả phí)." : "");
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         if (card is not null && Uri.TryCreate(url, UriKind.Absolute, out var source)) url = source.GetLeftPart(UriPartial.Authority) + "/";
         if (url.Length == 0)
         {
-            StatusText = "Paste the address of the site (or of the novel) first, then press Log in.";
+            StatusText = "Dán địa chỉ trang (hoặc của truyện) trước, rồi bấm Đăng nhập.";
             return;
         }
         _cts = new CancellationTokenSource();
@@ -222,16 +222,16 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         {
             var prog = new Progress<(string Status, int Done, int Total)>(p => StatusText = p.Status);
             await Task.Run(() => _service.LogInAsync(url, prog, _cts.Token));
-            StatusText = "The login is kept: scrape (or Continue) now gets what your account can read.";
+            StatusText = "Đã giữ đăng nhập: từ giờ tải về được những gì tài khoản đọc được.";
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Stopped waiting for the login window.";
+            StatusText = "Đã thôi chờ cửa sổ đăng nhập.";
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not open the login window for {Url}", url);
-            StatusText = "Could not open the login window: " + ex.Message;
+            StatusText = "Không mở được cửa sổ đăng nhập: " + ex.Message;
         }
         finally
         {
@@ -252,7 +252,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         ChapterDone = 0;
         ChapterTotal = 0;
         Progress = 0;
-        StatusText = "Looking for an open browser…";
+        StatusText = "Đang tìm trình duyệt đang mở…";
         BrowserStatus = "";
         var title = _novels.IsAdding && !_novels.IsUpdating ? _novels.AddTitle : null;
         _early = null;
@@ -272,8 +272,8 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
             var have = bookId is null ? null : await _novels.ReadChaptersAsync(bookId);
             var port = await _service.DetectBrowserPortAsync(ct);
             BrowserStatus = port.HasValue
-                ? $"Using a new tab of the browser on port {port}"
-                : "Using Helm's own Edge (a window opens only if the site asks for a check)";
+                ? $"Dùng một thẻ mới của trình duyệt ở cổng {port}"
+                : "Dùng Edge riêng của Helm (chỉ hiện cửa sổ khi trang đòi xác minh)";
 
             // Progress<T> made on the UI thread reports back on it.
             var prog = new Progress<(string Status, int Done, int Total)>(p =>
@@ -293,7 +293,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
             {
                 // "Read now" stored the first chapters: the rest go into that novel, no preview.
                 var added = await _novels.SaveNewChaptersAsync(reading, result);
-                StatusText = $"All chapters are in: {added} more went into the novel you are reading." + Failures(result);
+                StatusText = $"Đã đủ chương: thêm {added} chương vào truyện đang đọc." + Failures(result);
             }
             else if (result.Count(ScrapeOutcome.Failed) is var failed and > 0 && result.Count(ScrapeOutcome.Got) > 0)
             {
@@ -301,7 +301,7 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
                 // once, marked unfinished, so nothing waits in a preview that closing Helm would lose. Continue gets the rest.
                 if (bookId is null) await _novels.AddFromWebNowAsync(result, open: false, missing: failed);
                 else await _novels.SaveNewChaptersAsync(bookId, result);
-                StatusText = $"{Summary(result, bookId is not null, preview: false)} Saved in the library as unfinished: press Continue on the novel later for the {failed} still to get.";
+                StatusText = $"{Summary(result, bookId is not null, preview: false)} Đã lưu vào tủ sách ở dạng chưa xong: sau này bấm Tải tiếp ở truyện để lấy {failed} chương còn thiếu.";
             }
             else if (bookId is null)
             {
@@ -316,12 +316,12 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Cancelled." + await KeepAsync(url, bookId);
+            StatusText = "Đã hủy." + await KeepAsync(url, bookId);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Novel scraping failed for {Url}", url);
-            StatusText = "Could not scrape: " + ex.Message + await KeepAsync(url, bookId);
+            StatusText = "Không tải được: " + ex.Message + await KeepAsync(url, bookId);
         }
         finally
         {
@@ -355,12 +355,12 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
             }
             // Not every chapter of the list came, or the list itself was not read: unfinished either way.
             _novels.MarkDownloadUnfinished(id, missing);
-            return $" The {got} chapters downloaded are in the library as an unfinished novel: press Continue on it to get the rest.";
+            return $" {got} chương đã tải nằm trong tủ sách ở dạng chưa xong: bấm Tải tiếp ở truyện để lấy phần còn lại.";
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
             _logger.LogWarning(ex, "Could not keep the chapters downloaded from {Url}", url);
-            return " The chapters already downloaded are kept: scrape again to go on.";
+            return " Các chương đã tải vẫn được giữ: tải lại để tiếp tục.";
         }
     }
 
@@ -458,11 +458,11 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         var failed = result.Count(ScrapeOutcome.Failed);
         var locked = result.Count(ScrapeOutcome.Locked);
         var asked = result.Items.Count - result.Count(ScrapeOutcome.Skipped);
-        if (continuing && asked == 0) return "No new chapters on the web page.";
-        var text = continuing ? $"Got {got} of {asked} new chapters." : $"Got {got} of {asked} chapters.";
-        if (failed > 0) text += $" {failed} failed.";
-        if (locked > 0) text += $" {locked} are locked (the site wants a login or payment).";
-        return got > 0 && preview ? text + " Look through the preview, then save." : text;
+        if (continuing && asked == 0) return "Trang web không có chương mới.";
+        var text = continuing ? $"Đã lấy {got} / {asked} chương mới." : $"Đã lấy {got} / {asked} chương.";
+        if (failed > 0) text += $" {failed} chương lỗi.";
+        if (locked > 0) text += $" {locked} chương bị khóa (trang đòi đăng nhập hoặc trả phí).";
+        return got > 0 && preview ? text + " Xem qua bản xem trước rồi lưu." : text;
     }
 
     [RelayCommand(CanExecute = nameof(CanCancel))]

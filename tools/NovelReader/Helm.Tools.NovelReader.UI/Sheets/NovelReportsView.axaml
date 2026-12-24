@@ -20,40 +20,40 @@
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
                 <TextBlock Classes="eyebrow" Text="{Binding Summary, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" />
-                <TextBlock Text="Wrong translations" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock Text="Câu dịch sai" FontSize="22" FontWeight="SemiBold" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close wrong translations">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng danh sách câu dịch sai">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
 
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="All my novels" />
-                <TextBlock Text="Off: only this novel's." Classes="muted" FontSize="12" />
+                <TextBlock Text="Mọi truyện" />
+                <TextBlock Text="Tắt: chỉ của truyện này." Classes="muted" FontSize="12" />
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowAllNovels}" OnContent="" OffContent="" AutomationProperties.Name="All my novels" />
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowAllNovels}" OnContent="" OffContent="" AutomationProperties.Name="Mọi truyện" />
         </Grid>
 
         <Grid x:Name="DocButtons" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CopyAllCommand}" IsEnabled="{Binding HasRows}"
-                    ToolTip.Tip="The listed reports as Markdown, to paste where the translation is improved" AutomationProperties.Name="Copy as document">
+                    ToolTip.Tip="Chép các báo cáo đang hiện dạng Markdown, để dán vào nơi sửa bộ dịch" AutomationProperties.Name="Chép thành tài liệu">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Copy" FontSize="15" />
-                    <TextBlock Text="Copy" />
+                    <TextBlock Text="Chép" />
                 </StackPanel>
             </Button>
             <Button x:Name="SaveButton" Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Save_Click"
-                    IsEnabled="{Binding HasRows}" ToolTip.Tip="Save the listed reports as a Markdown file">
+                    IsEnabled="{Binding HasRows}" ToolTip.Tip="Lưu các báo cáo đang hiện thành file Markdown">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Save" FontSize="15" />
-                    <TextBlock Text="Save" />
+                    <TextBlock Text="Lưu" />
                 </StackPanel>
             </Button>
         </Grid>
         <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
         <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasRows}"
-                   Text="Tap a word Helm translates wrong, then Report the sentence. Each report keeps the Chinese, Helm's text and the right one." />
+                   Text="Chạm vào từ bị dịch sai rồi chọn Báo câu sai. Mỗi báo cáo giữ câu tiếng Trung, bản Helm dịch và bản đúng." />
 
         <ItemsControl ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
@@ -69,7 +69,7 @@
                                 <TextBlock Text="{Binding Note}" FontStyle="Italic" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
                                 <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsRightNow}">
                                     <ic:SymbolIcon Symbol="Checkmark" FontSize="12" Margin="0,0,4,0" Foreground="{DynamicResource HelmSuccess}" />
-                                    <TextBlock Grid.Column="1" Text="Helm gets it right now" Foreground="{DynamicResource HelmSuccess}" FontSize="12" />
+                                    <TextBlock Grid.Column="1" Text="Helm đã dịch đúng" Foreground="{DynamicResource HelmSuccess}" FontSize="12" />
                                 </Grid>
                                 <!-- The AI's suggestion, taken as the right translation with Use -->
                                 <Border Classes="glass" Padding="10,8" Margin="0,4,0,0" IsVisible="{Binding HasSuggestion}" BoxShadow="">
@@ -78,17 +78,17 @@
                                             <TextBlock Text="{Binding Suggestion, StringFormat='✦ {0}'}" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding SuggestionNote}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Classes="ghost" Height="32" Margin="8,0,0,0" VerticalAlignment="Top" Content="Use" IsVisible="{Binding CanUseSuggestion}"
-                                                ToolTip.Tip="Take the suggestion as the right translation" AutomationProperties.Name="Use the suggestion"
+                                        <Button Grid.Column="1" Classes="ghost" Height="32" Margin="8,0,0,0" VerticalAlignment="Top" Content="Dùng" IsVisible="{Binding CanUseSuggestion}"
+                                                ToolTip.Tip="Lấy gợi ý làm bản dịch đúng" AutomationProperties.Name="Dùng gợi ý"
                                                 Command="{Binding $parent[UserControl].((rep:TranslationReportsViewModel)DataContext).UseSuggestionCommand}" CommandParameter="{Binding}" />
                                     </Grid>
                                 </Border>
                             </StackPanel>
-                            <Button Grid.Column="1" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Edit" AutomationProperties.Name="Edit"
+                            <Button Grid.Column="1" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Sửa" AutomationProperties.Name="Sửa"
                                     Command="{Binding $parent[UserControl].((rep:TranslationReportsViewModel)DataContext).EditCommand}" CommandParameter="{Binding}">
                                 <ic:SymbolIcon Symbol="Edit" FontSize="14" />
                             </Button>
-                            <Button Grid.Column="2" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Delete" AutomationProperties.Name="Delete"
+                            <Button Grid.Column="2" Classes="chip" Width="36" Height="36" Padding="0" VerticalAlignment="Top" ToolTip.Tip="Xóa" AutomationProperties.Name="Xóa"
                                     Command="{Binding $parent[UserControl].((rep:TranslationReportsViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}">
                                 <ic:SymbolIcon Symbol="Delete" FontSize="14" Foreground="{DynamicResource HelmDanger}" />
                             </Button>

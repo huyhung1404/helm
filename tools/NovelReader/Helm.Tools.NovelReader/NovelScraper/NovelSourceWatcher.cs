@@ -107,13 +107,13 @@ public sealed class NovelSourceWatcher(NovelStore store, NovelScraperService scr
             {
                 _tried[id] = store.Now;
                 if (requested && book.UpdateRequestedAt is { } asked && _toldCheck.Add($"{id}:{asked:O}"))
-                    Notify(book.Title, "Your phone asked for its new chapters, but the site wants a check first. Press Continue on the novel in Novel Reader.");
+                    Notify(book.Title, "Điện thoại nhờ lấy chương mới, nhưng trang đòi xác minh. Bấm Tải tiếp ở truyện trong Novel Reader.");
                 return;
             }
             Task<int>? saving = null;
             await ui.InvokeAsync(() => saving = novels.SaveNewChaptersAsync(id, result));
             var added = await saving!;
-            if (added > 0) Notify(book.Title, added == 1 ? "1 new chapter saved." : $"{added} new chapters saved.");
+            if (added > 0) Notify(book.Title, $"Đã lưu {added} chương mới.");
             return;
         }
 
@@ -126,7 +126,7 @@ public sealed class NovelSourceWatcher(NovelStore store, NovelScraperService scr
         logger.LogInformation("{Title} has {Count} new chapters on the web", book.Title, n);
         await ui.InvokeAsync(() => store.MarkSourceChecked(id, n));
         if (n > book.SourceNewChapters)
-            Notify(book.Title, n == 1 ? "1 new chapter on the web. Press Continue on the novel to get it." : $"{n} new chapters on the web. Press Continue on the novel to get them.");
+            Notify(book.Title, $"Có {n} chương mới trên web. Bấm Tải tiếp ở truyện để lấy.");
     }
 
     /// <summary>A Windows notification; clicking it opens Novel Reader.</summary>

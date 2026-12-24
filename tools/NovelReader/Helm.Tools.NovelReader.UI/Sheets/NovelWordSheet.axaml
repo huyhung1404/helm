@@ -11,32 +11,32 @@
     <StackPanel Spacing="12">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">
-                <TextBlock Classes="eyebrow" Text="A WORD" />
+                <TextBlock Classes="eyebrow" Text="TỪ" />
                 <SelectableTextBlock Text="{Binding Chinese}" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
         <!-- One more or one less character on either side -->
         <Grid ColumnDefinitions="*,*,*,*,Auto" ColumnSpacing="6">
             <Button Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExtendLeftCommand}" IsEnabled="{Binding CanExtendLeft}"
-                    ToolTip.Tip="One more character on the left" AutomationProperties.Name="Widen left">
+                    ToolTip.Tip="Thêm một chữ bên trái" AutomationProperties.Name="Mở rộng sang trái">
                 <StackPanel Orientation="Horizontal" Spacing="2"><ic:SymbolIcon Symbol="ArrowLeft" FontSize="13" /><TextBlock Text="+1" FontSize="12" /></StackPanel>
             </Button>
             <Button Grid.Column="1" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ShrinkLeftCommand}" IsEnabled="{Binding CanShrink}"
-                    ToolTip.Tip="One character less on the left" AutomationProperties.Name="Narrow left">
+                    ToolTip.Tip="Bớt một chữ bên trái" AutomationProperties.Name="Thu bên trái">
                 <StackPanel Orientation="Horizontal" Spacing="2"><TextBlock Text="−1" FontSize="12" /><ic:SymbolIcon Symbol="ArrowRight" FontSize="13" /></StackPanel>
             </Button>
             <Button Grid.Column="2" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ShrinkRightCommand}" IsEnabled="{Binding CanShrink}"
-                    ToolTip.Tip="One character less on the right" AutomationProperties.Name="Narrow right">
+                    ToolTip.Tip="Bớt một chữ bên phải" AutomationProperties.Name="Thu bên phải">
                 <StackPanel Orientation="Horizontal" Spacing="2"><ic:SymbolIcon Symbol="ArrowLeft" FontSize="13" /><TextBlock Text="−1" FontSize="12" /></StackPanel>
             </Button>
             <Button Grid.Column="3" Classes="chip" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ExtendRightCommand}" IsEnabled="{Binding CanExtendRight}"
-                    ToolTip.Tip="One more character on the right" AutomationProperties.Name="Widen right">
+                    ToolTip.Tip="Thêm một chữ bên phải" AutomationProperties.Name="Mở rộng sang phải">
                 <StackPanel Orientation="Horizontal" Spacing="2"><TextBlock Text="+1" FontSize="12" /><ic:SymbolIcon Symbol="ArrowRight" FontSize="13" /></StackPanel>
             </Button>
-            <Button Grid.Column="4" Classes="chip" Command="{Binding CopyChineseCommand}" ToolTip.Tip="Copy the Chinese" AutomationProperties.Name="Copy the Chinese">
+            <Button Grid.Column="4" Classes="chip" Command="{Binding CopyChineseCommand}" ToolTip.Tip="Chép tiếng Trung" AutomationProperties.Name="Chép tiếng Trung">
                 <ic:SymbolIcon Symbol="Copy" FontSize="14" />
             </Button>
         </Grid>
@@ -58,50 +58,50 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel Spacing="6">
-            <TextBlock Classes="eyebrow" Text="VIETNAMESE" />
-            <TextBox x:Name="DraftBox" Classes="glass" Text="{Binding Draft}" PlaceholderText="The name or the meaning — Enter saves a name" KeyDown="Draft_KeyDown"
-                     AutomationProperties.Name="Meaning" />
+            <TextBlock Classes="eyebrow" Text="TIẾNG VIỆT" />
+            <TextBox x:Name="DraftBox" Classes="glass" Text="{Binding Draft}" PlaceholderText="Tên riêng hoặc nghĩa; Enter để lưu tên riêng" KeyDown="Draft_KeyDown"
+                     AutomationProperties.Name="Nghĩa" />
             <TextBlock Text="{Binding Error}" Foreground="{DynamicResource HelmDanger}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
         </StackPanel>
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="For all my novels" />
-                <TextBlock Text="Off: only this novel uses it." Classes="muted" FontSize="12" />
+                <TextBlock Text="Dùng cho mọi truyện" />
+                <TextBlock Text="Tắt: chỉ truyện này dùng." Classes="muted" FontSize="12" />
             </StackPanel>
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ForAllNovels}" OnContent="" OffContent="" AutomationProperties.Name="For all my novels" />
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ForAllNovels}" OnContent="" OffContent="" AutomationProperties.Name="Dùng cho mọi truyện" />
         </Grid>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SaveNameCommand}"
-                    ToolTip.Tip="A name wins over the phrases around it (Enter)">
+                    ToolTip.Tip="Tên riêng thắng các cụm từ quanh nó (Enter)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="PersonAdd" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
-                    <TextBlock Text="Save as name" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Lưu tên riêng" Foreground="{DynamicResource HelmPillForeground}" />
                 </StackPanel>
             </Button>
-            <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save as meaning"
-                    Command="{Binding SavePhraseCommand}" ToolTip.Tip="The meaning of this phrase (Ctrl+Enter)" />
+            <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Lưu nghĩa"
+                    Command="{Binding SavePhraseCommand}" ToolTip.Tip="Nghĩa của cụm từ này (Ctrl+Enter)" />
         </Grid>
         <Grid x:Name="MoreButtons" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button x:Name="ReadButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ReadFromHereCommand}"
-                    ToolTip.Tip="Read aloud from the sentence this word is in" AutomationProperties.Name="Read aloud from here">
+                    ToolTip.Tip="Nghe đọc từ câu chứa từ này" AutomationProperties.Name="Nghe đọc từ đây">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Play" FontSize="15" />
-                    <TextBlock Text="Read from here" />
+                    <TextBlock Text="Đọc từ đây" />
                 </StackPanel>
             </Button>
             <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding RemoveCommand}"
-                    IsVisible="{Binding HasSaved}" ToolTip.Tip="Remove the saved name or meaning">
+                    IsVisible="{Binding HasSaved}" ToolTip.Tip="Bỏ tên riêng hoặc nghĩa đã lưu">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Delete" FontSize="15" Foreground="{DynamicResource HelmDanger}" />
-                    <TextBlock Text="Remove" Foreground="{DynamicResource HelmDanger}" />
+                    <TextBlock Text="Bỏ" Foreground="{DynamicResource HelmDanger}" />
                 </StackPanel>
             </Button>
         </Grid>
         <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding ReportSentenceCommand}" IsVisible="{Binding CanReport}"
-                ToolTip.Tip="Mark the sentence this word is in as translated wrong, with the right translation" AutomationProperties.Name="Report sentence">
+                ToolTip.Tip="Báo câu chứa từ này dịch sai, kèm bản dịch đúng" AutomationProperties.Name="Báo câu sai">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <ic:SymbolIcon Symbol="Flag" FontSize="15" />
-                <TextBlock Text="Report the sentence as translated wrong" />
+                <TextBlock Text="Báo câu này dịch sai" />
             </StackPanel>
         </Button>
     </StackPanel>

@@ -286,7 +286,7 @@ public sealed class NovelReaderTests : IDisposable
         await page.ViewModel.PrepareUpdateAsync(id, new ScrapeResult("山寺", "https://x.com/book/123/",
             [.. Enumerable.Range(1, 4).Select(n => WebChapter(n, ScrapeOutcome.Skipped))]));
         Assert.False(page.ViewModel.IsAdding);
-        Assert.Contains("every chapter", page.ViewModel.Message);
+        Assert.Contains("đủ chương", page.ViewModel.Message);
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class NovelReaderTests : IDisposable
         Assert.Equal(4, page.ViewModel.Chapters.Count);
         Assert.Equal("1 / 4", page.ViewModel.ChapterPosition);
         Assert.True(page.ViewModel.CanGoForward);
-        Assert.EndsWith("Chapter 1 / 4", page.ViewModel.PlayerPosition);
+        Assert.EndsWith("Chương 1 / 4", page.ViewModel.PlayerPosition);
         Assert.Equal(4, page.Store.GetBook(id!)!.ChapterCount);
         Assert.False(page.ViewModel.IsAdding);
         Assert.Equal(0, await page.ViewModel.SaveNewChaptersAsync(id!, all));
@@ -319,7 +319,7 @@ public sealed class NovelReaderTests : IDisposable
         page.ViewModel.RequestUpdateCommand.Execute(page.ViewModel.Books.Single());
         Assert.True(NovelStore.IsUpdateRequested(page.Store.GetBook(id!)!));
         Assert.True(page.ViewModel.Books.Single().IsUpdateRequested);
-        Assert.StartsWith("Waiting for the PC", page.ViewModel.Books.Single().SourceStatus);
+        Assert.StartsWith("Đang chờ PC", page.ViewModel.Books.Single().SourceStatus);
         _clock.Advance(TimeSpan.FromMinutes(1));
         await page.ViewModel.SaveNewChaptersAsync(id!, all);
         Assert.False(NovelStore.IsUpdateRequested(page.Store.GetBook(id!)!));
@@ -387,8 +387,8 @@ public sealed class NovelReaderTests : IDisposable
         Assert.True(page.Store.GetBook(id)!.AutoCheck);
         page.Store.MarkSourceChecked(id, 12);
         page.ViewModel.ShowLibraryCommand.Execute(null);
-        Assert.StartsWith("12 new chapters on the web · checked", card.SourceStatus);
-        Assert.EndsWith("checks by itself", card.SourceStatus);
+        Assert.StartsWith("12 chương mới trên web · đã kiểm tra", card.SourceStatus);
+        Assert.EndsWith("tự kiểm tra", card.SourceStatus);
 
         // Another address: what was found at the old one no longer counts.
         page.Store.SetSource(id, "https://www.piaotia.com/html/15/15400/", autoCheck: true);
@@ -634,7 +634,7 @@ public sealed class NovelReaderTests : IDisposable
         page.Progress.SetRemote(id, new NovelProgress { Chapter = 2, Paragraph = 0, UpdatedAt = _clock.GetUtcNow(), Device = "Phone" });
 
         Assert.Equal(0, page.ViewModel.ChapterIndex);
-        Assert.Equal("Continue from chapter 3, paragraph 1 (read on Phone)", page.ViewModel.RemoteProgressOffer);
+        Assert.Equal("Đọc tiếp từ chương 3, đoạn 1 (đã đọc trên Phone)", page.ViewModel.RemoteProgressOffer);
         await page.ViewModel.AcceptRemoteProgressCommand.ExecuteAsync(null);
         Assert.Equal(2, page.ViewModel.ChapterIndex);
         Assert.Null(page.ViewModel.RemoteProgressOffer);
@@ -653,7 +653,8 @@ public sealed class NovelReaderTests : IDisposable
         await WaitFor(() => !page.ViewModel.IsSpeaking && page.Engine.Spoken.Count > 0);
 
         Assert.Equal(2, page.ViewModel.ChapterIndex);
-        Assert.Equal("Chương 1 sơn tự họa đoan", page.Engine.Spoken[0].Text);
+        // The order of playing: the sentences are made by several workers at once, in no fixed order.
+        lock (page.Output.Played) Assert.Equal("Chương 1 sơn tự họa đoan", page.Output.Played[0]);
         Assert.Contains(page.Engine.Spoken, s => s.Text == "Chương 181 nhĩ...");
         Assert.DoesNotContain(page.Engine.Spoken, s => s.Text.Contains('*'));
         Assert.All(page.Engine.Spoken, s => Assert.Equal(1.5, s.Options.Rate));
@@ -683,13 +684,13 @@ public sealed class NovelReaderTests : IDisposable
 
         page.ViewModel.ParagraphPause = 0;
         page.ViewModel.PlayPauseCommand.Execute(null);
-        await WaitFor(() => page.Engine.Spoken.Count > 2);
+        await WaitFor(() => page.Engine.Spoken.Count > 2 && page.Output.Played.Count > 0);
         page.ViewModel.StopReadingCommand.Execute(null);
         // What is read is the Vietnamese line's sentences, never the study rows above it.
         // Downloading ahead may still be adding: look at a copy.
         List<(string Text, SpeechOptions Options, string Voice)> spoken;
         lock (page.Engine.Spoken) spoken = [.. page.Engine.Spoken];
-        Assert.Equal("Chương 1 sơn tự họa đoan", spoken[0].Text);
+        lock (page.Output.Played) Assert.Equal("Chương 1 sơn tự họa đoan", page.Output.Played[0]);
         Assert.All(spoken, s => Assert.False(s.Text.Contains("lín", StringComparison.OrdinalIgnoreCase) || s.Text.Contains("sǎn"), s.Text));
     }
 
@@ -758,7 +759,7 @@ public sealed class NovelReaderTests : IDisposable
         page.ViewModel.ParagraphPause = 0;
         page.ViewModel.PlayPauseCommand.Execute(null);
         await WaitFor(() => !page.ViewModel.IsSpeaking && page.Engine.Spoken.Count > 0);
-        Assert.Equal("Tha khinh thanh đạo.", page.Engine.Spoken[0].Text);
+        lock (page.Output.Played) Assert.Equal("Tha khinh thanh đạo.", page.Output.Played[0]);
         Assert.False(page.ViewModel.Paragraphs[1].IsResumePoint);
     }
 
@@ -815,7 +816,7 @@ public sealed class NovelReaderTests : IDisposable
         Assert.False(page.ViewModel.ShowNamesPanel);
         var row = Assert.Single(page.ViewModel.Reports.Rows);
         Assert.False(row.IsRightNow);
-        Assert.Equal("1 report for this novel · 1 in all", page.ViewModel.Reports.Summary);
+        Assert.Equal("1 báo cáo của truyện này · tất cả 1", page.ViewModel.Reports.Summary);
         page.ViewModel.ShowNamesPanel = true;
         Assert.False(page.ViewModel.Reports.IsPanelOpen);
 
@@ -1049,7 +1050,7 @@ public sealed class NovelReaderTests : IDisposable
         Assert.Equal(1, output.Volume);
         Assert.Null(reader.SleepAt);
         Assert.Equal(new ReadingPosition(0, 0, 1), reader.Position);
-        Assert.Contains("Sleep timer: reading stopped.", notices);
+        Assert.Contains("Hẹn giờ tắt: đã dừng đọc.", notices);
     }
 
     [Fact]
@@ -1071,7 +1072,7 @@ public sealed class NovelReaderTests : IDisposable
         await WaitFor(() => reader.State == ReadAloudState.Stopped && output.Played.Count == 2);
 
         Assert.Equal(["a1.", "a2."], offline.Spoken.Select(s => s.Text));
-        Assert.Contains(notices, n => n.Contains("Mai reads for now", StringComparison.Ordinal));
+        Assert.Contains(notices, n => n.Contains("tạm dùng Mai", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1083,21 +1084,28 @@ public sealed class NovelReaderTests : IDisposable
         {
             VoiceId = () => "edge:mai",
             ParagraphPause = () => 0,
-            OnlineRetryWaits = [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(30)],
+            OnlineRetryWaits = [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(30)],
         };
         var notices = new List<string>();
-        reader.Notice += (_, text) => { lock (notices) notices.Add(text); };
+        var activeAtSecond = false;
+        reader.Notice += (_, text) =>
+        {
+            lock (notices)
+            {
+                notices.Add(text);
+                if (notices.Count != 2) return;
+            }
+            // Asked again after the first wait, still no answer: a second wait. The connection is back during it (set here,
+            // not from the test's thread: on a slow machine that came after the second wait had passed).
+            activeAtSecond = reader.IsActive;
+            online.Fail = false;
+        };
         reader.Attach(new FakeHost([["a1."]]));
 
         reader.Play(0);
-        // Asked again after the first wait, still no answer: a second wait.
-        await WaitFor(() => { lock (notices) return notices.Count == 2; });
-        Assert.All(notices, n => Assert.Contains("Mai is not answering. Trying again", n, StringComparison.Ordinal));
-        Assert.True(reader.IsActive);
-
-        // The connection is back.
-        online.Fail = false;
         await WaitFor(() => output.Played.Count == 1);
+        Assert.True(activeAtSecond);
+        lock (notices) Assert.All(notices.Take(2), n => Assert.Contains("Mai không trả lời. Thử lại", n, StringComparison.Ordinal));
         Assert.Equal("a1.", output.Played[0]);
         lock (notices) Assert.Equal("", notices[^1]);
     }
@@ -1105,11 +1113,11 @@ public sealed class NovelReaderTests : IDisposable
     [Fact]
     public void Why_the_online_voice_failed_is_said_in_words_not_resource_keys()
     {
-        Assert.Equal("it did not answer in time.", EdgeSpeechEngine.Describe(new TimeoutException()));
-        Assert.Equal("the connection was cut before any sound.",
+        Assert.Equal("không trả lời kịp.", EdgeSpeechEngine.Describe(new TimeoutException()));
+        Assert.Equal("mất kết nối trước khi có âm thanh.",
             EdgeSpeechEngine.Describe(new System.Net.WebSockets.WebSocketException("net_WebSockets_ConnectionClosedPrematurely_Generic")));
-        Assert.Equal("there is no connection to the service.", EdgeSpeechEngine.Describe(new HttpRequestException("net_http_error")));
-        Assert.Equal("the service did not answer.", EdgeSpeechEngine.Describe(null));
+        Assert.Equal("không kết nối được tới dịch vụ.", EdgeSpeechEngine.Describe(new HttpRequestException("net_http_error")));
+        Assert.Equal("dịch vụ không trả lời.", EdgeSpeechEngine.Describe(null));
     }
 
     [Fact]
@@ -1267,7 +1275,7 @@ public sealed class NovelReaderTests : IDisposable
         var voices = new SpeechCatalog([online, phone]).Voices;
 
         Assert.Equal(["android:vi-vn-x-gft-local", "android:vi-vn-x-vid-local", "edge:mai", "android:en-us-x-iol-local"], voices.Select(v => v.Id));
-        Assert.Equal("Vietnamese 1 (on this phone)", voices[0].Label);
+        Assert.Equal("Vietnamese 1 (trên điện thoại này)", voices[0].Label);
     }
 
     [Fact]
@@ -1418,10 +1426,29 @@ public sealed class NovelReaderTests : IDisposable
     [Fact]
     public void A_novel_without_a_picture_gets_the_same_drawn_cover_every_time()
     {
-        Assert.Equal(CoverArt.Colors("01ABC"), CoverArt.Colors("01ABC"));
+        Assert.Equal(78956142, CoverArt.Seed("01ABC"));
         Assert.Equal("LU", CoverArt.Initials("lâm uyển truyện"));
         Assert.Equal("N", CoverArt.Initials("novel_7848572"));
         Assert.Equal("?", CoverArt.Initials("  "));
+    }
+
+    [Fact]
+    public void How_much_of_a_novel_is_read_counts_the_paragraphs_of_the_open_chapter()
+    {
+        Assert.Equal(0, CoverArt.ReadPart(0, 0, 0, 10));
+        Assert.Equal(0.25, CoverArt.ReadPart(2, 4, 10, 10), 6);
+        Assert.Equal(1, CoverArt.ReadPart(9, 9, 10, 10), 6);
+        // Fewer chapters than the place says (the novel was replaced), or none at all.
+        Assert.Equal(1, CoverArt.ReadPart(30, 0, 5, 10));
+        Assert.Equal(0, CoverArt.ReadPart(3, 0, 5, 0));
+
+        var card = new BookCardViewModel("01ABC");
+        Assert.False(card.IsStarted);
+        Assert.Equal("", card.ReadPercent);
+        card.ReadPart = 0.002;
+        Assert.Equal("<1 %", card.ReadPercent);
+        card.ReadPart = 0.257;
+        Assert.Equal("25 %", card.ReadPercent);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -1447,7 +1474,7 @@ public sealed class NovelReaderTests : IDisposable
         Assert.NotNull(id);
         Assert.Null(page.ViewModel.OpenBookId);
         Assert.True(page.Store.GetBook(id!)!.DownloadUnfinished);
-        Assert.StartsWith("Download not finished · 2 chapters still to get", page.ViewModel.Books.Single().Status);
+        Assert.StartsWith("Chưa tải xong · còn thiếu 2 chương", page.ViewModel.Books.Single().Status);
 
         // Continue brings the rest: finished.
         var all = new ScrapeResult("山寺", "https://x.com/book/9/", [.. Enumerable.Range(1, 4).Select(n => WebChapter(n, ScrapeOutcome.Got))]);
@@ -1519,7 +1546,7 @@ public sealed class NovelReaderTests : IDisposable
 
     private static async Task WaitFor(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
+        for (var i = 0; i < 1000 && !condition(); i++) await Task.Delay(10);
         Assert.True(condition());
     }
 

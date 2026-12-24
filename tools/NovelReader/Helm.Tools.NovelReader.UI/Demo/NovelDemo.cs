@@ -159,8 +159,8 @@ public static class NovelDemo
                 r.Start(reported, 0, 0);
                 r.Editor.Correct = "Lâm Uyển gật đầu: “Thư của sư phụ nói, đêm nay trước giờ Tý nhất định phải đến kịp.”";
                 r.Editor.Suggestion = "Lâm Uyển gật đầu: “Trong thư sư phụ dặn, đêm nay phải tới trước giờ Tý.”";
-                r.Editor.SuggestionNote = "的 phrase reversed: 师父的信上说 is “in master's letter it says”";
-                r.Editor.ErrorKind = "Word order";
+                r.Editor.SuggestionNote = "Cụm 的 bị đảo: 师父的信上说 là “trong thư sư phụ nói”";
+                r.Editor.ErrorKind = ErrorKinds.Label(ErrorKinds.WordOrder);
                 break;
             case NovelStage.Chapters:
                 view.OpenChapters();
@@ -211,10 +211,10 @@ public static class NovelDemo
             Chinese = "师父的信上说，今夜子时之前必须赶到。",
             Helm = "sư phụ của thư trên nói, đêm nay giờ Tý trước khi nhất định phải đến kịp.",
             Correct = "Thư sư phụ nói đêm nay phải tới trước giờ Tý.",
-            Note = "的 phrase is reversed; 之前 goes before the time",
+            Note = "cụm 的 bị đảo; 之前 phải đứng trước mốc giờ",
             Suggestion = "Trong thư sư phụ dặn, đêm nay phải tới trước giờ Tý.",
-            SuggestionNote = "的 phrase reversed",
-            ErrorKind = "Word order",
+            SuggestionNote = "cụm 的 bị đảo",
+            ErrorKind = ErrorKinds.WordOrder,
         }, device);
         reports.Add(new TranslationReport
         {
@@ -474,10 +474,10 @@ public static class NovelDemo
 
     private sealed class DemoLens : INovelLens
     {
-        public string State => "Hidden. Banking apps can't see it. Turn it on to read Fanqie, and off again when you're done.";
+        public string State => "Đang ẩn. App ngân hàng không thấy nó. Bật lên để đọc Fanqie, đọc xong thì tắt.";
         public bool IsSupported => true;
         public bool IsShown => false;
-        public IReadOnlyList<string> Books { get; } = ["The novel open in Novel Reader", "Sơn môn dạ vũ", "Kiếm lai"];
+        public IReadOnlyList<string> Books { get; } = ["Truyện đang mở trong Novel Reader", "Sơn môn dạ vũ", "Kiếm lai"];
         public int BookIndex { get; set; }
         public double NextTap { get; set; } = 0.9;
         public void TurnOn() { }
@@ -492,7 +492,7 @@ public static class NovelDemo
         public string Url { get; set; } = "";
         public string StatusText => "";
         public bool HasStatus => false;
-        public string BrowserStatus => "Edge, not open: Helm opens it quietly when you scrape.";
+        public string BrowserStatus => "Dùng Edge riêng của Helm (chỉ hiện cửa sổ khi trang đòi xác minh)";
         public bool IsRunning => false;
         public bool IsIndeterminate => false;
         public double Progress => 0;

@@ -31,11 +31,11 @@
     <StackPanel Spacing="14">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">
-                <TextBlock Classes="eyebrow" Text="WEB DOWNLOAD" />
+                <TextBlock Classes="eyebrow" Text="TẢI TỪ WEB" />
                 <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
                 <TextBlock x:Name="SourceText" Classes="muted" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
@@ -59,13 +59,13 @@
 
         <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="" HorizontalAlignment="Left">
             <StackPanel Orientation="Horizontal" Spacing="2">
-                <RadioButton x:Name="AllTab" Classes="seg" GroupName="DownloadFilter" IsChecked="True" Content="All" IsCheckedChanged="Filter_Changed" />
-                <RadioButton x:Name="MissingTab" Classes="seg" GroupName="DownloadFilter" Content="Not in yet" IsCheckedChanged="Filter_Changed" />
-                <RadioButton x:Name="InNovelTab" Classes="seg" GroupName="DownloadFilter" Content="In the novel" IsCheckedChanged="Filter_Changed" />
+                <RadioButton x:Name="AllTab" Classes="seg" GroupName="DownloadFilter" IsChecked="True" Content="Tất cả" IsCheckedChanged="Filter_Changed" />
+                <RadioButton x:Name="MissingTab" Classes="seg" GroupName="DownloadFilter" Content="Chưa có" IsCheckedChanged="Filter_Changed" />
+                <RadioButton x:Name="InNovelTab" Classes="seg" GroupName="DownloadFilter" Content="Đã vào truyện" IsCheckedChanged="Filter_Changed" />
             </StackPanel>
         </Border>
 
-        <ListBox x:Name="ChapterList" Classes="glass" Height="290" Background="Transparent" AutomationProperties.Name="Chapters">
+        <ListBox x:Name="ChapterList" Classes="glass" Padding="0,0,14,0" Height="290" Background="Transparent" AutomationProperties.Name="Mục lục">
             <ListBox.ItemTemplate>
                 <DataTemplate DataType="ui:DownloadRowItem">
                     <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="8">
@@ -81,26 +81,26 @@
 
         <!-- Chapters downloaded but kept only on this PC: into the novel (which syncs), and the copies go -->
         <Button x:Name="KeepButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False"
-                ToolTip.Tip="Put every chapter downloaded on this PC into the novel, which syncs to your devices, and delete the downloaded copies">
+                ToolTip.Tip="Đưa mọi chương đã tải trên PC này vào truyện (tự đồng bộ sang các máy) rồi xóa bản tải">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <ic:SymbolIcon Symbol="CloudArrowUp" FontSize="15" />
-                <TextBlock Text="Put in the novel and clear the copies" />
+                <TextBlock Text="Đưa vào truyện và xóa bản tải" />
             </StackPanel>
         </Button>
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button x:Name="LogInButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    ToolTip.Tip="Log in to the site first (paid chapters, sites that show only the first ones)">
+                    ToolTip.Tip="Đăng nhập trang truyện trước (chương trả phí, trang chỉ cho xem vài chương đầu)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Person" FontSize="15" />
-                    <TextBlock Text="Log in" />
+                    <TextBlock Text="Đăng nhập" />
                 </StackPanel>
             </Button>
             <Button x:Name="ContinueButton" Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                    ToolTip.Tip="Continue the download: the missing chapters from the web">
+                    ToolTip.Tip="Tải tiếp các chương còn thiếu từ web">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="ArrowDownload" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
-                    <TextBlock Text="Continue" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Tiếp tục" Foreground="{DynamicResource HelmPillForeground}" />
                 </StackPanel>
             </Button>
         </Grid>

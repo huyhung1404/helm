@@ -142,7 +142,7 @@ public sealed class NovelReaderContentPage : UserControl, IFullPage, INovelReade
         {
             if (!IsSupported)
             {
-                State = "Novel Lens needs Android 11 or later.";
+                State = "Novel Lens cần Android 11 trở lên.";
                 IsShown = false;
             }
             else
@@ -150,14 +150,14 @@ public sealed class NovelReaderContentPage : UserControl, IFullPage, INovelReade
                 IsShown = LensComponent.IsShown(Context);
                 var on = IsShown && LensComponent.IsSwitchedOn(Context);
                 State = !IsShown
-                    ? "Hidden. Banking apps can't see it. Turn it on to read Fanqie, and off again when you're done."
+                    ? "Đang ẩn. App ngân hàng không thấy nó. Bật lên để đọc Fanqie, đọc xong thì tắt."
                     : on
-                        ? "On. Open Fanqie and press the 译 button. Turn it off before you open a banking app: they warn about apps that have an accessibility service."
-                        : "Almost: turn on \"Helm Novel Lens\" in Accessibility settings (under Downloaded or Installed apps).";
+                        ? "Đang bật. Mở Fanqie rồi bấm nút 译. Tắt trước khi mở app ngân hàng: chúng cảnh báo các app có dịch vụ trợ năng."
+                        : "Sắp xong: bật \"Helm Novel Lens\" trong cài đặt Trợ năng (mục Ứng dụng đã tải hoặc đã cài).";
             }
             var books = lens.Books();
             _bookIds = [null, .. books.Select(b => (string?)b.Id)];
-            Books = new List<string> { "The novel open in Novel Reader" }.Concat(books.Select(b => b.Title)).ToList();
+            Books = new List<string> { "Truyện đang mở trong Novel Reader" }.Concat(books.Select(b => b.Title)).ToList();
         }
 
         /// <summary>Lists Novel Lens again (if hidden) and opens Accessibility settings to switch it on.</summary>

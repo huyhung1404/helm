@@ -74,9 +74,9 @@ public sealed class VieNeuSpeechEngine : ISpeechEngine, IDisposable
     public async Task<SpeechAudio> SynthesizeAsync(string text, SpeechVoice voice, SpeechOptions options, CancellationToken ct)
     {
         if (!_installer.Files.IsInstalled)
-            throw new SpeechUnavailableException("The VieNeu voice is not downloaded. Download it in Novel Reader's settings.");
+            throw new SpeechUnavailableException("Chưa tải giọng VieNeu. Tải trong cài đặt Novel Reader.");
         if (VieNeuVoices.Find(voice.EngineVoice) is not { } preset)
-            throw new SpeechUnavailableException($"The voice {voice.Name} is not one of VieNeu's.");
+            throw new SpeechUnavailableException($"{voice.Name} không phải giọng của VieNeu.");
 
         Loaded loaded;
         lock (_gate) _users++;
@@ -88,7 +88,7 @@ public sealed class VieNeuSpeechEngine : ISpeechEngine, IDisposable
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or DllNotFoundException)
             {
-                throw new SpeechUnavailableException("The VieNeu voice could not be loaded: " + ex.Message, ex);
+                throw new SpeechUnavailableException("Không nạp được giọng VieNeu: " + ex.Message, ex);
             }
             var samples = await Task.Run(() => Speak(loaded, text, preset, ct), ct).ConfigureAwait(false);
             var stretched = TimeStretch.Scale(TimeStretch.Stretch(samples, SampleRate, options.Rate), options.Volume);

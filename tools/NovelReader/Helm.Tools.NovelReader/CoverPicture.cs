@@ -30,12 +30,12 @@ public static class CoverPicture
 
     private static byte[] Shrink(Stream stream)
     {
-        using var bitmap = SKBitmap.Decode(stream) ?? throw new NotSupportedException("It is not a picture Windows can read.");
+        using var bitmap = SKBitmap.Decode(stream) ?? throw new NotSupportedException("Windows không đọc được ảnh này.");
         var scale = Math.Min(1.0, (double)MaxSide / Math.Max(bitmap.Width, bitmap.Height));
         var width = Math.Max(1, (int)Math.Round(bitmap.Width * scale));
         var height = Math.Max(1, (int)Math.Round(bitmap.Height * scale));
         using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
-            ?? throw new NotSupportedException("The picture is too large.");
+            ?? throw new NotSupportedException("Ảnh quá lớn.");
         // JPEG has no transparency: put the picture on white first.
         surface.Canvas.Clear(SKColors.White);
         using (var image = SKImage.FromBitmap(bitmap))

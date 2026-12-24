@@ -41,7 +41,7 @@ public partial class NovelBookSheet : UserControl
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
-                viewModel.Message = "Could not set the cover: " + ex.Message;
+                viewModel.Message = "Không đặt được bìa: " + ex.Message;
             }
         };
         RemoveCoverButton.Click += (_, _) => viewModel.RemoveCoverCommand.Execute(card);
@@ -54,7 +54,7 @@ public partial class NovelBookSheet : UserControl
             if (!_showing && AutoSaveSwitch.IsChecked != card.AutoSave) viewModel.ToggleAutoSaveCommand.Execute(card);
         };
         // The PC downloads the new chapters and logs in to the site; the phone asks the PC.
-        NewChaptersText.Text = host.Scraper is null ? "Get new chapters (on the PC)" : "Continue download";
+        NewChaptersText.Text = host.Scraper is null ? "Lấy chương mới (nhờ PC)" : "Tải tiếp";
         NewChaptersButton.Click += (_, _) =>
         {
             close();

@@ -20,8 +20,8 @@ public sealed class CoverImage : IValueConverter
         try
         {
             using var stream = new MemoryStream(bytes);
-            // The library shows covers about 140 px tall: decode at twice that, not 600.
-            bitmap = Bitmap.DecodeToHeight(stream, 280);
+            // The shelf shows covers about 230 px tall, up to twice that in pixels on a sharp screen.
+            bitmap = Bitmap.DecodeToHeight(stream, 460);
             Decoded.AddOrUpdate(bytes, bitmap);
             return Wrap(bitmap, targetType);
         }
@@ -38,26 +38,6 @@ public sealed class CoverImage : IValueConverter
         targetType.IsAssignableFrom(typeof(Bitmap)) ? bitmap : new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
 }
 
-/// <summary>The drawn cover of a novel without a picture: its two colours (from its id) as a gradient, bottom-left to top-right.</summary>
-public sealed class CoverGradient : IValueConverter
-{
-    public static CoverGradient Instance { get; } = new();
-
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string id) return null;
-        var (start, end) = CoverArt.Colors(id);
-        return new LinearGradientBrush
-        {
-            StartPoint = new Avalonia.RelativePoint(0, 1, Avalonia.RelativeUnit.Relative),
-            EndPoint = new Avalonia.RelativePoint(1, 0, Avalonia.RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse(start), 0), new GradientStop(Color.Parse(end), 1) },
-        };
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
 /// <summary>Small formats for the page.</summary>
 public static class NovelText
 {
@@ -66,6 +46,9 @@ public static class NovelText
 
     /// <summary>The text size, "18".</summary>
     public static IValueConverter Whole { get; } = new FuncValueConverter<double, string>(v => v.ToString("0", CultureInfo.InvariantCulture));
+
+    /// <summary>The widest a column of text of this size gets: about 85 letters.</summary>
+    public static IValueConverter Column { get; } = new FuncValueConverter<double, double>(size => size * 46);
 
     /// <summary>One decimal, "1.6".</summary>
     public static IValueConverter OneDecimal { get; } = new FuncValueConverter<double, string>(v => v.ToString("0.0", CultureInfo.InvariantCulture));
@@ -77,7 +60,7 @@ public static class NovelText
     public static IValueConverter Seconds { get; } = new FuncValueConverter<double, string>(v => v.ToString("0.00", CultureInfo.InvariantCulture) + " s");
 
     /// <summary>"Chapter 3 / 180" from "3 / 180".</summary>
-    public static IValueConverter Chapter { get; } = new FuncValueConverter<string, string>(p => string.IsNullOrEmpty(p) ? "" : "Chapter " + p);
+    public static IValueConverter Chapter { get; } = new FuncValueConverter<string, string>(p => string.IsNullOrEmpty(p) ? "" : "Chương " + p);
 }
 
 /// <summary>The tip of a card's text: a web novel shows its download, another novel opens.</summary>
@@ -86,7 +69,7 @@ public sealed class DownloadTip : IValueConverter
     public static DownloadTip Instance { get; } = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is true ? "Download details: which chapters are in, which are missing" : "Read";
+        value is true ? "Chi tiết tải: chương nào đã có, chương nào còn thiếu" : "Đọc";
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

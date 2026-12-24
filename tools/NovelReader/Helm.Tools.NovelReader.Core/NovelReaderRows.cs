@@ -13,6 +13,27 @@ public sealed partial class BookCardViewModel(string id) : ObservableObject
     [ObservableProperty] private string _names = "";
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private bool _isRenaming;
+
+    /// <summary>Where reading stopped, short: "Chapter 12 / 120" ("120 chapters" while it was never opened).</summary>
+    [ObservableProperty] private string _place = "";
+
+    /// <summary>"read 2 h ago", or "added 2 h ago" while it was never opened.</summary>
+    [ObservableProperty] private string _when = "";
+
+    /// <summary>How much of the novel is read, 0 to 1; null while it was never opened.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsStarted), nameof(ReadPercent))] private double? _readPart;
+
+    /// <summary>New chapters found on the novel's web page.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNewChapters), nameof(NewChaptersLabel))] private int _newChapters;
+
+    public bool IsStarted => ReadPart is not null;
+
+    /// <summary>"12 %"; "<1 %" for a novel just begun.</summary>
+    public string ReadPercent => ReadPart is not { } part ? "" : part < 0.01 ? "<1 %" : ((int)(part * 100)).ToString(CultureInfo.InvariantCulture) + " %";
+
+    public bool HasNewChapters => NewChapters > 0;
+
+    public string NewChaptersLabel => NewChapters.ToString(CultureInfo.InvariantCulture) + " mới";
     [ObservableProperty] private string _titleDraft = "";
 
     /// <summary>The cover picture (JPEG bytes), or null for the drawn cover.</summary>
@@ -25,22 +46,10 @@ public sealed partial class BookCardViewModel(string id) : ObservableObject
 
     public bool HasCover => Cover is not null;
 
-    public bool HasNoCover => Cover is null;
-
-    /// <summary>The drawn cover: one or two letters of the title on a gradient picked from the novel's id.</summary>
-    public string Initials => CoverArt.Initials(Title);
-
-    public string CoverColorStart => CoverArt.Colors(Id).Start;
-
-    public string CoverColorEnd => CoverArt.Colors(Id).End;
-
     partial void OnCoverChanged(byte[]? value)
     {
         OnPropertyChanged(nameof(HasCover));
-        OnPropertyChanged(nameof(HasNoCover));
     }
-
-    partial void OnTitleChanged(string value) => OnPropertyChanged(nameof(Initials));
 
     public bool HasStatus => Status.Length > 0;
 
@@ -69,9 +78,9 @@ public sealed partial class BookCardViewModel(string id) : ObservableObject
     /// <summary>A request for new chapters waits for the PC (shown on the phone, which cannot download them itself).</summary>
     [ObservableProperty] private bool _isUpdateRequested;
 
-    public string AutoCheckText => AutoCheck ? "Stop checking for new chapters" : "Check for new chapters by itself";
+    public string AutoCheckText => AutoCheck ? "Thôi tự kiểm tra chương mới" : "Tự kiểm tra chương mới";
 
-    public string AutoSaveText => AutoSave ? "Show new chapters before saving them" : "Save new chapters by itself (no preview)";
+    public string AutoSaveText => AutoSave ? "Xem trước chương mới rồi mới lưu" : "Tự lưu chương mới (không xem trước)";
 
     partial void OnAutoCheckChanged(bool value) => OnPropertyChanged(nameof(AutoCheckText));
 
@@ -98,7 +107,7 @@ public sealed partial class PreviewChapterItem(string title, Scraping.ScrapeOutc
     public bool IsLocked => Outcome == Scraping.ScrapeOutcome.Locked;
 
     /// <summary>A word after the title: "failed", "locked" or "new".</summary>
-    public string Badge => IsFailed ? "failed" : IsLocked ? "locked" : IsNew ? "new" : "";
+    public string Badge => IsFailed ? "lỗi" : IsLocked ? "bị khóa" : IsNew ? "mới" : "";
 }
 
 /// <summary>One paragraph of the preview: the converted text, and the Chinese under it when that is shown.</summary>
@@ -224,7 +233,7 @@ public sealed partial class EntryRowViewModel(NovelEntry entry) : ObservableObje
     /// <summary>Added by the name scan (not typed): deleting it keeps the scan from adding it again.</summary>
     public bool IsFound => Entry.Auto;
 
-    public string KindLabel => (Entry.Kind == EntryKind.Name ? "Name" : "Meaning") + (ForAllNovels ? " · all novels" : "") + (Entry.Auto ? " · found automatically" : "");
+    public string KindLabel => (Entry.Kind == EntryKind.Name ? "Tên riêng" : "Nghĩa") + (ForAllNovels ? " · mọi truyện" : "") + (Entry.Auto ? " · tự tìm thấy" : "");
 }
 
 /// <summary>A suggested name: the Chinese, how often it appears and an editable reading.</summary>
@@ -237,22 +246,19 @@ public sealed partial class SuggestionRowViewModel(string chinese, int count, st
     public string CountLabel => Count.ToString(CultureInfo.InvariantCulture) + "×";
 }
 
-/// <summary>The cover drawn for a novel without a picture: always the same colours for the same novel.</summary>
+/// <summary>What a novel's book shows: its letters, how much of it is read, and a number to paint its cover from.</summary>
 public static class CoverArt
 {
-    private static readonly (string Start, string End)[] Palette =
-    [
-        ("#4F46E5", "#A78BFA"), ("#0F766E", "#5EEAD4"), ("#B45309", "#FCD34D"), ("#BE123C", "#FDA4AF"),
-        ("#1D4ED8", "#93C5FD"), ("#7E22CE", "#F0ABFC"), ("#15803D", "#BEF264"), ("#C2410C", "#FDBA74"),
-    ];
-
-    public static (string Start, string End) Colors(string id)
+    /// <summary>How much of a novel is read: the chapters behind, and the paragraphs of this one.</summary>
+    public static double ReadPart(int chapter, int paragraph, int paragraphs, int chapters)
     {
-        // A stable hash (string.GetHashCode changes per process).
-        var hash = 17;
-        foreach (var c in id) hash = unchecked(hash * 31 + c);
-        return Palette[(hash & 0x7FFFFFFF) % Palette.Length];
+        if (chapters <= 0) return 0;
+        var inChapter = paragraphs > 0 ? Math.Clamp((paragraph + 1.0) / paragraphs, 0, 1) : 0;
+        return Math.Clamp((chapter + inChapter) / chapters, 0, 1);
     }
+
+    /// <summary>A number that is always the same for the same novel (string.GetHashCode changes per process).</summary>
+    public static int Seed(string id) => (int)(id.Aggregate(2166136261u, (h, c) => unchecked((h ^ c) * 16777619u)) & 0x7FFFFFFF);
 
     /// <summary>The first letters of the first two words ("Lâm Uyển truyện" → "LU"), or "?" for an empty title.</summary>
     public static string Initials(string title)
@@ -270,11 +276,11 @@ public static class NovelFormat
     public static string Ago(DateTimeOffset when, DateTimeOffset now)
     {
         var span = now - when;
-        if (span < TimeSpan.FromMinutes(1)) return "just now";
-        if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes} min ago";
-        if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours} h ago";
-        if (span < TimeSpan.FromDays(30)) return $"{(int)span.TotalDays} d ago";
-        return when.LocalDateTime.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+        if (span < TimeSpan.FromMinutes(1)) return "vừa xong";
+        if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes} phút trước";
+        if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours} giờ trước";
+        if (span < TimeSpan.FromDays(30)) return $"{(int)span.TotalDays} ngày trước";
+        return when.LocalDateTime.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
     }
 
     public static string Size(long bytes) => bytes switch

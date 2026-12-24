@@ -69,7 +69,7 @@ public sealed class EdgeSpeechEngine(ILogger<EdgeSpeechEngine> logger) : ISpeech
             logger.LogDebug("Online voice attempt {Attempt} failed: {Reason}", attempt, last?.Message);
             await Task.Delay(TimeSpan.FromMilliseconds(150 * attempt), ct).ConfigureAwait(false);
         }
-        throw new SpeechUnavailableException("The online voice is not reachable: " + Describe(last), last);
+        throw new SpeechUnavailableException("Không gọi được giọng trên mạng: " + Describe(last), last);
     }
 
     /// <summary>
@@ -78,12 +78,12 @@ public sealed class EdgeSpeechEngine(ILogger<EdgeSpeechEngine> logger) : ISpeech
     /// </summary>
     internal static string Describe(Exception? error) => error switch
     {
-        TimeoutException => "it did not answer in time.",
-        WebSocketException web when web.Message.Contains("'403'", StringComparison.Ordinal) => "the service refused the request.",
-        WebSocketException => "the connection was cut before any sound.",
-        HttpRequestException or System.Net.Sockets.SocketException => "there is no connection to the service.",
-        IOException => "it sent no sound.",
-        _ => "the service did not answer.",
+        TimeoutException => "không trả lời kịp.",
+        WebSocketException web when web.Message.Contains("'403'", StringComparison.Ordinal) => "dịch vụ từ chối.",
+        WebSocketException => "mất kết nối trước khi có âm thanh.",
+        HttpRequestException or System.Net.Sockets.SocketException => "không kết nối được tới dịch vụ.",
+        IOException => "không gửi âm thanh.",
+        _ => "dịch vụ không trả lời.",
     };
 
     /// <summary>Rounds of requests per word before giving up (and falling back to an offline voice).</summary>
@@ -142,7 +142,7 @@ public sealed class EdgeSpeechEngine(ILogger<EdgeSpeechEngine> logger) : ISpeech
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException("The online voice did not answer in time.");
+            throw new TimeoutException("Giọng trên mạng không trả lời kịp.");
         }
 
         await SendAsync(socket, $"X-Timestamp:{Timestamp()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
@@ -166,7 +166,7 @@ public sealed class EdgeSpeechEngine(ILogger<EdgeSpeechEngine> logger) : ISpeech
                 }
                 while (!result.EndOfMessage);
                 if (result.MessageType == WebSocketMessageType.Close)
-                    throw new WebSocketException("The online voice closed the connection.");
+                    throw new WebSocketException("Giọng trên mạng đã ngắt kết nối.");
                 var data = message.GetBuffer().AsSpan(0, (int)message.Length);
                 if (result.MessageType == WebSocketMessageType.Text)
                 {
@@ -187,9 +187,9 @@ public sealed class EdgeSpeechEngine(ILogger<EdgeSpeechEngine> logger) : ISpeech
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new TimeoutException("The online voice did not answer in time.");
+            throw new TimeoutException("Giọng trên mạng không trả lời kịp.");
         }
-        if (audio.Length == 0) throw new IOException("The online voice sent no sound.");
+        if (audio.Length == 0) throw new IOException("Giọng trên mạng không gửi âm thanh.");
         return new SpeechAudio(audio.ToArray(), "audio/mpeg");
     }
 

@@ -22,9 +22,9 @@ public sealed class DownloadRowItem(DownloadRow row)
 
     public string StateText => State switch
     {
-        DownloadState.InNovel => "In the novel",
-        DownloadState.Kept => "Downloaded",
-        _ => "Missing",
+        DownloadState.InNovel => "Đã vào truyện",
+        DownloadState.Kept => "Đã tải",
+        _ => "Còn thiếu",
     };
 }
 
@@ -70,7 +70,7 @@ public partial class NovelDownloadSheet : UserControl
             KeepButton.IsEnabled = false;
             var added = await _scraper.PutKeptInNovelAsync(_card.Id);
             KeepButton.IsEnabled = true;
-            NoteText.Text = added > 0 ? $"{added} chapters went into the novel; the downloaded copies are deleted." : "The downloaded copies are deleted; the novel had every chapter of them.";
+            NoteText.Text = added > 0 ? $"Đã đưa {added} chương vào truyện và xóa bản tải." : "Đã xóa bản tải; truyện vốn có đủ các chương đó.";
             await LoadAsync(keepNote: true);
         };
         card.PropertyChanged += OnCardChanged;
@@ -91,14 +91,14 @@ public partial class NovelDownloadSheet : UserControl
         var pending = _viewModel.IsUploadPending(_card.Id);
         SyncIcon.Symbol = pending ? FluentIcons.Common.Symbol.CloudArrowUp : FluentIcons.Common.Symbol.CloudCheckmark;
         SyncText.Text = pending
-            ? "Waiting to upload: Helm sends it with its next sync (the sync button at the top sends it now)."
-            : "Synced: the novel is on the sync server and on your other devices.";
+            ? "Chờ tải lên: Helm gửi ở lần đồng bộ tới (nút đồng bộ ở trên cùng để gửi ngay)."
+            : "Đã đồng bộ: truyện có trên máy chủ và các máy khác.";
     }
 
     private async Task LoadAsync(bool keepNote = false)
     {
         if (_viewModel is null || _card is null) return;
-        SummaryText.Text = "Reading the novel's chapters…";
+        SummaryText.Text = "Đang đọc các chương của truyện…";
         ShowSync();
         var source = _viewModel.SourceUrlOf(_card.Id);
         KeepButton.IsVisible = source is not null && _scraper?.HasKept(source) == true;
@@ -112,25 +112,25 @@ public partial class NovelDownloadSheet : UserControl
             var kept = _rows.Count(r => r.IsKept);
             if (site is null)
             {
-                SummaryText.Text = missing > 0 ? $"{chapters.Count} chapters in the novel · {missing} missing between them" : $"{chapters.Count} chapters in the novel";
+                SummaryText.Text = missing > 0 ? $"Truyện có {chapters.Count} chương · thiếu {missing} chương ở giữa" : $"Truyện có {chapters.Count} chương";
                 if (!keepNote) NoteText.Text = _scraper is null
-                    ? "The site's chapter list is read on the PC."
-                    : "The site's list is not known on this PC yet: the missing ones are told from the chapter numbers. Continue reads the list.";
+                    ? "Mục lục của trang được đọc trên PC."
+                    : "PC này chưa đọc mục lục của trang: chương thiếu được suy từ số chương. Bấm Tiếp tục để đọc mục lục.";
             }
             else
             {
                 SummaryText.Text = missing + kept == 0
-                    ? $"All {_rows.Count} chapters of the site are in the novel"
-                    : $"{inNovel} of {_rows.Count} chapters in the novel · {missing} missing" + (kept > 0 ? $" · {kept} downloaded, not in yet" : "");
-                if (!keepNote) NoteText.Text = $"The site's list as read {site.ReadAt.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.CurrentCulture)}. "
-                    + "Missing: they failed (the site refused or gave no text) or were not reached yet.";
+                    ? $"Truyện đã có đủ {_rows.Count} chương của trang"
+                    : $"Truyện có {inNovel} / {_rows.Count} chương · thiếu {missing}" + (kept > 0 ? $" · {kept} đã tải, chưa đưa vào" : "");
+                if (!keepNote) NoteText.Text = $"Mục lục của trang đọc lúc {site.ReadAt.ToLocalTime().ToString("dd/MM HH:mm", CultureInfo.CurrentCulture)}. "
+                    + "Còn thiếu: tải lỗi (trang từ chối hoặc không có chữ) hoặc chưa tới lượt.";
             }
-            MissingTab.Content = $"Not in yet ({missing + kept})";
+            MissingTab.Content = $"Chưa có ({missing + kept})";
             Filter();
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or Helm.Sdk.Data.ToolBlobUnavailableException)
         {
-            SummaryText.Text = "Could not read the novel: " + ex.Message;
+            SummaryText.Text = "Không đọc được truyện: " + ex.Message;
         }
     }
 

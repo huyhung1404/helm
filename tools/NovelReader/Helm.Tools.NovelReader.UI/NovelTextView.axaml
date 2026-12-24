@@ -50,19 +50,21 @@
 
     <Panel>
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" Padding="0,0,14,0" core:ScrollFade.Enabled="True">
-            <ItemsControl x:Name="ParagraphList" ItemsSource="{Binding Paragraphs}" Padding="0,4,0,56">
+            <!-- Lines stay short enough to read on a wide screen, wider for a larger text -->
+            <StackPanel MaxWidth="{Binding FontSize, Converter={x:Static ui:NovelText.Column}}">
+            <ItemsControl x:Name="ParagraphList" ItemsSource="{Binding Paragraphs}" Padding="0,4,0,20">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:ParagraphViewModel">
                         <Grid Classes="para" ColumnDefinitions="Auto,*" Background="Transparent">
                             <Button Classes="flat here" Width="30" Height="30" Padding="0" VerticalAlignment="Top" Margin="0,6,2,0"
                                     IsVisible="{Binding $parent[ui:NovelTextView].ShowsPlayHere}" IsEnabled="{Binding !IsSceneBreak}"
-                                    Click="ReadFromHere_Click" ToolTip.Tip="Read aloud from here" AutomationProperties.Name="Read aloud from here">
+                                    Click="ReadFromHere_Click" ToolTip.Tip="Nghe đọc từ đây" AutomationProperties.Name="Nghe đọc từ đây">
                                 <ic:SymbolIcon Symbol="Play" FontSize="14" Foreground="{DynamicResource HelmSecondaryText}" />
                             </Button>
                             <Border Grid.Column="1" Classes="paragraph" Classes.heading="{Binding IsHeading}" Classes.resume="{Binding IsResumePoint}"
                                     Classes.speaking="{Binding IsSpeaking}">
                                 <StackPanel>
-                                    <TextBlock Text="Continue reading here" FontSize="12" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,0,2">
+                                    <TextBlock Text="Đọc tiếp từ đây" FontSize="12" Foreground="{DynamicResource HelmEyebrow}" Margin="0,0,0,2">
                                         <TextBlock.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding Path="IsResumePoint" />
@@ -93,14 +95,27 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- The end of the chapter: on to the next one -->
+            <Button x:Name="NextChapterButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Height="60" Padding="16,0" Margin="16,0,2,64"
+                    Command="{Binding NextChapterCommand}" IsVisible="{Binding CanGoForward}" AutomationProperties.Name="Sang chương sau">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Chương sau" Classes="muted" FontSize="12" />
+                        <TextBlock Text="{Binding NextChapterTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <ic:SymbolIcon Grid.Column="1" Symbol="ArrowRight" FontSize="16" Foreground="{DynamicResource HelmEyebrow}" />
+                </Grid>
+            </Button>
+            <TextBlock Text="Tạm hết." Classes="muted" HorizontalAlignment="Center" Margin="0,4,0,64" IsVisible="{Binding !CanGoForward}" />
+            </StackPanel>
         </ScrollViewer>
 
         <!-- Scrolled away while listening: one tap back to the sentence being read -->
         <Button Classes="pill" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,10" Command="{Binding FollowReadingCommand}"
-                IsVisible="{Binding ShowBackToReading}" core:Motion.EnterOnShow="True" AutomationProperties.Name="Back to reading position">
+                IsVisible="{Binding ShowBackToReading}" core:Motion.EnterOnShow="True" AutomationProperties.Name="Về chỗ đang đọc">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <ic:SymbolIcon Symbol="Location" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
-                <TextBlock Classes="label" Text="Back to reading position" Foreground="{DynamicResource HelmPillForeground}" />
+                <TextBlock Classes="label" Text="Về chỗ đang đọc" Foreground="{DynamicResource HelmPillForeground}" />
             </StackPanel>
         </Button>
 
@@ -112,8 +127,8 @@
                 <Button Grid.Column="1" Classes="flat" Margin="8,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}">
                     <TextBlock Text="Hoàn tác" FontWeight="SemiBold" Foreground="{DynamicResource HelmEyebrow}" />
                 </Button>
-                <Button Grid.Column="2" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissToastCommand}" ToolTip.Tip="Dismiss"
-                        AutomationProperties.Name="Dismiss">
+                <Button Grid.Column="2" Classes="flat" Width="36" Height="36" Padding="0" Command="{Binding DismissToastCommand}" ToolTip.Tip="Bỏ qua"
+                        AutomationProperties.Name="Bỏ qua">
                     <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                 </Button>
             </Grid>

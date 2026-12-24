@@ -53,7 +53,7 @@ public sealed class WindowsSpeechEngine(ILogger<WindowsSpeechEngine> logger) : I
             {
                 _synthesizer ??= new SpeechSynthesizer();
                 _synthesizer.Voice = SpeechSynthesizer.AllVoices.FirstOrDefault(v => v.Id == voice.EngineVoice)
-                    ?? throw new SpeechUnavailableException($"The voice {voice.Name} is no longer installed.");
+                    ?? throw new SpeechUnavailableException($"Giọng {voice.Name} không còn được cài.");
                 _synthesizer.Options.SpeakingRate = Math.Clamp(options.Rate, 0.5, 6);
                 _synthesizer.Options.AudioPitch = Math.Clamp(options.Pitch, 0, 2);
                 _synthesizer.Options.AudioVolume = Math.Clamp(options.Volume, 0, 1);
@@ -64,7 +64,7 @@ public sealed class WindowsSpeechEngine(ILogger<WindowsSpeechEngine> logger) : I
         }
         catch (Exception ex) when (ex is not (SpeechUnavailableException or OperationCanceledException))
         {
-            throw new SpeechUnavailableException("The Windows voice could not speak: " + ex.Message, ex);
+            throw new SpeechUnavailableException("Giọng của Windows không đọc được: " + ex.Message, ex);
         }
         using (stream)
         {

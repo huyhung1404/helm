@@ -3,6 +3,7 @@
              xmlns:ic="using:FluentIcons.Avalonia"
              xmlns:vm="using:Helm.Tools.NovelReader"
              xmlns:ui="using:Helm.Tools.NovelReader.Ui"
+             xmlns:ink="using:Helm.Tools.NovelReader.Ui.Ink"
              xmlns:core="using:Helm.Core.Ui"
              x:Class="Helm.Tools.NovelReader.Ui.NovelReaderView"
              x:DataType="vm:NovelReaderViewModel">
@@ -19,14 +20,14 @@
             <StackPanel x:Name="LibraryPage" Margin="40,28,40,40">
                 <!-- A phone's page has no app bar: the menu button opens the drawer -->
                 <StackPanel x:Name="MenuRow" IsVisible="False" Margin="0,0,0,12">
-                    <Button Classes="chip" HorizontalAlignment="Left" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Open navigation">
+                    <Button Classes="chip" HorizontalAlignment="Left" Click="Menu_Click" ToolTip.Tip="Menu" AutomationProperties.Name="Mở menu">
                         <ic:SymbolIcon Symbol="Navigation" FontSize="16" />
                     </Button>
                 </StackPanel>
 
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock x:Name="LibraryLine" Classes="eyebrow" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-                    <Button Grid.Column="1" Classes="chip" Click="Settings_Click" ToolTip.Tip="Novel Reader settings" AutomationProperties.Name="Novel Reader settings">
+                    <Button Grid.Column="1" Classes="chip" Click="Settings_Click" ToolTip.Tip="Cài đặt Novel Reader" AutomationProperties.Name="Cài đặt Novel Reader">
                         <ic:SymbolIcon Symbol="Settings" FontSize="16" />
                     </Button>
                 </Grid>
@@ -39,55 +40,60 @@
 
         <!-- ================================ An open novel ================================ -->
         <Grid x:Name="Reader" RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="40,20,40,18" IsVisible="{Binding IsBookOpen}">
+            <!-- The head of the page is painted; the text under it stays plain, easy on the eyes -->
+            <Panel x:Name="ReaderBand" Grid.RowSpan="2">
+                <Border Margin="1" CornerRadius="15" ClipToBounds="True" Background="{DynamicResource HelmSheetBackground}"><ink:InkScene x:Name="ReaderScene" IsHeader="True" Quiet="True" /></Border>
+                <Border CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource HelmGlassStroke}" IsHitTestVisible="False" />
+            </Panel>
+
             <!-- The novel: back to the library, its cover and title, and what opens over the text -->
-            <Grid x:Name="ReaderHead" ColumnDefinitions="Auto,Auto,*,Auto">
-                <Button Classes="chip" VerticalAlignment="Center" Command="{Binding ShowLibraryCommand}" ToolTip.Tip="Library" AutomationProperties.Name="Back to the library">
+            <Grid x:Name="ReaderHead" ColumnDefinitions="Auto,Auto,*,Auto" Margin="16,14,16,0">
+                <Button Classes="chip" VerticalAlignment="Center" Command="{Binding ShowLibraryCommand}" ToolTip.Tip="Tủ sách" AutomationProperties.Name="Về tủ sách">
                     <ic:SymbolIcon Symbol="ArrowLeft" FontSize="16" />
                 </Button>
-                <Panel Grid.Column="1" Width="30" Height="42" Margin="12,0,12,0" VerticalAlignment="Center" DataContext="{Binding OpenBookCard}" x:DataType="vm:BookCardViewModel">
-                    <Border CornerRadius="5" ClipToBounds="True" Background="{Binding Id, Converter={x:Static ui:CoverGradient.Instance}}" IsVisible="{Binding HasNoCover}">
-                        <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <Border CornerRadius="5" ClipToBounds="True" Background="{Binding Cover, Converter={x:Static ui:CoverImage.Instance}}" IsVisible="{Binding HasCover}" />
-                </Panel>
+                <ink:BookCover x:Name="ReaderCover" Grid.Column="1" Width="46" Margin="14,0" VerticalAlignment="Center" DataContext="{Binding OpenBookCard}" x:DataType="vm:BookCardViewModel"
+                               BookId="{Binding Id}" Title="{Binding Title}" Picture="{Binding Cover}" />
                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                     <TextBlock Classes="eyebrow" Text="{Binding ChapterPosition, Converter={x:Static ui:NovelText.Chapter}}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="BookTitleText" Text="{Binding BookTitle}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="BookTitleText" Text="{Binding BookTitle}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <StackPanel x:Name="ReaderTools" Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Button x:Name="NamesButton" Classes="chip" Click="Names_Click" ToolTip.Tip="Names of this novel, and names found in it" AutomationProperties.Name="Names">
+                    <Button x:Name="NamesButton" Classes="chip" Click="Names_Click" ToolTip.Tip="Tên riêng của truyện này, gồm cả tên tự tìm thấy" AutomationProperties.Name="Tên riêng">
                         <ic:SymbolIcon Symbol="People" FontSize="16" />
                     </Button>
                     <Button x:Name="ReportsButton" Classes="chip" Click="Reports_Click" IsVisible="{Binding Reports, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            ToolTip.Tip="Sentences marked as translated wrong" AutomationProperties.Name="Wrong translations">
+                            ToolTip.Tip="Các câu đã báo dịch sai" AutomationProperties.Name="Câu dịch sai">
                         <ic:SymbolIcon Symbol="Flag" FontSize="16" />
                     </Button>
-                    <Button Classes="chip" Click="Options_Click" ToolTip.Tip="Voice, speed, text size and what the page shows" AutomationProperties.Name="Reading options">
+                    <Button Classes="chip" Click="Options_Click" ToolTip.Tip="Giọng đọc, tốc độ, cỡ chữ và những gì trang hiện" AutomationProperties.Name="Tùy chọn đọc">
                         <ic:SymbolIcon Symbol="TextFont" FontSize="16" />
                     </Button>
-                    <Button x:Name="ReaderGear" Classes="chip" Click="Settings_Click" ToolTip.Tip="Novel Reader settings" AutomationProperties.Name="Novel Reader settings">
+                    <Button x:Name="ReaderGear" Classes="chip" Click="Settings_Click" ToolTip.Tip="Cài đặt Novel Reader" AutomationProperties.Name="Cài đặt Novel Reader">
                         <ic:SymbolIcon Symbol="Settings" FontSize="16" />
                     </Button>
                 </StackPanel>
             </Grid>
 
             <!-- The chapter: the one before, the list, the one after -->
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,14,0,0">
-                <Button Classes="chip" Command="{Binding PreviousChapterCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Previous chapter (←)"
-                        AutomationProperties.Name="Previous chapter">
+            <Grid x:Name="ReaderChapter" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="16,12,16,12">
+                <Button Classes="chip" Command="{Binding PreviousChapterCommand}" IsEnabled="{Binding CanGoBack}" ToolTip.Tip="Chương trước (←)"
+                        AutomationProperties.Name="Chương trước">
                     <ic:SymbolIcon Symbol="ChevronLeft" FontSize="16" />
                 </Button>
                 <Button x:Name="ChapterButton" Grid.Column="1" Classes="glass" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,0"
-                        Height="40" Click="Chapters_Click" ToolTip.Tip="All chapters" AutomationProperties.Name="Chapters">
+                        Height="40" Click="Chapters_Click" ToolTip.Tip="Mục lục" AutomationProperties.Name="Mục lục">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock x:Name="ChapterTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <ic:SymbolIcon Grid.Column="1" Symbol="TextBulletList" FontSize="16" Margin="8,0,0,0" Foreground="{DynamicResource HelmSecondaryText}" />
                     </Grid>
                 </Button>
-                <Button Grid.Column="2" Classes="chip" Command="{Binding NextChapterCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Next chapter (→)"
-                        AutomationProperties.Name="Next chapter">
+                <Button Grid.Column="2" Classes="chip" Command="{Binding NextChapterCommand}" IsEnabled="{Binding CanGoForward}" ToolTip.Tip="Chương sau (→)"
+                        AutomationProperties.Name="Chương sau">
                     <ic:SymbolIcon Symbol="ChevronRight" FontSize="16" />
                 </Button>
+                <!-- How far into the novel this chapter is -->
+                <ProgressBar Grid.Row="1" Grid.Column="1" Height="3" MinHeight="3" MinWidth="0" CornerRadius="1.5" Margin="10,5,10,0" Minimum="0" Maximum="1" Value="{Binding ChapterPart}"
+                             Foreground="{DynamicResource HelmEyebrow}" AutomationProperties.Name="Đã đọc đến đâu trong truyện" />
             </Grid>
 
             <ui:NovelNotices x:Name="ReaderNotices" Grid.Row="2" InReader="True" Margin="0,4,0,0" />
@@ -95,7 +101,7 @@
             <Grid x:Name="ReaderBody" Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
                 <ui:NovelTextView x:Name="Text" />
                 <!-- Wide screen: the names or the wrong translations beside the text (a sheet on a phone) -->
-                <Border x:Name="SidePanel" Grid.Column="1" Classes="glass" Width="360" Margin="14,0,0,0" Padding="16,14" IsVisible="False"
+                <Border x:Name="SidePanel" Grid.Column="1" Classes="glass" Background="{DynamicResource HelmSheetBackground}" Width="360" Margin="14,0,0,0" Padding="16,14" IsVisible="False"
                         core:Motion.EnterOnShow="True" />
             </Grid>
 

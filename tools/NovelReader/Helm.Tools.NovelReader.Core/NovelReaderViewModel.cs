@@ -227,7 +227,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         _dictionaries.Fetching += (_, f) => _ui.Post(() =>
         {
             if (!IsBusy) return;
-            BusyText = $"Downloading the dictionaries ({f.File})…";
+            BusyText = $"Đang tải từ điển ({f.File})…";
             BusyProgress = f.Fraction;
         });
         RefreshLibrary();
@@ -263,7 +263,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
 
     public ObservableCollection<DictionaryFile> DictionaryFiles { get; } = [];
 
-    public IReadOnlyList<string> ModeNames { get; } = ["VietPhrase", "Hán Việt", "中文", "Study (中文 · pinyin · Hán Việt)"];
+    public IReadOnlyList<string> ModeNames { get; } = ["VietPhrase", "Hán Việt", "中文", "Học (中文 · pinyin · Hán Việt)"];
 
     /// <summary>Each word shows its Chinese, pinyin and Hán Việt above the Vietnamese; reading aloud reads the Vietnamese only.</summary>
     public bool IsStudyMode => Mode == ConvertMode.Study;
@@ -274,12 +274,15 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     /// <summary>Asks the page to keep the paragraph being read in view, scrolling smoothly (while following).</summary>
     public event EventHandler<int>? FollowRequested;
 
-    public IReadOnlyList<string> SleepTimerNames { get; } = ["No sleep timer", "15 minutes", "30 minutes", "60 minutes", "End of chapter"];
+    public IReadOnlyList<string> SleepTimerNames { get; } = ["Không hẹn giờ", "15 phút", "30 phút", "60 phút", "Hết chương"];
 
     public bool IsBookOpen => OpenBookId is not null;
     public bool IsLibraryShown => OpenBookId is null;
     public bool HasBooks => Books.Count > 0;
     public bool HasNoBooks => Books.Count == 0;
+
+    /// <summary>The novel on top of the library: the one read last, or the newest while none was opened yet.</summary>
+    public BookCardViewModel? ContinueCard => Books.FirstOrDefault(b => b.IsStarted) ?? Books.FirstOrDefault();
     public bool HasMessage => Message is not null;
     public bool HasRemoteProgressOffer => RemoteProgressOffer is not null;
     public bool HasOfflineVietnameseVoice => _catalog.OfflineVietnamese is not null;
@@ -288,6 +291,12 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     public bool HasSleepTimer => SleepTimerLabel.Length > 0;
     public bool CanGoBack => ChapterIndex > 0;
     public bool CanGoForward => ChapterIndex >= 0 && ChapterIndex + 1 < Chapters.Count;
+
+    /// <summary>How far into the novel this chapter is, 0 to 1.</summary>
+    public double ChapterPart => ChapterIndex < 0 || Chapters.Count == 0 ? 0 : (ChapterIndex + 1.0) / Chapters.Count;
+
+    /// <summary>The chapter after this one ("" at the end of the novel).</summary>
+    public string NextChapterTitle => CanGoForward ? Chapters[ChapterIndex + 1].Title : "";
     public string ChapterPosition => ChapterIndex < 0 ? "" : $"{ChapterIndex + 1} / {Chapters.Count}";
     public string SpeechRateLabel => SpeechRate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "×";
     public bool HasSuggestions => Suggestions.Count > 0;
@@ -315,6 +324,8 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
         OnPropertyChanged(nameof(ChapterPosition));
+        OnPropertyChanged(nameof(ChapterPart));
+        OnPropertyChanged(nameof(NextChapterTitle));
     }
 
     partial void OnMessageChanged(string? value) => OnPropertyChanged(nameof(HasMessage));
@@ -345,12 +356,12 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         try
         {
             var progress = new Progress<(string File, double Fraction)>(p =>
-                DownloadStatus = p.File.Length > 0 ? $"Downloading {p.File} for study mode… {p.Fraction:P0}" : "Loading…");
-            Message = "Downloading pinyin for study mode (about 2 MB)…";
+                DownloadStatus = p.File.Length > 0 ? $"Đang tải {p.File} cho chế độ học… {p.Fraction:P0}" : "Đang nạp…");
+            Message = "Đang tải pinyin cho chế độ học (khoảng 2 MB)…";
             await _dictionaries.DownloadAsync(_settings.Current.PinyinSources(), progress, cts.Token);
             await _dictionaries.ReloadAsync();
             Message = null;
-            DownloadStatus = "Downloaded.";
+            DownloadStatus = "Đã tải xong.";
         }
         catch (OperationCanceledException)
         {
@@ -359,7 +370,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not download the pinyin");
-            Message = "Could not download the pinyin for study mode: " + ex.Message;
+            Message = "Không tải được pinyin cho chế độ học: " + ex.Message;
         }
         finally
         {
@@ -499,7 +510,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         RemoteProgressOffer = null;
         var version = ++_openVersion;
         IsBusy = true;
-        BusyText = _store.IsOnDevice(book) ? "Opening…" : "Downloading the novel…";
+        BusyText = _store.IsOnDevice(book) ? "Đang mở…" : "Đang tải truyện…";
         BusyProgress = 0;
         try
         {
@@ -508,7 +519,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             var chapters = await Task.Run(() => ChapterSplitter.Split(text));
             if (version != _openVersion) return;
             // The dictionaries may still be downloading (a new phone): that shows here, not as the novel.
-            BusyText = "Opening…";
+            BusyText = "Đang mở…";
             BusyProgress = 0;
             OpenBookId = id;
             BookTitle = book.Title;
@@ -536,25 +547,25 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         }
         catch (ToolBlobUnavailableException)
         {
-            Message = "This novel is not on this device yet. Turn on Helm Sync in General → Sync to download it.";
+            Message = "Truyện này chưa có trên máy. Bật Helm Sync trong General → Sync để tải về.";
         }
         catch (CryptographicException ex)
         {
             _logger.LogWarning(ex, "Novel {Id} is damaged", id);
-            Message = "This novel's file is damaged and cannot be opened. Add it again from the .txt file.";
+            Message = "File của truyện này bị hỏng, không mở được. Thêm lại từ file .txt.";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or TimeoutException or ToolSyncException)
         {
             // No connection, a timeout, the server said no: say so (a command that throws would close Helm on a phone).
             _logger.LogWarning(ex, "Could not download novel {Id}", id);
             Message = ex is TaskCanceledException or TimeoutException
-                ? "Downloading the novel took too long. Check the connection and open it again."
-                : "Could not download the novel: " + ex.Message + " Check the connection and open it again.";
+                ? "Tải truyện quá lâu. Kiểm tra mạng rồi mở lại."
+                : "Không tải được truyện: " + ex.Message + " Kiểm tra mạng rồi mở lại.";
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogWarning(ex, "Could not open novel {Id}", id);
-            Message = "Could not open the novel: " + ex.Message;
+            Message = "Không mở được truyện: " + ex.Message;
         }
         finally
         {
@@ -590,8 +601,8 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     private async Task DeleteBook(BookCardViewModel? card)
     {
         if (card is null) return;
-        var ok = await _dialogs.ConfirmAsync("Delete this novel?",
-            $"“{card.Title}”, its saved names and where you stopped reading are deleted on every device.", "Delete");
+        var ok = await _dialogs.ConfirmAsync("Xóa truyện này?",
+            $"“{card.Title}”, các tên riêng đã lưu và chỗ đang đọc sẽ bị xóa trên mọi máy.", "Xóa");
         if (!ok) return;
         if (card.Id == OpenBookId) ShowLibrary();
         _store.DeleteBook(card.Id);
@@ -614,7 +625,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or ToolBlobTooLargeException)
         {
-            Message = "Could not set the cover: " + ex.Message;
+            Message = "Không đặt được bìa: " + ex.Message;
         }
     }
 
@@ -996,8 +1007,8 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             FlushProgress();
         }
         else if (state == ReadAloudState.Paused) FlushProgress();
-        SleepTimerLabel = _reader.SleepAt is { } at ? "Stops at " + at.LocalDateTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
-            : _reader.SleepAtChapterEnd ? "Stops at the end of the chapter" : "";
+        SleepTimerLabel = _reader.SleepAt is { } at ? "Dừng lúc " + at.LocalDateTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : _reader.SleepAtChapterEnd ? "Dừng khi hết chương" : "";
     }
 
     private void OnMediaButton(MediaButton button)
@@ -1031,7 +1042,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     {
         PlayerParagraphMax = Math.Max(0, Paragraphs.Count - 1);
         PlayerParagraph = Math.Min(_currentParagraph, PlayerParagraphMax);
-        PlayerPosition = ChapterIndex < 0 ? "" : $"Paragraph {_currentParagraph + 1} / {Paragraphs.Count} · Chapter {ChapterIndex + 1} / {_chapters.Count}";
+        PlayerPosition = ChapterIndex < 0 ? "" : $"Đoạn {_currentParagraph + 1} / {Paragraphs.Count} · Chương {ChapterIndex + 1} / {_chapters.Count}";
     }
 
     private void ClearResumePoint()
@@ -1085,8 +1096,8 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         PlayerReady = _reader.ReadyThrough;
         var count = Paragraphs.Count;
         ReadyLabel = PlayerReady < 0 || count == 0 ? ""
-            : PlayerReady >= count - 1 ? "Chapter audio ready"
-            : $"Audio ready to paragraph {PlayerReady + 1} / {count}";
+            : PlayerReady >= count - 1 ? "Đã làm xong âm thanh của chương"
+            : $"Âm thanh có đến đoạn {PlayerReady + 1} / {count}";
     }
 
     // ---- The VieNeu voice ------------------------------------------------------------------------------------------
@@ -1149,7 +1160,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         await EnsureConverterAsync();
         if (_converter is not { } converter || _chapters.Count == 0 || OpenBookId != bookId) return;
         IsFindingNames = true;
-        SuggestionStatus = "Looking for names…";
+        SuggestionStatus = "Đang tìm tên riêng…";
         var foundBefore = _store.FoundNameCount(bookId);
         try
         {
@@ -1167,9 +1178,9 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             Suggestions.Clear();
             foreach (var f in maybe.Where(f => !ignored.Contains(f.Chinese) && _store.GetEntry(bookId, EntryKind.Name, f.Chinese) is null))
                 Suggestions.Add(new SuggestionRowViewModel(f.Chinese, f.Count, f.Vietnamese));
-            SuggestionStatus = (added == 0 ? "No new names found" : added == 1 ? "Added 1 name" : $"Added {added} names")
-                + (Suggestions.Count > 0 ? $"; {Suggestions.Count} more to check below." : ".");
-            if (automatic && added > 0) Message = $"Found {added} character names in this novel and added them (Names shows them; undo there).";
+            SuggestionStatus = (added == 0 ? "Không có tên riêng mới" : $"Đã thêm {added} tên riêng")
+                + (Suggestions.Count > 0 ? $"; còn {Suggestions.Count} tên cần xem ở dưới." : ".");
+            if (automatic && added > 0) Message = $"Đã tìm và thêm {added} tên nhân vật trong truyện này (xem hoặc bỏ trong Tên riêng).";
         }
         finally
         {
@@ -1184,8 +1195,8 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     private async Task UndoFoundNames()
     {
         if (OpenBookId is not { } id || _store.FoundNameCount(id) == 0) return;
-        var ok = await _dialogs.ConfirmAsync("Remove the names found automatically?",
-            $"The {_store.FoundNameCount(id)} names the scan added to this novel are removed on every device. Names you added or edited stay.", "Remove");
+        var ok = await _dialogs.ConfirmAsync("Bỏ các tên tự tìm?",
+            $"{_store.FoundNameCount(id)} tên do quét thêm vào truyện này sẽ bị bỏ trên mọi máy. Tên tự thêm hoặc đã sửa vẫn giữ.", "Bỏ");
         if (ok) _store.RemoveFoundNames(id);
     }
 
@@ -1225,11 +1236,11 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         try
         {
             TextFiles.WriteAllTextAtomic(path, ExportEntries(bookId, kind));
-            Message = $"Saved {Path.GetFileName(path)}.";
+            Message = $"Đã lưu {Path.GetFileName(path)}.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Message = "Could not export: " + ex.Message;
+            Message = "Không xuất được: " + ex.Message;
         }
     }
 
@@ -1239,12 +1250,12 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         try
         {
             var count = _store.ImportEntries(bookId, kind, TextFiles.ReadAllText(path));
-            Message = $"Added {count} {(kind == EntryKind.Name ? "names" : "meanings")}.";
+            Message = $"Đã thêm {count} {(kind == EntryKind.Name ? "tên riêng" : "nghĩa")}.";
             return count;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            Message = "Could not import: " + ex.Message;
+            Message = "Không nhập được: " + ex.Message;
             return 0;
         }
     }
@@ -1271,20 +1282,20 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         try
         {
             var progress = new Progress<(string File, double Fraction)>(p =>
-                DownloadStatus = p.File.Length > 0 ? $"Downloading {p.File}… {p.Fraction:P0}" : "Loading…");
+                DownloadStatus = p.File.Length > 0 ? $"Đang tải {p.File}… {p.Fraction:P0}" : "Đang nạp…");
             await _dictionaries.DownloadAsync(_settings.Current.DictionarySources, progress, cts.Token);
-            DownloadStatus = "Loading…";
+            DownloadStatus = "Đang nạp…";
             await _dictionaries.ReloadAsync();
-            DownloadStatus = "Downloaded.";
+            DownloadStatus = "Đã tải xong.";
         }
         catch (OperationCanceledException)
         {
-            DownloadStatus = "Download cancelled.";
+            DownloadStatus = "Đã hủy tải.";
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Could not download the dictionaries");
-            DownloadStatus = "Could not download: " + ex.Message;
+            DownloadStatus = "Không tải được: " + ex.Message;
         }
         finally
         {
@@ -1303,13 +1314,13 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         try
         {
             var skipped = await _dictionaries.ImportAsync(paths);
-            DownloadStatus = skipped.Count == 0 ? "Imported. Loading…" : $"Not dictionary files: {string.Join(", ", skipped)}";
+            DownloadStatus = skipped.Count == 0 ? "Đã nhập. Đang nạp…" : $"Không phải file từ điển: {string.Join(", ", skipped)}";
             await _dictionaries.ReloadAsync();
-            if (skipped.Count == 0) DownloadStatus = "Imported.";
+            if (skipped.Count == 0) DownloadStatus = "Đã nhập.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            DownloadStatus = "Could not import: " + ex.Message;
+            DownloadStatus = "Không nhập được: " + ex.Message;
         }
         RefreshDictionaryStatus();
     }
@@ -1366,7 +1377,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not load the dictionaries");
-            _ui.Post(() => Message = "Could not read the dictionaries: " + ex.Message);
+            _ui.Post(() => Message = "Không đọc được từ điển: " + ex.Message);
         }
     }
 
@@ -1380,7 +1391,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         }
         catch (Exception ex)
         {
-            Message = "Could not read the dictionaries: " + ex.Message;
+            Message = "Không đọc được từ điển: " + ex.Message;
             set = DictionarySet.Empty;
         }
         _converter = BuildConverter(set);
@@ -1435,6 +1446,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         var mode = Mode == ConvertMode.Chinese ? ConvertMode.Chinese : ConvertMode.VietPhrase;
         foreach (var item in Chapters)
             if (item.Index < _chapters.Count) item.Title = converter.ConvertLine(_chapters[item.Index].Title, mode).Text;
+        OnPropertyChanged(nameof(NextChapterTitle));
     }
 
     private void OnStoreChanged(NovelChangedEventArgs e)
@@ -1475,7 +1487,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         if (_store.Progress(id) is not { } p || p.Device == _device.DeviceName) return;
         var further = p.Chapter > ChapterIndex
             || (p.Chapter == ChapterIndex && (p.Paragraph > _currentParagraph + 1 || (p.Paragraph >= _currentParagraph && p.Paragraph > 0 && p.Sentence > _currentSentence + 2)));
-        RemoteProgressOffer = further ? $"Continue from chapter {p.Chapter + 1}, paragraph {p.Paragraph + 1} (read on {p.Device})" : null;
+        RemoteProgressOffer = further ? $"Đọc tiếp từ chương {p.Chapter + 1}, đoạn {p.Paragraph + 1} (đã đọc trên {p.Device})" : null;
     }
 
     private void QueueLibraryRefresh()
@@ -1509,15 +1521,19 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
             if (!card.IsRenaming) card.Title = book.Title;
             var progress = _store.Progress(id);
             card.Subtitle = progress is { } p
-                ? $"Chapter {p.Chapter + 1} / {book.ChapterCount}{(p.ParagraphCount > 0 ? $" · paragraph {p.Paragraph + 1} / {p.ParagraphCount}" : "")} · read {NovelFormat.Ago(p.UpdatedAt, now)}{(p.Device.Length > 0 ? " on " + p.Device : "")}"
-                : $"{book.ChapterCount} chapters · added {NovelFormat.Ago(book.AddedAt, now)}";
-            var where = _store.IsUploading(book) ? "Waiting to upload" : _store.IsOnDevice(book) ? "" : "In the cloud";
+                ? $"Chương {p.Chapter + 1} / {book.ChapterCount}{(p.ParagraphCount > 0 ? $" · đoạn {p.Paragraph + 1} / {p.ParagraphCount}" : "")} · đọc {NovelFormat.Ago(p.UpdatedAt, now)}{(p.Device.Length > 0 ? " trên " + p.Device : "")}"
+                : $"{book.ChapterCount} chương · thêm {NovelFormat.Ago(book.AddedAt, now)}";
+            card.Place = progress is { } at ? $"Chương {at.Chapter + 1} / {book.ChapterCount}" : $"{book.ChapterCount} chương";
+            card.When = progress is { } last ? "đọc " + NovelFormat.Ago(last.UpdatedAt, now) : "thêm " + NovelFormat.Ago(book.AddedAt, now);
+            card.ReadPart = progress is { } read ? CoverArt.ReadPart(read.Chapter, read.Paragraph, read.ParagraphCount, book.ChapterCount) : null;
+            card.NewChapters = book.SourceUrl is null ? 0 : book.SourceNewChapters;
+            var where = _store.IsUploading(book) ? "Chờ tải lên" : _store.IsOnDevice(book) ? "" : "Trên mây";
             // A download from the web that stopped: what came is here, the rest comes with Continue (the globe button).
             var unfinished = !book.DownloadUnfinished ? ""
-                : book.MissingChapters > 0 ? $"Download not finished · {book.MissingChapters} chapters still to get" : "Download not finished";
+                : book.MissingChapters > 0 ? $"Chưa tải xong · còn thiếu {book.MissingChapters} chương" : "Chưa tải xong";
             card.Status = string.Join(" · ", new[] { unfinished, where }.Where(s => s.Length > 0));
             var names = _store.EntryCount(id);
-            card.Names = names == 0 ? "" : names == 1 ? "1 saved name" : $"{names} saved names";
+            card.Names = names == 0 ? "" : $"{names} tên riêng";
             card.IsOpen = id == OpenBookId;
             card.HasSource = book.SourceUrl is not null;
             card.AutoCheck = book.AutoCheck;
@@ -1528,6 +1544,7 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         }
         OnPropertyChanged(nameof(HasBooks));
         OnPropertyChanged(nameof(HasNoBooks));
+        OnPropertyChanged(nameof(ContinueCard));
     }
 
     private void OnDictionariesChanged()
@@ -1543,10 +1560,10 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         NeedsDictionaries = !_dictionaries.HasFiles;
         var set = _dictionaries.Current;
         DictionaryStatus = NeedsDictionaries
-            ? "No dictionaries on this device yet. Download them or import QuickTranslator files (ChinesePhienAmWords, VietPhrase, Names…)."
+            ? "Máy này chưa có từ điển. Tải về hoặc nhập file QuickTranslator (ChinesePhienAmWords, VietPhrase, Names…)."
             : _dictionaries.IsLoaded
-                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{set.VietPhrase.Count:N0} phrases, {set.Names.Count:N0} names, {set.HanViet.Count:N0} Hán Việt readings, {set.LuatNhan.Count:N0} LuatNhan rules{(set.Pinyin.Count > 0 ? $", {set.Pinyin.Count:N0} pinyin readings" : "")}.")
-                : $"{DictionaryFiles.Count} files; loaded when you open a novel.";
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{set.VietPhrase.Count:N0} cụm từ, {set.Names.Count:N0} tên riêng, {set.HanViet.Count:N0} âm Hán Việt, {set.LuatNhan.Count:N0} luật nhân{(set.Pinyin.Count > 0 ? $", {set.Pinyin.Count:N0} âm pinyin" : "")}.")
+                : $"{DictionaryFiles.Count} file; nạp khi mở truyện.";
     }
 
     private static string FormatSources(IReadOnlyDictionary<string, string> sources) =>

@@ -79,9 +79,9 @@ public sealed class NovelReaderPlaybackService : Service
 
         if (GetSystemService(NotificationService) is NotificationManager manager)
         {
-            manager.CreateNotificationChannel(new NotificationChannel(ChannelId, "Reading aloud", NotificationImportance.Low)
+            manager.CreateNotificationChannel(new NotificationChannel(ChannelId, "Nghe đọc", NotificationImportance.Low)
             {
-                Description = "The novel being read aloud, with play, pause and skip.",
+                Description = "Truyện đang nghe, kèm nút nghe, tạm dừng và chuyển đoạn.",
             });
         }
 
@@ -242,10 +242,10 @@ public sealed class NovelReaderPlaybackService : Service
             .SetOngoing(!now.IsPaused)!
             // Swiping away a paused notification stops reading.
             .SetDeleteIntent(ServiceIntent(ActionStop, 4))!
-            .AddAction(Action("novel_previous", "Previous paragraph", ActionPrevious, 1))!
-            .AddAction(now.IsPaused ? Action("novel_play", "Read aloud", ActionPlayPause, 2) : Action("novel_pause", "Pause", ActionPlayPause, 2))!
-            .AddAction(Action("novel_next", "Next paragraph", ActionNext, 3))!
-            .AddAction(Action("novel_stop", "Stop", ActionStop, 4))!
+            .AddAction(Action("novel_previous", "Đoạn trước", ActionPrevious, 1))!
+            .AddAction(now.IsPaused ? Action("novel_play", "Nghe đọc", ActionPlayPause, 2) : Action("novel_pause", "Tạm dừng", ActionPlayPause, 2))!
+            .AddAction(Action("novel_next", "Đoạn sau", ActionNext, 3))!
+            .AddAction(Action("novel_stop", "Dừng", ActionStop, 4))!
             .SetStyle(new Notification.MediaStyle().SetMediaSession(_session?.SessionToken)!.SetShowActionsInCompactView(0, 1, 2))!;
         if (Artwork(now) is { } artwork) builder.SetLargeIcon(artwork);
         if (OpenHelmIntent() is { } open) builder.SetContentIntent(open);
@@ -267,7 +267,7 @@ public sealed class NovelReaderPlaybackService : Service
                 | PlaybackState.ActionSkipToNext | PlaybackState.ActionSkipToPrevious | PlaybackState.ActionStop)!
             .SetState(now.IsPaused ? PlaybackStateCode.Paused : PlaybackStateCode.Playing, PlaybackState.PlaybackPositionUnknown, now.IsPaused ? 0 : 1)!
             // Android 13+ draws the media controls from the session: the stop button is a custom action there.
-            .AddCustomAction(new PlaybackState.CustomAction.Builder(CustomStop, "Stop", R.Drawable(this, "novel_stop")).Build())!;
+            .AddCustomAction(new PlaybackState.CustomAction.Builder(CustomStop, "Dừng", R.Drawable(this, "novel_stop")).Build())!;
         session.SetPlaybackState(state.Build());
         if (!session.Active) session.Active = true;
     }

@@ -13,30 +13,30 @@
             </StackPanel>
             <TextBlock x:Name="State" TextWrapping="Wrap" />
             <Grid x:Name="Buttons" ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button x:Name="OnButton" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Turn on Novel Lens" />
-                <Button x:Name="OffButton" Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Turn off Novel Lens" />
+                <Button x:Name="OnButton" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Bật Novel Lens" />
+                <Button x:Name="OffButton" Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Tắt Novel Lens" />
             </Grid>
             <StackPanel x:Name="Options" Spacing="12">
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="eyebrow" Text="NAMES FROM" />
-                    <ComboBox x:Name="BookBox" Classes="glass" HorizontalAlignment="Stretch" AutomationProperties.Name="Names from" />
+                    <TextBlock Classes="eyebrow" Text="DÙNG TÊN RIÊNG CỦA" />
+                    <ComboBox x:Name="BookBox" Classes="glass" HorizontalAlignment="Stretch" AutomationProperties.Name="Dùng tên riêng của" />
                     <TextBlock Classes="secondary" TextWrapping="Wrap"
-                               Text="The names you fixed for this novel are used on the lens's pages too, with the names for every novel. Tap a word on the lens to save a name or a meaning." />
+                               Text="Trang đọc qua Lens cũng dùng tên riêng đã sửa cho truyện này, cùng tên chung cho mọi truyện. Chạm vào từ trên Lens để lưu tên riêng hoặc nghĩa." />
                 </StackPanel>
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="A novel you read only in Fanqie: give it a novel here, by its title, to keep its names (it has no text in Novel Reader)." />
+                    <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Truyện chỉ đọc trong Fanqie: tạo một truyện theo tên ở đây để giữ tên riêng (không có nội dung trong Novel Reader)." />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox x:Name="NewTitle" Classes="glass" PlaceholderText="The novel's title" AutomationProperties.Name="New novel for names" />
-                        <Button x:Name="CreateButton" Grid.Column="1" Classes="ghost" Content="Create" />
+                        <TextBox x:Name="NewTitle" Classes="glass" PlaceholderText="Tên truyện" AutomationProperties.Name="Truyện mới để giữ tên riêng" />
+                        <Button x:Name="CreateButton" Grid.Column="1" Classes="ghost" Content="Tạo" />
                     </Grid>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Where Next taps" />
+                        <TextBlock Text="Nút Next chạm vào đâu" />
                         <TextBlock x:Name="TapLabel" Grid.Column="1" Classes="secondary" />
                     </Grid>
-                    <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="From the left edge (Back taps the same distance from the right)." />
-                    <Slider x:Name="TapSlider" Minimum="0.6" Maximum="0.98" SmallChange="0.02" TickFrequency="0.02" IsSnapToTickEnabled="True" AutomationProperties.Name="Where Next taps" />
+                    <TextBlock Classes="secondary" FontSize="12" TextWrapping="Wrap" Text="Tính từ mép trái (nút Back chạm cách mép phải chừng đó)." />
+                    <Slider x:Name="TapSlider" Minimum="0.6" Maximum="0.98" SmallChange="0.02" TickFrequency="0.02" IsSnapToTickEnabled="True" AutomationProperties.Name="Nút Next chạm vào đâu" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>

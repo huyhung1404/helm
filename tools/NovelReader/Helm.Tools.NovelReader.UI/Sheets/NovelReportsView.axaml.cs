@@ -29,6 +29,6 @@ public partial class NovelReportsView : UserControl
     {
         if (_reports is null || _host is null) return;
         var name = $"Translation reports {DateTime.Now:yyyy-MM-dd}.md";
-        if (await _host.PickSaveFileAsync("Save the reports of wrong translations", name, ".md") is { } path) _reports.ExportTo(path);
+        if (await _host.PickSaveFileAsync("Lưu các báo cáo dịch sai", name, ".md") is { } path) _reports.ExportTo(path);
     }
 }

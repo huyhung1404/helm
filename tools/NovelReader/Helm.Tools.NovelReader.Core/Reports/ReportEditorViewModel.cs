@@ -43,7 +43,7 @@ public sealed partial class ReportEditorViewModel : ObservableObject
 
     public bool IsNew => _editingId is null;
 
-    public string Title => IsNew ? "Report a wrong translation" : "Edit the report";
+    public string Title => IsNew ? "Báo dịch sai" : "Sửa báo cáo";
 
     public bool HasError => Error is not null;
 
@@ -145,7 +145,7 @@ public sealed partial class ReportEditorViewModel : ObservableObject
         var note = Note.Trim();
         if (correct.Length == 0 && note.Length == 0 && !HasSuggestion)
         {
-            Error = "Write the right translation, or a note on what is wrong.";
+            Error = "Viết bản dịch đúng, hoặc ghi chú sai ở đâu.";
             return;
         }
         try
@@ -188,7 +188,7 @@ public sealed partial class ReportEditorViewModel : ObservableObject
     {
         Suggestion = report?.Suggestion ?? "";
         SuggestionNote = report?.SuggestionNote ?? "";
-        ErrorKind = report?.ErrorKind ?? "";
+        ErrorKind = ErrorKinds.Label(report?.ErrorKind ?? "");
     }
 
     private ReportCapture.Range Span() =>

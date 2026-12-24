@@ -12,7 +12,7 @@ public partial class NovelOptionsSheet : UserControl
     {
         DataContext = viewModel;
         InitializeComponent();
-        SizeHint.Text = hasPointer ? "Also Ctrl + the mouse wheel, Ctrl + = and Ctrl + −." : "Also two fingers on the text.";
+        SizeHint.Text = hasPointer ? "Hoặc Ctrl + lăn chuột, Ctrl + = và Ctrl + −." : "Hoặc chụm hai ngón trên chữ.";
         CloseButton.Click += (_, _) => close();
         DoneButton.Click += (_, _) => close();
         SettingsButton.Click += (_, _) => settings();

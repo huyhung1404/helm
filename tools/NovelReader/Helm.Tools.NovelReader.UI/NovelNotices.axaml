@@ -11,8 +11,8 @@
     <StackPanel Spacing="10">
         <Border x:Name="OffBar" Classes="glass" IsVisible="False">
             <StackPanel>
-                <TextBlock Text="Novel Reader is turned off" Classes="head" />
-                <TextBlock Text="Your novels and names are kept. Turn Novel Reader on in its settings (the gear) to read." Classes="muted" TextWrapping="Wrap" />
+                <TextBlock Text="Novel Reader đang tắt" Classes="head" />
+                <TextBlock Text="Truyện và tên riêng vẫn còn. Bật Novel Reader trong cài đặt (nút bánh răng) để đọc." Classes="muted" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
@@ -21,7 +21,7 @@
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Classes="flat" Width="36" Height="36" Padding="0" Margin="8,0,0,0" Command="{Binding DismissMessageCommand}"
-                        ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss">
+                        ToolTip.Tip="Bỏ qua" AutomationProperties.Name="Bỏ qua">
                     <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
                 </Button>
             </Grid>
@@ -35,8 +35,8 @@
                     <TextBlock Grid.Column="1" Text="{Binding RemoteProgressOffer}" TextWrapping="Wrap" />
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Continue there" Command="{Binding AcceptRemoteProgressCommand}" />
-                    <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Stay here"
+                    <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Đọc tiếp ở đó" Command="{Binding AcceptRemoteProgressCommand}" />
+                    <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Ở lại đây"
                             Command="{Binding DismissRemoteProgressCommand}" />
                 </Grid>
             </StackPanel>
@@ -52,16 +52,16 @@
         <Border x:Name="DictionaryCard" Classes="glass" IsVisible="False" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
             <StackPanel Spacing="12">
                 <StackPanel Spacing="4">
-                    <TextBlock Classes="eyebrow" Text="FIRST, THE DICTIONARIES" />
-                    <TextBlock Text="Novel Reader converts with the QuickTranslator dictionaries" Classes="head" TextWrapping="Wrap" />
+                    <TextBlock Classes="eyebrow" Text="TRƯỚC HẾT LÀ TỪ ĐIỂN" />
+                    <TextBlock Text="Novel Reader dịch bằng bộ từ điển QuickTranslator" Classes="head" TextWrapping="Wrap" />
                     <TextBlock x:Name="DictionaryHint" Classes="muted" TextWrapping="Wrap"
-                               Text="Download them once (about 30 MB); they sync to your other devices, and dictionaries added on another device arrive here too." />
+                               Text="Chỉ tải một lần (khoảng 30 MB), rồi tự đồng bộ sang máy khác; từ điển thêm ở máy khác cũng về đây." />
                 </StackPanel>
                 <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding DownloadDictionariesCommand}"
-                        IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="Download dictionaries">
+                        IsEnabled="{Binding !IsDownloading}" AutomationProperties.Name="Tải từ điển">
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                         <ic:SymbolIcon Symbol="ArrowDownload" FontSize="16" Foreground="{DynamicResource HelmPillForeground}" />
-                        <TextBlock Text="Download dictionaries" Foreground="{DynamicResource HelmPillForeground}" />
+                        <TextBlock Text="Tải từ điển" Foreground="{DynamicResource HelmPillForeground}" />
                     </StackPanel>
                 </Button>
                 <TextBlock Text="{Binding DownloadStatus}" Classes="muted" TextWrapping="Wrap"
@@ -72,7 +72,7 @@
             <Grid ColumnDefinitions="Auto,*">
                 <ic:SymbolIcon Symbol="Warning" FontSize="16" Margin="0,0,10,0" Foreground="{DynamicResource HelmDanger}" VerticalAlignment="Top" />
                 <TextBlock Grid.Column="1" Classes="muted" TextWrapping="Wrap"
-                           Text="No dictionaries yet: the text is shown in Chinese. Download them in the library or in the settings." />
+                           Text="Chưa có từ điển nên chữ còn là tiếng Trung. Tải từ điển ở tủ sách hoặc trong cài đặt." />
             </Grid>
         </Border>
     </StackPanel>

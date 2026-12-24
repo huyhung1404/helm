@@ -57,12 +57,12 @@ public partial class NovelNamesView : UserControl
     private async void Export_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel?.OpenBookId is not { } id || _host is null) return;
-        if (await _host.PickSaveFileAsync("Export this novel's names", "Names.txt", ".txt") is { } path) _viewModel.ExportEntriesTo(id, EntryKind.Name, path);
+        if (await _host.PickSaveFileAsync("Xuất tên riêng của truyện này", "Names.txt", ".txt") is { } path) _viewModel.ExportEntriesTo(id, EntryKind.Name, path);
     }
 
     private async void Import_Click(object? sender, RoutedEventArgs e)
     {
         if (_viewModel?.OpenBookId is not { } id || _host is null) return;
-        if (await _host.PickTextFileAsync("Import names into this novel") is { } path) _viewModel.ImportEntries(id, EntryKind.Name, path);
+        if (await _host.PickTextFileAsync("Nhập tên riêng vào truyện này") is { } path) _viewModel.ImportEntries(id, EntryKind.Name, path);
     }
 }

@@ -51,8 +51,8 @@ public sealed partial class VieNeuVoiceViewModel : ObservableObject
     [RelayCommand]
     private async Task Remove()
     {
-        if (!await _dialogs.ConfirmAsync("Remove the VieNeu voice?",
-                $"The voice ({Size}) is removed from this device. Reading aloud uses another voice until it is downloaded again.", "Remove"))
+        if (!await _dialogs.ConfirmAsync("Gỡ giọng VieNeu?",
+                $"Gỡ giọng ({Size}) khỏi máy này. Nghe đọc sẽ dùng giọng khác cho đến khi tải lại.", "Gỡ"))
             return;
         _installer.Remove();
     }
@@ -65,11 +65,11 @@ public sealed partial class VieNeuVoiceViewModel : ObservableObject
         Progress = total == 0 ? 0 : (double)_installer.Downloaded / total;
         Status = _installer.State switch
         {
-            PinnedDownloadState.Installed => $"On this device ({Size}). It reads offline; nothing leaves the device.",
-            PinnedDownloadState.Downloading => $"Downloading… {Progress:P0} ({Megabytes(_installer.Downloaded)} of {Size})",
-            PinnedDownloadState.Failed => $"The download stopped: {_installer.Error} Press Download to go on from where it stopped.",
-            _ when _installer.Downloaded > 0 => $"Partly downloaded ({Megabytes(_installer.Downloaded)} of {Size}). Press Download to go on.",
-            _ => $"Not on this device. Download it once ({Size}); then it reads offline.",
+            PinnedDownloadState.Installed => $"Đã có trên máy ({Size}). Đọc không cần mạng, không gửi gì ra ngoài.",
+            PinnedDownloadState.Downloading => $"Đang tải… {Progress:P0} ({Megabytes(_installer.Downloaded)} / {Size})",
+            PinnedDownloadState.Failed => $"Tải bị dừng: {_installer.Error} Bấm Tải về để tải tiếp từ chỗ dừng.",
+            _ when _installer.Downloaded > 0 => $"Mới tải một phần ({Megabytes(_installer.Downloaded)} / {Size}). Bấm Tải về để tiếp tục.",
+            _ => $"Chưa có trên máy. Tải một lần ({Size}), sau đó đọc không cần mạng.",
         };
         OnPropertyChanged(nameof(CanDownload));
     }

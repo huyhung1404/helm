@@ -54,7 +54,7 @@ public partial class NovelChaptersSheet : UserControl
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _viewModel.Message = "Could not open the chapter: " + ex.Message;
+            _viewModel.Message = "Không mở được chương: " + ex.Message;
         }
     }
 }

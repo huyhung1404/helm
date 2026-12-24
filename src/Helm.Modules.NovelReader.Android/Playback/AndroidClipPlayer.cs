@@ -41,7 +41,7 @@ public sealed class AndroidClipPlayer(ILogger<AndroidClipPlayer> logger) : IClip
             // A player in a bad state: a new one next time.
             logger.LogWarning(ex, "Could not play a word");
             Release();
-            throw new InvalidOperationException("The sound could not be played.", ex);
+            throw new InvalidOperationException("Không phát được âm thanh.", ex);
         }
         using (ct.Register(() => Stop(done)))
         {
@@ -79,7 +79,7 @@ public sealed class AndroidClipPlayer(ILogger<AndroidClipPlayer> logger) : IClip
         player.Error += (_, e) =>
         {
             e.Handled = true;
-            _playing?.TrySetException(new InvalidOperationException($"The sound could not be played ({e.What})."));
+            _playing?.TrySetException(new InvalidOperationException($"Không phát được âm thanh ({e.What})."));
             Release();
         };
         return player;

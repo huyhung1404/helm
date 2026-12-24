@@ -125,7 +125,7 @@ internal sealed class AndroidNovelPlatform(AndroidTtsEngine voices, ILogger<Andr
         var folder = Path.Combine(Context.CacheDir!.AbsolutePath, folderName);
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, name);
-        await using (var from = resolver.OpenInputStream(uri) ?? throw new IOException("The file cannot be read."))
+        await using (var from = resolver.OpenInputStream(uri) ?? throw new IOException("Không đọc được file."))
         await using (var to = File.Create(path))
             await from.CopyToAsync(to, ct).ConfigureAwait(false);
         return path;

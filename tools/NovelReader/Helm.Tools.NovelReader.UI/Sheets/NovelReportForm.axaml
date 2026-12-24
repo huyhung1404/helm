@@ -10,10 +10,10 @@
     <StackPanel Spacing="12">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
-                <TextBlock Classes="eyebrow" Text="WRONG TRANSLATION" />
+                <TextBlock Classes="eyebrow" Text="DỊCH SAI" />
                 <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
             </StackPanel>
-            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Close without saving (Esc)" AutomationProperties.Name="Close">
+            <Button x:Name="CloseButton" Grid.Column="1" Classes="chip" VerticalAlignment="Top" ToolTip.Tip="Đóng, không lưu (Esc)" AutomationProperties.Name="Đóng">
                 <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
             </Button>
         </Grid>
@@ -21,61 +21,61 @@
         <Border Classes="glass">
             <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBlock Classes="eyebrow" Text="THE SENTENCE" VerticalAlignment="Center" />
+                    <TextBlock Classes="eyebrow" Text="CÂU GỐC" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                        <Button Classes="chip" Height="32" Command="{Binding AddBeforeCommand}" IsEnabled="{Binding CanAddBefore}" ToolTip.Tip="Add the sentence before"
-                                AutomationProperties.Name="Add the sentence before">
+                        <Button Classes="chip" Height="32" Command="{Binding AddBeforeCommand}" IsEnabled="{Binding CanAddBefore}" ToolTip.Tip="Thêm câu phía trước"
+                                AutomationProperties.Name="Thêm câu phía trước">
                             <StackPanel Orientation="Horizontal" Spacing="2"><ic:SymbolIcon Symbol="ArrowLeft" FontSize="12" /><TextBlock Text="+1" FontSize="12" /></StackPanel>
                         </Button>
-                        <Button Classes="chip" Height="32" Command="{Binding DropCommand}" IsEnabled="{Binding CanDrop}" ToolTip.Tip="One sentence less"
-                                AutomationProperties.Name="One sentence less">
+                        <Button Classes="chip" Height="32" Command="{Binding DropCommand}" IsEnabled="{Binding CanDrop}" ToolTip.Tip="Bớt một câu"
+                                AutomationProperties.Name="Bớt một câu">
                             <TextBlock Text="−1" FontSize="12" />
                         </Button>
-                        <Button Classes="chip" Height="32" Command="{Binding AddAfterCommand}" IsEnabled="{Binding CanAddAfter}" ToolTip.Tip="Add the sentence after"
-                                AutomationProperties.Name="Add the sentence after">
+                        <Button Classes="chip" Height="32" Command="{Binding AddAfterCommand}" IsEnabled="{Binding CanAddAfter}" ToolTip.Tip="Thêm câu phía sau"
+                                AutomationProperties.Name="Thêm câu phía sau">
                             <StackPanel Orientation="Horizontal" Spacing="2"><TextBlock Text="+1" FontSize="12" /><ic:SymbolIcon Symbol="ArrowRight" FontSize="12" /></StackPanel>
                         </Button>
                     </StackPanel>
                 </Grid>
                 <SelectableTextBlock Text="{Binding Chinese}" FontSize="18" TextWrapping="Wrap" />
-                <TextBlock Classes="eyebrow" Text="HELM SHOWS" Margin="0,4,0,0" />
+                <TextBlock Classes="eyebrow" Text="HELM ĐANG DỊCH" Margin="0,4,0,0" />
                 <SelectableTextBlock Text="{Binding Helm}" TextWrapping="Wrap" Foreground="{DynamicResource HelmSecondaryText}" />
             </StackPanel>
         </Border>
 
         <StackPanel Spacing="6">
-            <TextBlock Classes="eyebrow" Text="THE RIGHT TRANSLATION" />
-            <TextBox x:Name="CorrectBox" Classes="glass" Text="{Binding Correct}" TextWrapping="Wrap" MinHeight="64" AutomationProperties.Name="The right translation" />
+            <TextBlock Classes="eyebrow" Text="BẢN DỊCH ĐÚNG" />
+            <TextBox x:Name="CorrectBox" Classes="glass" Text="{Binding Correct}" TextWrapping="Wrap" MinHeight="64" AutomationProperties.Name="Bản dịch đúng" />
         </StackPanel>
         <StackPanel Spacing="6">
-            <TextBlock Classes="eyebrow" Text="NOTE (OPTIONAL): WHAT IS WRONG" />
-            <TextBox Classes="glass" Text="{Binding Note}" TextWrapping="Wrap" PlaceholderText="道 means nói here · the 的 phrase is reversed…" AutomationProperties.Name="Note" />
+            <TextBlock Classes="eyebrow" Text="GHI CHÚ (KHÔNG BẮT BUỘC): SAI Ở ĐÂU" />
+            <TextBox Classes="glass" Text="{Binding Note}" TextWrapping="Wrap" PlaceholderText="道 ở đây là “nói” · cụm 的 bị đảo…" AutomationProperties.Name="Ghi chú" />
         </StackPanel>
 
         <!-- An AI agent's suggestion: shown when it arrives, put in the box with Use it -->
         <Border Classes="glass" IsVisible="{Binding HasSuggestion}" BorderBrush="{DynamicResource HelmGlassStrokeStrong}">
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Spacing="3">
-                    <TextBlock Text="✦ AI suggests" Foreground="{DynamicResource HelmEyebrow}" FontSize="12" />
+                    <TextBlock Text="✦ AI gợi ý" Foreground="{DynamicResource HelmEyebrow}" FontSize="12" />
                     <SelectableTextBlock Text="{Binding Suggestion}" TextWrapping="Wrap" />
                     <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap">
                         <Run Text="{Binding SuggestionNote}" /><Run Text=" · " /><Run Text="{Binding ErrorKind}" />
                     </TextBlock>
                 </StackPanel>
-                <Button Grid.Column="1" Classes="ghost" Height="36" Margin="10,0,0,0" VerticalAlignment="Top" Content="Use it" Command="{Binding UseSuggestionCommand}"
-                        ToolTip.Tip="Put the suggestion in the box for the right translation" />
+                <Button Grid.Column="1" Classes="ghost" Height="36" Margin="10,0,0,0" VerticalAlignment="Top" Content="Dùng" Command="{Binding UseSuggestionCommand}"
+                        ToolTip.Tip="Đưa gợi ý vào ô bản dịch đúng" />
             </Grid>
         </Border>
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource HelmDanger}" TextWrapping="Wrap" IsVisible="{Binding HasError}" />
 
         <Grid x:Name="Footer" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button x:Name="CancelButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel"
-                    Command="{Binding CloseCommand}" ToolTip.Tip="Close without saving (Esc)" />
+            <Button x:Name="CancelButton" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Hủy"
+                    Command="{Binding CloseCommand}" ToolTip.Tip="Đóng, không lưu (Esc)" />
             <Button x:Name="SaveButton" Grid.Column="1" Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SaveCommand}"
-                    ToolTip.Tip="Save the report (Ctrl+Enter)">
+                    ToolTip.Tip="Lưu báo cáo (Ctrl+Enter)">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <ic:SymbolIcon Symbol="Flag" FontSize="15" Foreground="{DynamicResource HelmPillForeground}" />
-                    <TextBlock Text="Save report" Foreground="{DynamicResource HelmPillForeground}" />
+                    <TextBlock Text="Lưu báo cáo" Foreground="{DynamicResource HelmPillForeground}" />
                 </StackPanel>
             </Button>
         </Grid>

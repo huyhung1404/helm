@@ -110,7 +110,7 @@ public sealed class NovelServices
 
     /// <exception cref="InvalidOperationException">The tool has not started yet.</exception>
     public T Get<T>() where T : notnull =>
-        (Provider ?? throw new InvalidOperationException("Novel Reader is still starting: try again in a moment.")).GetRequiredService<T>();
+        (Provider ?? throw new InvalidOperationException("Novel Reader đang khởi động: lát nữa thử lại.")).GetRequiredService<T>();
 
     /// <summary>The service, or null when the tool has none (the connector has no dictionaries) or has not started.</summary>
     public T? Find<T>() where T : class => Provider?.GetService<T>();

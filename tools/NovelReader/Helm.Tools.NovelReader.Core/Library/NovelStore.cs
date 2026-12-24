@@ -185,14 +185,14 @@ public sealed class NovelStore
     /// <exception cref="ToolBlobTooLargeException">A part is larger than the sync server accepts.</exception>
     public async Task ReplaceBookTextAsync(string id, IReadOnlyList<TextPart> parts, IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        var before = _books.Get(id) ?? throw new InvalidOperationException("This novel is no longer in the library.");
+        var before = _books.Get(id) ?? throw new InvalidOperationException("Truyện này không còn trong tủ sách.");
         var stored = await StorePartsAsync(parts, before.Parts, progress, ct).ConfigureAwait(false);
         var kept = before.Parts.Select(p => p.Blob.Id).ToHashSet(StringComparer.Ordinal);
         // Read again: the record may have changed (a rename, a check) while the text was stored.
         if (_books.Get(id) is not { } book)
         {
             foreach (var part in stored.Where(p => !kept.Contains(p.Blob.Id))) _blobs.Discard(part.Blob.Id);
-            throw new InvalidOperationException("This novel is no longer in the library.");
+            throw new InvalidOperationException("Truyện này không còn trong tủ sách.");
         }
         _books.Upsert(id, book with
         {
@@ -309,7 +309,7 @@ public sealed class NovelStore
     /// <exception cref="System.Security.Cryptography.CryptographicException">The stored text is damaged.</exception>
     public async Task<string> ReadBookTextAsync(string id, IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        var book = _books.Get(id) ?? throw new InvalidOperationException("This novel is no longer in the library.");
+        var book = _books.Get(id) ?? throw new InvalidOperationException("Truyện này không còn trong tủ sách.");
         var blobs = Blobs(book).ToList();
         if (blobs.Count == 0) return "";
         var total = Math.Max(1, blobs.Sum(b => b.Size));
@@ -419,7 +419,7 @@ public sealed class NovelStore
     public void SaveEntry(string? bookId, EntryKind kind, string chinese, string vietnamese)
     {
         chinese = ChineseText.NormalizeKey(chinese);
-        if (chinese.Length == 0) throw new ArgumentException("There is no Chinese text to save.", nameof(chinese));
+        if (chinese.Length == 0) throw new ArgumentException("Không có chữ Trung để lưu.", nameof(chinese));
         var other = kind == EntryKind.Name ? EntryKind.Phrase : EntryKind.Name;
         _entries.Delete(EntryIds.For(bookId, other, chinese));
         _entries.Upsert(EntryIds.For(bookId, kind, chinese), new NovelEntry
@@ -572,7 +572,7 @@ public sealed class NovelStore
     {
         title = title.Trim();
         if (title.Length == 0) title = Path.GetFileNameWithoutExtension(fileName).Trim();
-        if (title.Length == 0) title = "Untitled";
+        if (title.Length == 0) title = "Chưa có tên";
         return title.Length > NovelBook.MaxTitleLength ? title[..NovelBook.MaxTitleLength] : title;
     }
 }
