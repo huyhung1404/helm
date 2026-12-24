@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.115.0] - 2026-12-24
 
 ### Changed
 - Novel Reader on Android has the new look its PC package got in 0.1.2: an ink-wash page, the novels on a 3D bookshelf,
