@@ -247,14 +247,14 @@ public sealed class PortScene : Control
             var bob = 1.6 * Math.Sin(_time * 1.7 + i * 1.9) * size;
             var at = new Point(X(_ways.GetValueOrDefault(item.Key)), start + gap2 * i + bob);
             Ship(g, at, size, item, i);
-            if (!Compact) Name(g, at, size, item, left, right);
+            if (!Compact) NamePlate(g, at, size, item, left, right);
         }
 
         // The words' side is night: they stay readable over the horizon.
         if (left > 100) g.FillRectangle(Scrim, new Rect(0, 0, left + 30, h));
     }
 
-    private void Name(DrawingContext g, Point at, double size, VoyageItem item, double left, double right)
+    private void NamePlate(DrawingContext g, Point at, double size, VoyageItem item, double left, double right)
     {
         var name = Text(item.Name, 13, FontWeight.SemiBold, Brushes.White, 150);
         var version = Text(item.Version, 12, FontWeight.Normal, new SolidColorBrush(Colors.White, 0.85), 110);
