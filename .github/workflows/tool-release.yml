@@ -20,9 +20,11 @@ on:
 permissions:
   contents: write
 
-# One writer of tool-index.json at a time.
+# A queue per tag, not one for all tools: GitHub keeps only one waiting run in a queue and cancels the one before it, so
+# a batch of three lost its second tool (24/12). Tools released together write tool-index.json in turn: the publish step
+# starts again from the newest index when another run pushed first.
 concurrency:
-  group: tool-index
+  group: tool-release-${{ github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -178,37 +180,48 @@ jobs:
           git -C store config core.autocrlf false
           Set-Location store
           git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
-          git fetch -q --depth 1 origin tool-packages 2>$null
-          if ($LASTEXITCODE -eq 0) { git checkout -q -b tool-packages FETCH_HEAD } else { git checkout -q --orphan tool-packages }
-          New-Item -ItemType Directory -Force packages | Out-Null
-          '* -text' | Set-Content .gitattributes -Encoding ascii
-          foreach ($zip in Get-ChildItem ../packages/*.zip) {
-            Copy-Item $zip.FullName "packages/$($zip.Name)" -Force
-            dotnet ../out/toolpack/helm-toolpack.dll index-add --index tool-index.json --zip "packages/$($zip.Name)" --channel preview `
-              --url "$raw/packages/$($zip.Name)"
-            if ($LASTEXITCODE -ne 0) { throw "index-add $($zip.Name) failed" }
-          }
-          if ($env:CHANNEL -eq 'stable') {
-            dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id $env:ID --version $env:VERSION
-            if ($LASTEXITCODE -ne 0) { throw "index-promote failed" }
-          }
-          # Tools whose source left the repository: out of the index, with their packages. Devices that have one keep it
-          # until it is removed there. Never when the list of tools looks wrong (it must hold this tool).
-          $known = @($env:KNOWN -split ' ' | Where-Object { $_ })
-          $gone = @()
-          if ($known -contains $env:ID) {
-            $listed = (Get-Content tool-index.json -Raw | ConvertFrom-Json).tools.PSObject.Properties.Name
-            foreach ($old in @($listed | Where-Object { $known -notcontains $_ })) {
-              dotnet ../out/toolpack/helm-toolpack.dll index-remove --index tool-index.json --id $old
-              if ($LASTEXITCODE -ne 0) { throw "index-remove $old failed" }
-              Get-ChildItem "packages/$old-*.zip" -ErrorAction SilentlyContinue | Remove-Item
-              $gone += $old
+          $attempts = 8
+          for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+            git fetch -q --depth 1 origin tool-packages 2>$null
+            if ($LASTEXITCODE -eq 0) { git checkout -q -f -B tool-packages FETCH_HEAD }
+            elseif ($attempt -eq 1) { git checkout -q --orphan tool-packages }
+            else { throw "fetch of tool-packages failed" }
+            if ($LASTEXITCODE -ne 0) { throw "checkout of tool-packages failed" }
+            New-Item -ItemType Directory -Force packages | Out-Null
+            '* -text' | Set-Content .gitattributes -Encoding ascii
+            foreach ($zip in Get-ChildItem ../packages/*.zip) {
+              Copy-Item $zip.FullName "packages/$($zip.Name)" -Force
+              dotnet ../out/toolpack/helm-toolpack.dll index-add --index tool-index.json --zip "packages/$($zip.Name)" --channel preview `
+                --url "$raw/packages/$($zip.Name)"
+              if ($LASTEXITCODE -ne 0) { throw "index-add $($zip.Name) failed" }
             }
+            if ($env:CHANNEL -eq 'stable') {
+              dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id $env:ID --version $env:VERSION
+              if ($LASTEXITCODE -ne 0) { throw "index-promote failed" }
+            }
+            # Tools whose source left the repository: out of the index, with their packages. Devices that have one keep it
+            # until it is removed there. Never when the list of tools looks wrong (it must hold this tool).
+            $known = @($env:KNOWN -split ' ' | Where-Object { $_ })
+            $gone = @()
+            if ($known -contains $env:ID) {
+              $listed = (Get-Content tool-index.json -Raw | ConvertFrom-Json).tools.PSObject.Properties.Name
+              foreach ($old in @($listed | Where-Object { $known -notcontains $_ })) {
+                dotnet ../out/toolpack/helm-toolpack.dll index-remove --index tool-index.json --id $old
+                if ($LASTEXITCODE -ne 0) { throw "index-remove $old failed" }
+                Get-ChildItem "packages/$old-*.zip" -ErrorAction SilentlyContinue | Remove-Item
+                $gone += $old
+              }
+            }
+            $message = "tool: $env:ID $env:VERSION ($env:CHANNEL)" + $(if ($gone) { "; removed $($gone -join ', ')" } else { '' })
+            git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m $message
+            if ($LASTEXITCODE -ne 0) { throw "commit to tool-packages failed" }
+            # Never forced: refused when another tool's run pushed since the fetch, and then the index is made again on top.
+            git push -q origin tool-packages
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq $attempts) { throw "push to tool-packages failed $attempts times" }
+            Write-Host "tool-packages moved on (attempt $attempt): starting again from the newest index."
+            Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 9)
           }
-          $message = "tool: $env:ID $env:VERSION ($env:CHANNEL)" + $(if ($gone) { "; removed $($gone -join ', ')" } else { '' })
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m $message
-          git push -q origin tool-packages
-          if ($LASTEXITCODE -ne 0) { throw "push to tool-packages failed" }
           Write-Host $message
           if ($env:CHANNEL -ne 'stable') { Write-Host "Promote it to stable with the 'Tool promote' workflow." }

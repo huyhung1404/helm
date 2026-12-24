@@ -301,7 +301,8 @@ performance-first as the proof (virtualized or self-drawn waterfall, no per-row 
   `release` environment: approval + `HELM_TOOL_SIGNING_KEY`) packs and signs both platforms, uploads
   `<id>-<version>-<platform>.zip` to the branch **`tool-packages`** and lists them in its `tool-index.json` (+ `.sig`)
   as the **preview** version. `tool-promote.yml` (by hand: id, version) makes a preview version stable. `ci.yml`
-  ignores `tool/**` and `tools` tags. One writer of the index at a time (`concurrency: tool-index`).
+  ignores `tool/**` and `tools` tags. Each tag has its own queue; tools released together write the
+  index in turn (a refused push starts again from the newest index).
 - **The branch `tool-packages`** (orphan, written only by CI as github-actions[bot]) holds `packages/<id>-<version>-<platform>.zip`,
   `tool-index.json` and `tool-index.json.sig`; Helm reads it through `raw.githubusercontent.com` (no API, no rate
   limit; the CDN may lag a few minutes). Not a GitHub release: the repository has **immutable releases** (a published
