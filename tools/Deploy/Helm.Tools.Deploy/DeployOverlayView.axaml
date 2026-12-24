@@ -74,6 +74,9 @@
                     </StackPanel>
                 </Grid>
 
+                <Border CornerRadius="10" ClipToBounds="True" Height="104">
+                    <d:PortScene Items="{Binding Voyage}" Compact="True" />
+                </Border>
                 <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -92,7 +95,7 @@
                                     <StackPanel Grid.Column="1" Spacing="4">
                                         <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Classes="muted" FontSize="11.5" Text="{Binding StepLine}" TextTrimming="CharacterEllipsis" />
-                                        <d:MeterBar Fraction="{Binding Fraction}" Tone="{Binding Tone}" Height="3" />
+                                        <d:StageTrack Position="{Binding Position}" Tone="{Binding Tone}" Compact="True" AutomationProperties.Name="{Binding TrackName}" />
                                         <TextBlock FontSize="11.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap"
                                                    Classes.late="{Binding IsDanger}" Classes.muted="{Binding !IsDanger}" />
                                     </StackPanel>

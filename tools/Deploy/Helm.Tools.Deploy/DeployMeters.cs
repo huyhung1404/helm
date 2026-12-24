@@ -103,6 +103,9 @@ internal static class Meters
 {
     public static IBrush Track(Control c) => Find(c, "HelmGlassStroke", Color.FromArgb(0x30, 0x80, 0x80, 0x80));
 
+    /// <summary>A tick on a filled dot: dark on the dark theme's light colours, white on the light theme's.</summary>
+    public static IBrush Ink(Control c) => c.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Light ? Brushes.White : new SolidColorBrush(Color.Parse("#0B1220"));
+
     public static IBrush Fill(Control c, MeterTone tone) => tone switch
     {
         MeterTone.Danger => Find(c, "HelmDanger", Colors.IndianRed),

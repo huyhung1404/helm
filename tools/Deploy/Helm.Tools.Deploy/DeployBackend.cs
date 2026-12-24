@@ -55,7 +55,7 @@ public sealed class DeployBackend : IDeployBackend
         var releases = await Try(() => _github.ReleasesAsync(ct), []);
         var published = await Try(() => _github.ToolsAsync(ct), []);
         if (!_gate.IsSupported) return new DeployData([], [], releases, Rows(null, published, []), history, "Deploy cần Helm trên PC.");
-        if (RepoFolder is not { } folder) return new DeployData([], [], releases, Rows(null, published, []), history, "Chọn thư mục repo Helm ở trên.");
+        if (RepoFolder is not { } folder) return new DeployData([], [], releases, Rows(null, published, []), history, "Chọn thư mục repo Helm ở dưới.");
 
         var repo = await new RepoReader(new ProcessGit(folder)).ReadAsync(fetch: true, ct).ConfigureAwait(false);
         var ci = repo.Problem is null ? await Try(() => _github.CiAsync(repo.Head, ct), CiState.Unknown) : CiState.Unknown;
@@ -84,14 +84,8 @@ public sealed class DeployBackend : IDeployBackend
             var pub = published.FirstOrDefault(p => p.Id == id);
             var preview = pub?.Preview is { } p && (pub.Stable is null || ReleaseFiles.Compare(p, pub.Stable) > 0) ? p : null;
             var next = candidates.FirstOrDefault(c => c.Key == id && c.Kind == ItemKind.Tool)?.To;
-            return new ToolVersions(id, source is null ? id : ReleasePlanner.Name(source), Color(id), pub?.Stable, preview, [], source?.Changes.Count ?? 0, next);
+            return new ToolVersions(id, source is null ? id : ReleasePlanner.Name(source), Voyage.ColourOf(id), pub?.Stable, preview, [], source?.Changes.Count ?? 0, next);
         }).ToList();
-    }
-
-    private static string Color(string id)
-    {
-        string[] colours = ["#22D3EE", "#A78BFA", "#F59E0B", "#F97316", "#34D399", "#60A5FA", "#F472B6"];
-        return colours[Math.Abs(id.Aggregate(17, (h, c) => h * 31 + c)) % colours.Length];
     }
 
     private static async Task<T> Try<T>(Func<Task<T>> read, T fallback)

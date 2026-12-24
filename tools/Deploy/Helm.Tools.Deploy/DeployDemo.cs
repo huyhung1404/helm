@@ -79,10 +79,10 @@ public static class DeployDemo
 
     public static IReadOnlyList<ToolVersions> Tools() =>
     [
-        new("flow", "Flow", "#22D3EE", null, "0.1.0", [], 7, "0.2.0"),
-        new("review", "Review", "#A78BFA", "0.1.1", null, ["0.1.0"], 3, "0.1.2"),
-        new("keyboard", "Keyboard", "#F59E0B", "0.1.2", "0.1.4", ["0.1.1", "0.1.0"], 0, null),
-        new("deploy", "Deploy", "#F97316", null, null, [], 12, "0.1.0"),
+        new("flow", "Flow", Voyage.ColourOf("flow"), null, "0.1.0", [], 7, "0.2.0"),
+        new("review", "Review", Voyage.ColourOf("review"), "0.1.1", null, ["0.1.0"], 3, "0.1.2"),
+        new("keyboard", "Keyboard", Voyage.ColourOf("keyboard"), "0.1.2", "0.1.4", ["0.1.1", "0.1.0"], 0, null),
+        new("deploy", "Deploy", Voyage.ColourOf("deploy"), null, null, [], 12, "0.1.0"),
     ];
 
     public static IReadOnlyList<HistoryEntry> History() =>

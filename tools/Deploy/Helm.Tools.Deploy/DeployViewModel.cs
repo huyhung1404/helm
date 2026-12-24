@@ -6,9 +6,23 @@ using FluentIcons.Common;
 namespace Helm.Tools.Deploy;
 
 /// <summary>One item of a running batch, as the page and the overlay show it.</summary>
-public sealed class ItemRow(ItemProgress item)
+public sealed class ItemRow(ItemProgress item) : ObservableObject
 {
-    public ItemProgress Item { get; } = item;
+    public ItemProgress Item { get; private set; } = item;
+
+    /// <summary>The same item further on: the row stays, so its track moves on from where it was.</summary>
+    public void Update(ItemProgress item)
+    {
+        if (item == Item) return;
+        Item = item;
+        OnPropertyChanged(string.Empty);
+    }
+
+    public Avalonia.Media.IBrush Color => Avalonia.Media.Brush.Parse(Voyage.ColourOf(Item.Key));
+
+    public double Position => Deploy.Voyage.PositionOf(Item);
+
+    public string TrackName => $"{Title}: {StageText}";
 
     public string Title => Item.Title;
 
@@ -82,6 +96,10 @@ public sealed partial class BatchModel : ObservableObject
     [ObservableProperty]
     private BatchProgress _progress = null!;
 
+    /// <summary>The scene's ships.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<VoyageItem> _voyage = [];
+
     public ObservableCollection<ItemRow> Rows { get; } = [];
 
     public string Title => Progress.Title;
@@ -107,6 +125,9 @@ public sealed partial class BatchModel : ObservableObject
         }
     }
 
+    /// <summary>The scene's eyebrow.</summary>
+    public string Phase => !Progress.IsOver ? "Under way" : Progress.Items.All(i => i.Stage == ItemStage.Done) ? "All live" : "Ended";
+
     public string Started => $"Started {Progress.StartedAt.ToLocalTime():HH:mm}";
 
     public bool IsOver => Progress.IsOver;
@@ -114,9 +135,17 @@ public sealed partial class BatchModel : ObservableObject
     public void Update(BatchProgress progress)
     {
         Progress = progress;
-        Rows.Clear();
-        foreach (var item in progress.Items) Rows.Add(new ItemRow(item));
-        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started), nameof(IsOver) })
+        if (Rows.Select(r => r.Item.Key).SequenceEqual(progress.Items.Select(i => i.Key)))
+        {
+            for (var i = 0; i < Rows.Count; i++) Rows[i].Update(progress.Items[i]);
+        }
+        else
+        {
+            Rows.Clear();
+            foreach (var item in progress.Items) Rows.Add(new ItemRow(item));
+        }
+        Voyage = progress.Items.Select(Deploy.Voyage.Of).ToList();
+        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started), nameof(IsOver), nameof(Phase) })
             OnPropertyChanged(name);
     }
 }
@@ -134,7 +163,13 @@ public sealed partial class CandidateRow(Candidate candidate) : ObservableObject
 
     public string Title => Candidate.Title;
 
-    public string Versions => Candidate.From is { } from ? $"{from} → {Candidate.To}" : $"New · {Candidate.To}";
+    public string From => Candidate.From ?? "New";
+
+    public string To => Candidate.To;
+
+    public string Initial => Candidate.Title[..1];
+
+    public Avalonia.Media.IBrush Color => Avalonia.Media.Brush.Parse(Voyage.ColourOf(Candidate.Key));
 
     public string KindText => Candidate.Kind switch
     {
@@ -164,7 +199,8 @@ public sealed class CheckRow(PreCheck check)
     public Symbol Icon => check.Ok ? Symbol.CheckmarkCircle : check.Blocking ? Symbol.DismissCircle : Symbol.Warning;
 }
 
-public sealed class ToolRow(ToolVersions tool)
+/// <param name="canPromote">The preview is offered in the next batch (its promotion is a candidate).</param>
+public sealed class ToolRow(ToolVersions tool, bool canPromote)
 {
     public ToolVersions Tool { get; } = tool;
 
@@ -174,18 +210,22 @@ public sealed class ToolRow(ToolVersions tool)
 
     public Avalonia.Media.IBrush Color => Avalonia.Media.Brush.Parse(Tool.Color);
 
-    public string? Stable => Tool.Stable is { } s ? $"Stable {s}" : null;
+    public string Next => Tool.NextVersion ?? "—";
 
-    public string? Preview => Tool.Preview is { } p ? $"Preview {p}" : null;
+    public string Preview => Tool.Preview ?? "—";
+
+    public string Stable => Tool.Stable ?? "—";
+
+    public bool HasNext => Tool.NextVersion is not null;
 
     public bool HasStable => Tool.Stable is not null;
 
     public bool HasPreview => Tool.Preview is not null;
 
-    public bool CanPromote => Tool.Preview is not null;
+    public bool CanPromote => canPromote;
 
     public string Detail => Tool.Unreleased > 0
-        ? $"{Tool.Unreleased} commit chưa phát hành → {Tool.NextVersion}"
+        ? $"{Tool.Unreleased} commit chưa phát hành."
         : "Không có gì mới từ lần phát hành trước.";
 
     public string Older => Tool.Older.Count == 0 ? "" : "Older: " + string.Join(" · ", Tool.Older);
@@ -204,11 +244,39 @@ public sealed class ReleaseRow(HelmRelease release)
     public bool Latest => release.Latest;
 }
 
-public sealed class HistoryRow(HistoryEntry entry)
+/// <param name="longest">The longest batch in the log: the bars are drawn against it.</param>
+/// <param name="day">The day's heading, on the first entry of a day.</param>
+public sealed class HistoryRow(HistoryEntry entry, TimeSpan longest, string? day)
 {
+    public HistoryEntry Entry => entry;
+
+    public string? Day => day;
+
+    public bool HasDay => day is not null;
+
+    public string Took => BatchProgress.Minutes(entry.Took);
+
+    public double Share => longest > TimeSpan.Zero ? entry.Took / longest : 0;
+
+    public MeterTone Tone => entry.Ok ? MeterTone.Normal : MeterTone.Danger;
+
+    public static IReadOnlyList<HistoryRow> Of(IEnumerable<HistoryEntry> entries)
+    {
+        var all = entries.ToList();
+        var longest = all.Select(e => e.Took).DefaultIfEmpty().Max();
+        DateTime? last = null;
+        return all.Select(e =>
+        {
+            var date = e.At.ToLocalTime().Date;
+            var row = new HistoryRow(e, longest, date == last ? null : date.ToString("dd/MM/yyyy"));
+            last = date;
+            return row;
+        }).ToList();
+    }
+
     public string Title => entry.Title;
 
-    public string When => entry.At.ToLocalTime().ToString("dd/MM HH:mm") + " · " + BatchProgress.Minutes(entry.Took);
+    public string When => entry.At.ToLocalTime().ToString("HH:mm");
 
     public string Detail => entry.Detail;
 
@@ -272,8 +340,8 @@ public sealed partial class DeployViewModel : ObservableObject
         Candidates = new(candidates.Select(c => new CandidateRow(c)));
         Checks = new(checks.Select(c => new CheckRow(c)));
         Releases = new(releases.Select(r => new ReleaseRow(r)));
-        Tools = new(tools.Select(t => new ToolRow(t)));
-        History = new(history.Select(h => new HistoryRow(h)));
+        Tools = new(tools.Select(ToolRowOf));
+        History = new(HistoryRow.Of(history));
         TokenSet = tokenSet;
         foreach (var c in Candidates) c.PropertyChanged += (_, _) => OnCandidateChanged();
     }
@@ -325,11 +393,54 @@ public sealed partial class DeployViewModel : ObservableObject
     /// <summary>Asks the view for a folder picker.</summary>
     public event EventHandler? ChooseFolderRequested;
 
+    private ToolRow ToolRowOf(ToolVersions t) => new(t, Candidates.Any(c => c.Candidate.Key == t.Id + ":stable"));
+
     private void OnCandidateChanged()
     {
-        OnPropertyChanged(nameof(StartText));
-        OnPropertyChanged(nameof(CanStart));
+        foreach (var name in new[] { nameof(StartText), nameof(CanStart), nameof(AtDock), nameof(DockTitle) }) OnPropertyChanged(name);
     }
+
+    /// <summary>The scene while nothing runs: the releases picked, at the dock.</summary>
+    public IReadOnlyList<VoyageItem> AtDock => Candidates.Where(c => c.IsSelected).Select(c => Voyage.Of(c.Candidate)).ToList();
+
+    public string DockTitle => Candidates.Count(c => c.IsSelected) switch
+    {
+        0 => HasCandidates ? "Pick a release" : "Dock is empty",
+        var n => $"{n} at the dock",
+    };
+
+    /// <summary>The checks in one line, for the scene.</summary>
+    public string ChecksLine
+    {
+        get
+        {
+            if (Checks.Count == 0) return "";
+            var (blocks, warns) = (Checks.Count(c => c.Blocks), Checks.Count(c => c.Warns));
+            return blocks > 0 ? $"Not ready · {blocks} check{(blocks == 1 ? "" : "s")} failed"
+                : warns > 0 ? $"Ready · {warns} warning{(warns == 1 ? "" : "s")}" : $"Ready · {Checks.Count}/{Checks.Count} checks";
+        }
+    }
+
+    public bool ChecksOk => Checks.Count > 0 && !Blocked;
+
+    public bool HasChecks => Checks.Count > 0;
+
+    /// <summary>Versions → Promote: only this promotion picked, on the Batch tab (nothing starts by itself).</summary>
+    [RelayCommand]
+    private void Promote(ToolRow tool)
+    {
+        foreach (var c in Candidates) c.IsSelected = c.Candidate.Key == tool.Tool.Id + ":stable";
+        Tab = DeployTab.Batch;
+    }
+
+    public bool HasHistory => History.Count > 0;
+
+    public string HistoryCount => History.Count.ToString();
+
+    public string HistoryOk => History.Count == 0 ? "—" : $"{100 * History.Count(h => h.Ok) / History.Count}%";
+
+    public string HistoryAverage => History.Where(h => h.Ok).Select(h => h.Entry.Took.TotalMinutes).ToList() is { Count: > 0 } all
+        ? BatchProgress.Minutes(TimeSpan.FromMinutes(all.Average())) : "—";
 
     [RelayCommand]
     public async Task RefreshAsync()
@@ -344,8 +455,8 @@ public sealed partial class DeployViewModel : ObservableObject
             foreach (var c in Candidates) c.PropertyChanged += (_, _) => OnCandidateChanged();
             Replace(Checks, data.Checks.Select(c => new CheckRow(c)));
             Replace(Releases, data.Releases.Select(r => new ReleaseRow(r)));
-            Replace(Tools, data.Tools.Select(t => new ToolRow(t)));
-            Replace(History, data.History.Select(h => new HistoryRow(h)));
+            Replace(Tools, data.Tools.Select(ToolRowOf));
+            Replace(History, HistoryRow.Of(data.History));
             Say(data.Problem ?? (data.Candidates.Count == 0 ? "Không có gì mới để phát hành." : ""), data.Problem is not null);
         }
         catch (Exception e)
@@ -355,7 +466,8 @@ public sealed partial class DeployViewModel : ObservableObject
         finally
         {
             IsBusy = false;
-            foreach (var name in new[] { nameof(HasCandidates), nameof(Blocked), nameof(CanStart), nameof(StartText), nameof(CountsLine), nameof(LatestHelm), nameof(ShowTokenButton) })
+            foreach (var name in new[] { nameof(HasCandidates), nameof(Blocked), nameof(CanStart), nameof(StartText), nameof(CountsLine), nameof(LatestHelm), nameof(ShowTokenButton),
+                nameof(AtDock), nameof(DockTitle), nameof(ChecksLine), nameof(ChecksOk), nameof(HasChecks), nameof(HasHistory), nameof(HistoryCount), nameof(HistoryOk), nameof(HistoryAverage) })
                 OnPropertyChanged(name);
         }
     }
