@@ -117,7 +117,7 @@ public sealed class SyncEngine : ISyncService, IDisposable
     private TimeSpan _pollInterval = BackgroundPollInterval;
     private readonly ConcurrentDictionary<string, SyncCollectionDescriptor> _descriptors = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _run = new(1, 1);
-    private readonly Timer _timer;
+    private readonly ITimer _timer;
     private Timer? _periodic;
     private readonly object _keyGate = new();
     private SyncKeyring? _keyring;
@@ -158,7 +158,7 @@ public sealed class SyncEngine : ISyncService, IDisposable
         foreach (var descriptor in descriptors) Register(descriptor);
         _excluded = ParseList(db.GetMetaValue(ExcludeMeta));
         LoadHolds();
-        _timer = new Timer(_ => _ = RunScheduledAsync(), null, Timeout.Infinite, Timeout.Infinite);
+        _timer = _time.CreateTimer(_ => _ = RunScheduledAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         Status = new SyncStatus(transport.IsConfigured ? SyncState.Idle : SyncState.NotConfigured, null, null);
     }
 
@@ -380,7 +380,8 @@ public sealed class SyncEngine : ISyncService, IDisposable
     internal static readonly TimeSpan AnnouncedDelay = TimeSpan.FromMilliseconds(10);
 
     private readonly object _scheduleGate = new();
-    private long _dueTicks;
+    /// <summary>When the next run is due (on <see cref="_time"/>'s timestamps); null: none is.</summary>
+    private TimeSpan? _due;
 
     /// <summary>
     /// Syncs after a short pause, so changes close together go in one run. A run already due sooner stays due: a steady
@@ -397,10 +398,11 @@ public sealed class SyncEngine : ISyncService, IDisposable
         if (_disposed || !_transport.IsConfigured) return;
         lock (_scheduleGate)
         {
-            var now = Environment.TickCount64;
-            var due = now + (long)delay.TotalMilliseconds;
-            if (_dueTicks > now && _dueTicks <= due) return;
-            _dueTicks = due;
+            var due = _time.GetElapsedTime(0) + delay;
+            // A run whose time has come but whose timer has not started it yet still counts as due: setting the timer
+            // again there made it wait once more, and again, while requests kept coming.
+            if (_due <= due) return;
+            _due = due;
             try { _timer.Change(delay, Timeout.InfiniteTimeSpan); }
             catch (ObjectDisposedException) { }
         }
@@ -1258,7 +1260,7 @@ public sealed class SyncEngine : ISyncService, IDisposable
     private async Task RunScheduledAsync()
     {
         if (_disposed) return;
-        lock (_scheduleGate) _dueTicks = 0;
+        lock (_scheduleGate) _due = null;
         try
         {
             await SyncNowAsync().ConfigureAwait(false);

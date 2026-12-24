@@ -3,6 +3,12 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- Sync no longer waits longer than its short pause while changes keep coming: a change made at the very moment a sync was
+  due set its timer again, and a steady stream could hold the sync back time after time.
+
 ## [0.115.0] - 2026-12-24
 
 ### Changed
