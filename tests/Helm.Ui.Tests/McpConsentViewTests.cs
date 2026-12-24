@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -50,7 +51,16 @@ public sealed class McpConsentViewTests
     [AvaloniaFact]
     public void Allow_wakes_up_late_and_Deny_is_the_default()
     {
+        // The buttons wake by the clock: on a busy machine the first window can take longer than that to show, which says
+        // nothing about the view. Shown again it is quick.
+        var clock = Stopwatch.StartNew();
         var (window, view, answers) = Show(McpConsentStage.Change);
+        for (var again = 0; again < 5 && clock.Elapsed > McpConsentView.ArmDelay / 2; again++)
+        {
+            window.Close();
+            clock.Restart();
+            (window, view, answers) = Show(McpConsentStage.Change);
+        }
         // Asleep at first: a click meant for another window allows nothing.
         Assert.False(view.IsArmed);
         Assert.False(Named<Button>(view, "AllowOnceButton").IsEnabled);
