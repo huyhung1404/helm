@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:c="using:Helm.Tools.ClaudeEnv"
+             x:Class="Helm.Tools.ClaudeEnv.ProfilesView">
+
+    <!-- The profiles, in a sheet: the proxies known, and one form to add a proxy or change the one picked. -->
+    <UserControl.Styles>
+        <Style Selector="ListBox.looks">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="ListBox.looks ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ListBox.looks ListBoxItem:selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
+        </Style>
+        <Style Selector="ListBox.looks ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        </Style>
+        <Style Selector="ListBox.looks ListBoxItem:selected c|PlanetView, ListBox.looks ListBoxItem:pointerover c|PlanetView">
+            <Setter Property="IsActive" Value="True" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="ENV SWITCH" />
+                <TextBlock Text="Các hành tinh" FontSize="22" FontWeight="SemiBold" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <Border Classes="glass">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="head" Text="Proxy" />
+                <TextBlock Classes="secondary" TextWrapping="Wrap" Text="“Tài khoản Claude” luôn có sẵn, không cần cài đặt." />
+                <ItemsControl x:Name="List">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="c:EnvProfile">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                <c:PlanetView Look="{Binding Look}" Width="56" Height="56" Margin="-6,0,6,0" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="2" Classes="chip" Tag="{Binding}" Click="Edit_Click" ToolTip.Tip="Sửa" AutomationProperties.Name="Sửa" Margin="8,0">
+                                    <ic:SymbolIcon Symbol="Edit" FontSize="16" />
+                                </Button>
+                                <Button Grid.Column="3" Classes="chip" Tag="{Binding}" Click="Delete_Click" ToolTip.Tip="Xoá" AutomationProperties.Name="Xoá">
+                                    <ic:SymbolIcon Symbol="Delete" FontSize="16" Foreground="{DynamicResource HelmDanger}" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Classes="glass">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="FormTitle" Classes="head" Text="Thêm proxy" />
+                <TextBlock Classes="eyebrow" Text="HÀNH TINH" />
+                <ListBox x:Name="Looks" Classes="looks" AutomationProperties.Name="Hành tinh">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="c:PlanetLook">
+                            <c:PlanetView Look="{Binding Look}" Height="54" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Classes="eyebrow" Text="TÊN" />
+                <TextBox x:Name="NameBox" Classes="glass" PlaceholderText="Proxy công ty" AutomationProperties.Name="Tên" />
+                <TextBlock Classes="eyebrow" Text="ĐỊA CHỈ" />
+                <TextBox x:Name="UrlBox" Classes="glass" PlaceholderText="https://…" AutomationProperties.Name="Địa chỉ" />
+                <TextBlock Classes="eyebrow" Text="TOKEN" />
+                <TextBox x:Name="TokenBox" Classes="glass" PasswordChar="•" AutomationProperties.Name="Token" />
+                <TextBlock x:Name="Problem" Foreground="{DynamicResource HelmDanger}" TextWrapping="Wrap" IsVisible="False" />
+                <Button x:Name="SaveButton" Classes="ghost" HorizontalAlignment="Stretch" Content="Thêm" Click="Save_Click" Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+        <Button Classes="pill" HorizontalAlignment="Stretch" Content="Xong" Click="Close_Click" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:c="using:Helm.Tools.ClaudeEnv"
+             x:Class="Helm.Tools.ClaudeEnv.ClaudeEnvView"
+             x:DataType="c:ClaudeEnvViewModel">
+
+    <!-- Env Switch: a map of space (a planet per profile, a ship per project, see OrbitMap) over the project cards, each lit
+         by its planet. A tap opens the switch sheet; the cards do everything the map does, from the keyboard too. -->
+    <UserControl.Styles>
+        <Style Selector="Border.env">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Height" Value="136" />
+            <Setter Property="Margin" Value="0,0,14,14" />
+        </Style>
+        <Style Selector="Border.env:pointerover c|PlanetView">
+            <Setter Property="IsActive" Value="True" />
+        </Style>
+        <Style Selector=":is(UserControl).narrow TextBlock.wide">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.live">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource HelmSuccess}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
+        <core:Backdrop />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Page" Margin="40,28,40,40">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Classes="eyebrow" Text="{Binding CountsLine, Converter={x:Static core:UpperCase.Instance}}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="ghost" Click="Pc_Click" ToolTip.Tip="Đổi cấu hình của cả máy" AutomationProperties.Name="Đổi cấu hình của cả máy">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ic:SymbolIcon Symbol="Desktop" FontSize="16" />
+                                <TextBlock Text="{Binding Pc.ProfileName, StringFormat='Cả máy: {0}'}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="chip" ToolTip.Tip="Các hành tinh (proxy, token)" AutomationProperties.Name="Các cấu hình" Click="Profiles_Click">
+                            <ic:SymbolIcon Symbol="Settings" FontSize="16" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <c:OrbitMap x:Name="Map" Margin="0,18,0,0"
+                            AutomationProperties.Name="Bản đồ: mỗi hành tinh là một cấu hình, mỗi con tàu là một dự án. Các thẻ bên dưới làm được mọi việc của bản đồ." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" Margin="0,2,0,0"
+                           Text="Kéo tàu sang hành tinh khác để chuyển dự án. Bấm hành tinh để chỉ xem dự án của nó." />
+
+                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,22,14,14">
+                    <TextBox Classes="glass" core:TypingText.Text="{Binding Query}" PlaceholderText="Tìm dự án" AutomationProperties.Name="Tìm dự án" Margin="0,0,10,0" />
+                    <Button Grid.Column="1" Classes="ghost" Click="Group_Click" ToolTip.Tip="Gom vài dự án để chuyển cùng lúc" AutomationProperties.Name="Gom nhóm" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="Group" FontSize="16" />
+                            <TextBlock Classes="wide" Text="Gom nhóm" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Classes="ghost" Click="Add_Click" ToolTip.Tip="Thêm dự án" AutomationProperties.Name="Thêm dự án">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:SymbolIcon Symbol="FolderAdd" FontSize="16" />
+                            <TextBlock Classes="wide" Text="Thêm dự án" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Button Classes="act selected" IsVisible="{Binding HasFilter}" Click="ClearFilter_Click" HorizontalAlignment="Left" Margin="0,0,0,14"
+                        core:Motion.EnterOnShow="True" ToolTip.Tip="Xem mọi dự án" AutomationProperties.Name="Xem mọi dự án">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Filter.Name, StringFormat='Đang xem: {0}', FallbackValue=''}" />
+                        <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+                    </StackPanel>
+                </Button>
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" Text="Chưa có dự án nào. Bấm “Thêm dự án” ở trên để chọn thư mục." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NothingFound}" Text="Không có dự án nào khớp." />
+
+                <ItemsControl x:Name="Cards" ItemsSource="{Binding Projects}" ContainerPrepared="Cards_ContainerPrepared">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="{Binding #Page.Tag, FallbackValue=2}" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="c:TargetRow">
+                            <Border Classes="glass lift env" Padding="0">
+                                <Panel>
+                                    <Border Background="{Binding Wash}" />
+                                    <c:PlanetView Look="{Binding Look}" Width="190" Height="190" HorizontalAlignment="Right" Margin="0,-14,-44,-40" />
+                                    <Button Classes="rowhit" Padding="18,14" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch" Click="Row_Click" Tag="{Binding}"
+                                            AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding ProfileName}" ToolTip.Tip="Chuyển sang hành tinh khác">
+                                        <Grid RowDefinitions="Auto,*,Auto" Margin="0,0,96,0">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <c:ShipView ShipName="{Binding Name}" Width="32" Height="26" Margin="-4,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Grid.Row="1" Classes="muted" FontSize="12.5" Text="{Binding Line}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                            <StackPanel Grid.Row="2" Spacing="6">
+                                                <TextBlock Text="{Binding ProfileName}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" MinHeight="18">
+                                                    <Border Classes="tag" IsVisible="{Binding IsRunning}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Border Classes="live" core:Motion.Pulse="{Binding IsRunning}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding SessionsText}" FontSize="11" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Classes="tag" IsVisible="{Binding IsGroup}"><TextBlock Text="{Binding FoldersText}" /></Border>
+                                                    <Border Classes="tag" IsVisible="{Binding VsCodeOpen}"><TextBlock Text="VS Code" /></Border>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </Panel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

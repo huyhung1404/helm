@@ -1,0 +1,9 @@
+{
+  "id": "claude-env",
+  "version": "0.1.0",
+  "platforms": [
+    "windows"
+  ],
+  "windows": "Helm.Tools.ClaudeEnv/Helm.Tools.ClaudeEnv.csproj",
+  "tests": "Helm.Tools.ClaudeEnv.Tests/Helm.Tools.ClaudeEnv.Tests.csproj"
+}

@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:core="using:Helm.Core.Ui"
+             xmlns:c="using:Helm.Tools.ClaudeEnv"
+             x:Class="Helm.Tools.ClaudeEnv.SwitchView"
+             x:DataType="c:SwitchModel">
+
+    <!-- The switch sheet: the flight (WarpView), the planets to pick, what restarts, one button; then the steps and the result in the same place. -->
+    <UserControl.Styles>
+        <Style Selector="ListBox.choices">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="-4" />
+        </Style>
+        <Style Selector="ListBox.choices ListBoxItem">
+            <Setter Property="Padding" Value="6,4,10,4" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStroke}" />
+        </Style>
+        <Style Selector="ListBox.choices ListBoxItem:selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource HelmGlassStrokeStrong}" />
+        </Style>
+        <Style Selector="ListBox.choices ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HelmGlassHover}" />
+        </Style>
+        <Style Selector="ListBox.choices ListBoxItem:selected c|PlanetView, ListBox.choices ListBoxItem:pointerover c|PlanetView">
+            <Setter Property="IsActive" Value="True" />
+        </Style>
+        <!-- A list that scrolls: its rows end before the scrollbar, which floats over them. -->
+        <Style Selector="ComboBox.long ComboBoxItem">
+            <Setter Property="Margin" Value="0,1,14,1" />
+        </Style>
+        <Style Selector="RadioButton.seg /template/ ContentPresenter">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="ENV SWITCH" />
+                <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="EditGroup_Click" IsVisible="{Binding IsMade}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top" Margin="0,0,8,0"
+                    ToolTip.Tip="Sửa nhóm" AutomationProperties.Name="Sửa nhóm">
+                <ic:SymbolIcon Symbol="Edit" FontSize="16" />
+            </Button>
+            <Button Grid.Column="2" Classes="chip" Click="Close_Click" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <c:WarpView Height="{Binding WarpHeight}" FromLook="{Binding FromLook}" ToLook="{Binding Chosen.Look}" Stage="{Binding Stage}" ShipName="{Binding ShipName}"
+                    AutomationProperties.AccessibilityView="Raw" />
+
+        <ListBox Classes="choices" ItemsSource="{Binding Choices}" SelectedItem="{Binding Chosen}" IsEnabled="{Binding CanEdit}"
+                 AutomationProperties.Name="Cấu hình">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="c:ProfileChoice">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <c:PlanetView Look="{Binding Look}" Width="58" Height="58" Margin="0,0,6,0" />
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Line}" TextWrapping="NoWrap" ToolTip.Tip="{Binding Line}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsGroup}" IsEnabled="{Binding CanEdit}">
+            <TextBlock Classes="eyebrow" Text="ÁP DỤNG CHO" />
+            <ComboBox x:Name="ScopeBox" Classes="glass" Classes.long="{Binding HasLongScopes}" ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" HorizontalAlignment="Stretch" MaxDropDownHeight="320"
+                      AutomationProperties.Name="Áp dụng cho" />
+            <TextBlock Classes="secondary" Text="{Binding ScopeLine}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Spacing="8" IsVisible="{Binding IsProject}" IsEnabled="{Binding CanEdit}">
+            <TextBlock Classes="eyebrow" Text="KHỞI ĐỘNG LẠI" />
+            <Border Classes="glass" Padding="3" CornerRadius="10" BoxShadow="">
+                <UniformGrid Columns="3">
+                    <RadioButton x:Name="NoRestart" Classes="seg" GroupName="EnvRestart" Content="Không cần" HorizontalAlignment="Stretch" IsCheckedChanged="Restart_Changed" />
+                    <RadioButton x:Name="Sessions" Classes="seg" GroupName="EnvRestart" Content="Phiên Claude" HorizontalAlignment="Stretch" IsCheckedChanged="Restart_Changed" />
+                    <RadioButton x:Name="VsCode" Classes="seg" GroupName="EnvRestart" Content="Cả VS Code" HorizontalAlignment="Stretch" IsCheckedChanged="Restart_Changed" />
+                </UniformGrid>
+            </Border>
+            <TextBlock Classes="secondary" Text="{Binding RestartLine}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Border Classes="glass" Padding="14,12" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <Grid ColumnDefinitions="Auto,*">
+                <Panel Margin="0,0,10,0" VerticalAlignment="Top">
+                    <ic:SymbolIcon Symbol="ArrowSync" FontSize="18" IsVisible="{Binding IsBusy}" core:Motion.Spin="{Binding IsBusy}" />
+                    <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="18" IsVisible="{Binding IsDone}" Foreground="{DynamicResource HelmSuccess}" />
+                    <ic:SymbolIcon Symbol="Warning" FontSize="18" IsVisible="{Binding HasFailed}" Foreground="{DynamicResource HelmDanger}" />
+                </Panel>
+                <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <Button Classes="pill" HorizontalAlignment="Stretch" Content="{Binding ActionText}" Click="Switch_Click" IsVisible="{Binding !IsDone}" IsEnabled="{Binding !IsBusy}" />
+        <Button Classes="pill" HorizontalAlignment="Stretch" Content="Xong" Click="Close_Click" IsVisible="{Binding IsDone}" />
+    </StackPanel>
+</UserControl>

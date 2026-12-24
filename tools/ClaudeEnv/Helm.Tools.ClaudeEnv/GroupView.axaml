@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             xmlns:c="using:Helm.Tools.ClaudeEnv"
+             x:Class="Helm.Tools.ClaudeEnv.GroupView">
+
+    <!-- A group of the user's own, in a sheet: its name and which projects are in it. Saving changes no project's profile. -->
+    <StackPanel Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+                <TextBlock Classes="eyebrow" Text="ENV SWITCH" />
+                <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="chip" Click="Close_Click" VerticalAlignment="Top" ToolTip.Tip="Đóng" AutomationProperties.Name="Đóng">
+                <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+            </Button>
+        </Grid>
+
+        <StackPanel Spacing="8">
+            <TextBlock Classes="eyebrow" Text="TÊN NHÓM" />
+            <TextBox x:Name="NameBox" Classes="glass" PlaceholderText="Ví dụ: Game" AutomationProperties.Name="Tên nhóm" />
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+            <TextBlock x:Name="CountLine" Classes="eyebrow" />
+            <Border Classes="glass" Padding="6">
+                <ScrollViewer MaxHeight="330" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="List" Margin="0,0,14,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="c:ProjectPick">
+                                <CheckBox IsChecked="{Binding IsPicked}" IsCheckedChanged="Pick_Changed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="44" Padding="8,4"
+                                          Margin="6,0,0,0" AutomationProperties.Name="{Binding Name}">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <c:ShipView ShipName="{Binding Name}" Width="30" Height="24" Margin="0,0,10,0" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Line}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding Folder}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+            <TextBlock Classes="secondary" TextWrapping="Wrap" Text="Gom nhóm chưa đổi cấu hình của dự án nào. Bấm thẻ nhóm để chuyển cả nhóm." />
+        </StackPanel>
+
+        <TextBlock x:Name="Problem" Foreground="{DynamicResource HelmDanger}" TextWrapping="Wrap" IsVisible="False" />
+        <Button x:Name="SaveButton" Classes="pill" HorizontalAlignment="Stretch" Click="Save_Click" />
+        <Button x:Name="DeleteButton" Classes="ghost" HorizontalAlignment="Stretch" Content="Bỏ nhóm, giữ nguyên các dự án" Click="Delete_Click" />
+    </StackPanel>
+</UserControl>

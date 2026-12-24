@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Claude Env's logic: profiles, what each project uses, and writing Claude Code's settings files. Portable, no UI. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <SupportedOSPlatformVersion></SupportedOSPlatformVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Helm.Tools.ClaudeEnv</RootNamespace>
+  </PropertyGroup>
+
+</Project>
