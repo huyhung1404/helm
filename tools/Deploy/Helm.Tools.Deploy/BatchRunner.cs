@@ -196,7 +196,7 @@ public sealed class BatchRunner : IToolBackground
         _batch = batch;
         _items = items;
         _started = DateTimeOffset.Now;
-        _title = items.Count == 1 ? items[0].Line.Title : $"Batch · {items.Count} items";
+        _title = items.Count == 1 ? items[0].Line.Title : $"Lô · {items.Count} mục";
         _finishing = 0;
         _cts = new CancellationTokenSource();
         foreach (var item in items) item.Phase = ItemPhase.Running;
@@ -425,8 +425,8 @@ public sealed class BatchRunner : IToolBackground
         if (_cts is null || Interlocked.Exchange(ref _finishing, 1) == 1) return;
         Publish();
         var ok = _items.All(i => i.Phase == ItemPhase.Done);
-        var detail = string.Join(" · ", _items.Select(i => $"{i.Line.Title}: {(i.Phase == ItemPhase.Done ? "xong" : i.Phase.ToString())}"));
-        _store.Add(new HistoryEntry(_started, _title == "" ? "Batch" : _title + " (" + string.Join(", ", _items.Select(i => i.Line.Title)) + ")", ok,
+        var detail = string.Join(" · ", _items.Select(i => $"{i.Line.Title}: {(i.Phase switch { ItemPhase.Done => "xong", ItemPhase.Failed => "lỗi", ItemPhase.Cancelled => "đã hủy", _ => "chưa xong" })}"));
+        _store.Add(new HistoryEntry(_started, _title == "" ? "Lô" : _title + " (" + string.Join(", ", _items.Select(i => i.Line.Title)) + ")", ok,
             detail, DateTimeOffset.Now - _started));
         _batch?.Close();
         _shell.Notify(ok ? "Deploy: lô đã xong" : "Deploy: lô có mục chưa xong", detail);

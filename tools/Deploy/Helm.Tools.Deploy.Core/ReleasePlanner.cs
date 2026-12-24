@@ -49,29 +49,29 @@ public static partial class ReleasePlanner
     public static IReadOnlyList<PreCheck> Checks(RepoSnapshot repo, string repository, CiState ci, bool tokenSet, bool helmPicked,
         IReadOnlyList<string>? ciProblems = null)
     {
-        if (repo.Problem is not null) return [new("Repository", false, repo.Problem)];
+        if (repo.Problem is not null) return [new("Repo", false, repo.Problem)];
         var checks = new List<PreCheck>
         {
             string.Equals(repo.Origin, repository, StringComparison.OrdinalIgnoreCase)
-                ? new("Repository", true, $"origin = {repository}")
-                : new("Repository", false, $"origin của thư mục là {repo.Origin ?? "?"}, không phải {repository}."),
+                ? new("Repo", true, $"origin = {repository}")
+                : new("Repo", false, $"origin của thư mục là {repo.Origin ?? "?"}, không phải {repository}."),
             repo.Branch != "main"
-                ? new("On main", false, $"Đang ở nhánh {repo.Branch}: chuyển sang main.")
-                : !repo.Clean ? new("On main", false, "Có thay đổi chưa commit: commit hoặc cất đi trước.")
-                : new("On main", true, "main, không có thay đổi chưa commit."),
+                ? new("Ở nhánh main", false, $"Đang ở nhánh {repo.Branch}: chuyển sang main.")
+                : !repo.Clean ? new("Ở nhánh main", false, "Có thay đổi chưa commit: commit hoặc cất đi trước.")
+                : new("Ở nhánh main", true, "main, không có thay đổi chưa commit."),
             repo.UpToDate
-                ? new("Up to date", true, $"main = origin/main = origin/develop = {Short7(repo.Head)}")
-                : new("Up to date", false, repo.OriginMain is null ? "Không thấy origin/main." :
+                ? new("Khớp GitHub", true, $"main = origin/main = origin/develop = {Short7(repo.Head)}")
+                : new("Khớp GitHub", false, repo.OriginMain is null ? "Không thấy origin/main." :
                     repo.Head != repo.OriginMain ? $"main ({Short7(repo.Head)}) khác origin/main ({Short7(repo.OriginMain)}): pull hoặc push trước."
                     : $"origin/develop ({Short7(repo.OriginDevelop ?? "?")}) khác origin/main: gộp develop vào main trước."),
             ci switch
             {
-                CiState.Green => new("CI green", true, "Build và test đều qua trên commit này."),
-                CiState.Running => new("CI green", false, "CI còn đang chạy trên commit này: đợi nó xong.", Blocking: false),
-                CiState.Red => new("CI green", false, ciProblems is { Count: > 0 }
+                CiState.Green => new("CI xanh", true, "Build và test đều qua trên commit này."),
+                CiState.Running => new("CI xanh", false, "CI còn đang chạy trên commit này: đợi nó xong.", Blocking: false),
+                CiState.Red => new("CI xanh", false, ciProblems is { Count: > 0 }
                     ? "CI trên commit này bị đỏ:\n" + string.Join("\n", ciProblems.Select(p => "• " + p))
                     : "CI trên commit này bị đỏ: sửa trước khi phát hành."),
-                _ => new("CI green", false, "Chưa thấy CI cho commit này.", Blocking: false),
+                _ => new("CI xanh", false, "Chưa thấy CI cho commit này.", Blocking: false),
             },
             tokenSet ? new("Token", true, "Token phát hành đã đặt (General → Releases).") : new("Token", false, "Chưa có token: đặt trong General → Releases."),
         };

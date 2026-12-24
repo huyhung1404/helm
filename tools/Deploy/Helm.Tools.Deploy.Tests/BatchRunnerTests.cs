@@ -184,7 +184,7 @@ public sealed class BatchRunnerTests : IDisposable
         Git("commit", "-m", "local only");
         var runner = Runner();
         var problem = await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken);
-        Assert.StartsWith("Up to date", problem);
+        Assert.StartsWith("Khớp GitHub", problem);
         Assert.Empty(_gate.Lines);
     }
 

@@ -83,7 +83,7 @@ public sealed class PortScene : Control
 
     private const double MovesFor = 25;
 
-    private static readonly string[] Gates = ["Build", "Publish", "Verify"];
+    private static readonly string[] Gates = ["Build", "Phát hành", "Kiểm tra"];
     private static readonly Color Night = Color.Parse("#0B1F38");
 
     private static readonly IBrush Sky = Down(("#0B1F38", 0), ("#14506B", 0.5), ("#3E8F8D", 0.74), ("#F3B36B", 0.94), ("#FFD9A0", 1));
@@ -234,7 +234,7 @@ public sealed class PortScene : Control
             // Too narrow for the names: the rows under the scene carry them.
             if (!Compact && !tight) Label(g, Gates[i], new Point(x, horizon - 34));
         }
-        if (!Compact) Label(g, "Live", new Point(right - 46, horizon - 86));
+        if (!Compact) Label(g, "Đã ra", new Point(right - 46, horizon - 86));
         Dock(g, left, horizon, h, k);
         for (var i = 0; i < 3; i++)
             g.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.7), 1.3, lineCap: PenLineCap.Round),

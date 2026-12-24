@@ -121,7 +121,7 @@ public static class DeployMcp
         {
             key = i.Key,
             title = i.Title,
-            stage = i.StageText,
+            stage = i.Stage.ToString(),   // for agents: not the words on the screen
             step = i.Step,
             steps = $"{i.StepsDone}/{i.StepsTotal}",
             remaining_min = i.Remaining is { } r ? (int?)Math.Ceiling(r.TotalMinutes) : null,

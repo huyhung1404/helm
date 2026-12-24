@@ -48,7 +48,21 @@ public sealed class DeployPageTests
         model.Candidates[1].IsSelected = false;
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(["helm", "review", "keyboard:stable"], scene.Items!.Select(i => i.Key));
-        Assert.Equal("3 at the dock", model.DockTitle);
+        Assert.Equal("3 tàu ở bến", model.DockTitle);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1000)]
+    [InlineData(390)]
+    public void The_next_batch_is_one_list_a_row_under_the_other(double width)
+    {
+        var (window, view, model) = Show(DeployDemoStage.Next, width);
+        var rows = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("ticket"))
+            .Select(b => new Rect(b.TranslatePoint(default, view)!.Value, b.Bounds.Size)).ToList();
+        Assert.Equal(model.Candidates.Count, rows.Count);
+        Assert.All(rows, r => Assert.Equal((rows[0].X, rows[0].Width), (r.X, r.Width)));
+        Assert.All(rows.Zip(rows.Skip(1)), p => Assert.True(p.Second.Y >= p.First.Bottom));
         window.Close();
     }
 
@@ -78,7 +92,7 @@ public sealed class DeployPageTests
         Assert.Equal(rows, model.Running.Rows);
         Assert.Equal(3, tracks.Count);
         Assert.All(tracks, t => Assert.Equal((4.0, MeterTone.Done), (t.Position, t.Tone)));
-        Assert.Equal("All live", model.Running.Phase);
+        Assert.Equal("Đã ra hết", model.Running.Phase);
         window.Close();
     }
 

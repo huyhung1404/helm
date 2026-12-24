@@ -64,12 +64,12 @@ public class ReleasePlannerTests
     public void A_dirty_tree_another_branch_or_a_stale_main_blocks()
     {
         var dirty = Repo() with { Clean = false };
-        Assert.Contains(ReleasePlanner.Checks(dirty, "o/helm", CiState.Green, true, false), c => c.Name == "On main" && !c.Ok && c.Blocking);
+        Assert.Contains(ReleasePlanner.Checks(dirty, "o/helm", CiState.Green, true, false), c => c.Name == "Ở nhánh main" && !c.Ok && c.Blocking);
         var behind = Repo() with { OriginMain = "def" };
-        Assert.Contains(ReleasePlanner.Checks(behind, "o/helm", CiState.Green, true, false), c => c.Name == "Up to date" && !c.Ok);
+        Assert.Contains(ReleasePlanner.Checks(behind, "o/helm", CiState.Green, true, false), c => c.Name == "Khớp GitHub" && !c.Ok);
         var other = Repo() with { Origin = "x/fork" };
-        Assert.Contains(ReleasePlanner.Checks(other, "o/helm", CiState.Green, true, false), c => c.Name == "Repository" && !c.Ok);
-        Assert.Contains(ReleasePlanner.Checks(Repo(), "o/helm", CiState.Red, true, false), c => c.Name == "CI green" && c.Blocking && !c.Ok);
+        Assert.Contains(ReleasePlanner.Checks(other, "o/helm", CiState.Green, true, false), c => c.Name == "Repo" && !c.Ok);
+        Assert.Contains(ReleasePlanner.Checks(Repo(), "o/helm", CiState.Red, true, false), c => c.Name == "CI xanh" && c.Blocking && !c.Ok);
         Assert.Contains(ReleasePlanner.Checks(Repo(), "o/helm", CiState.Green, false, false), c => c.Name == "Token" && !c.Ok);
         Assert.All(ReleasePlanner.Checks(Repo(["x"]), "o/helm", CiState.Green, true, true), c => Assert.True(c.Ok));
     }
@@ -78,7 +78,7 @@ public class ReleasePlannerTests
     public void A_red_CI_says_which_tests_failed()
     {
         var ci = ReleasePlanner.Checks(Repo(), "o/helm", CiState.Red, true, false, ["A.B.Test_one: boom", "build: bước \"Test\" hỏng"])
-            .Single(c => c.Name == "CI green");
+            .Single(c => c.Name == "CI xanh");
         Assert.False(ci.Ok);
         Assert.Contains("• A.B.Test_one: boom", ci.Detail);
         Assert.Contains("• build: bước \"Test\" hỏng", ci.Detail);

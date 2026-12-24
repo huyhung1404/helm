@@ -30,17 +30,17 @@ public sealed class ItemRow(ItemProgress item) : ObservableObject
     {
         ItemKind.Helm => "Helm",
         ItemKind.Tool => "Tool",
-        _ => "Promote",
+        _ => "Lên stable",
     };
 
     /// <summary>The stage, and "Slow" when the running step takes far longer than usual.</summary>
-    public string StageText => Item.Stalled ? "Slow" : Item.StageText;
+    public string StageText => Item.Stalled ? "Chậm" : Item.StageText;
 
     public string StepLine => Item.Stage switch
     {
         ItemStage.Done => "Đã phát hành và kiểm tra chữ ký",
         ItemStage.Waiting => "Đợi Helm phát hành xong",
-        _ => Item.StepLine + (Item.Remaining is { } r && !Item.IsOver ? $" · ~{BatchProgress.Minutes(r)} left" : ""),
+        _ => Item.StepLine + (Item.Remaining is { } r && !Item.IsOver ? $" · còn ~{BatchProgress.Minutes(r)}" : ""),
     };
 
     public double Fraction => Item.Fraction;
@@ -121,14 +121,14 @@ public sealed partial class BatchModel : ObservableObject
         {
             var focus = Progress.Items.FirstOrDefault(i => i.IsProblem) ?? Progress.Items.FirstOrDefault(i => !i.IsOver && i.Stage != ItemStage.Waiting)
                 ?? Progress.Items[^1];
-            return $"{focus.Title} · {(focus.Stalled ? "Slow" : focus.StageText)}";
+            return $"{focus.Title} · {(focus.Stalled ? "Chậm" : focus.StageText)}";
         }
     }
 
     /// <summary>The scene's eyebrow.</summary>
-    public string Phase => !Progress.IsOver ? "Under way" : Progress.Items.All(i => i.Stage == ItemStage.Done) ? "All live" : "Ended";
+    public string Phase => !Progress.IsOver ? "Đang chạy" : Progress.Items.All(i => i.Stage == ItemStage.Done) ? "Đã ra hết" : "Đã kết thúc";
 
-    public string Started => $"Started {Progress.StartedAt.ToLocalTime():HH:mm}";
+    public string Started => $"Bắt đầu {Progress.StartedAt.ToLocalTime():HH:mm}";
 
     public bool IsOver => Progress.IsOver;
 
@@ -163,7 +163,7 @@ public sealed partial class CandidateRow(Candidate candidate) : ObservableObject
 
     public string Title => Candidate.Title;
 
-    public string From => Candidate.From ?? "New";
+    public string From => Candidate.From ?? "Mới";
 
     public string To => Candidate.To;
 
@@ -175,7 +175,7 @@ public sealed partial class CandidateRow(Candidate candidate) : ObservableObject
     {
         ItemKind.Helm => "Helm",
         ItemKind.Tool => "Tool",
-        _ => "Promote",
+        _ => "Lên stable",
     };
 
     public bool IsTool => Candidate.Kind == ItemKind.Tool;
@@ -228,7 +228,7 @@ public sealed class ToolRow(ToolVersions tool, bool canPromote)
         ? $"{Tool.Unreleased} commit chưa phát hành."
         : "Không có gì mới từ lần phát hành trước.";
 
-    public string Older => Tool.Older.Count == 0 ? "" : "Older: " + string.Join(" · ", Tool.Older);
+    public string Older => Tool.Older.Count == 0 ? "" : "Bản cũ: " + string.Join(" · ", Tool.Older);
 
     public bool HasOlder => Tool.Older.Count > 0;
 }
@@ -388,7 +388,7 @@ public sealed partial class DeployViewModel : ObservableObject
 
     public bool ShowTokenButton => IsLive && !(Backend?.TokenSet ?? true);
 
-    public string RepositoryLine => Backend is { } b ? (b.Sandbox ? $"{b.Repository} · test repository (developer mode)" : b.Repository) : "";
+    public string RepositoryLine => Backend is { } b ? (b.Sandbox ? $"{b.Repository} · repo thử (chế độ dev)" : b.Repository) : "";
 
     /// <summary>Asks the view for a folder picker.</summary>
     public event EventHandler? ChooseFolderRequested;
@@ -405,8 +405,8 @@ public sealed partial class DeployViewModel : ObservableObject
 
     public string DockTitle => Candidates.Count(c => c.IsSelected) switch
     {
-        0 => HasCandidates ? "Pick a release" : "Dock is empty",
-        var n => $"{n} at the dock",
+        0 => HasCandidates ? "Chọn bản để phát hành" : "Bến đang trống",
+        var n => $"{n} tàu ở bến",
     };
 
     /// <summary>The checks in one line, for the scene.</summary>
@@ -416,8 +416,8 @@ public sealed partial class DeployViewModel : ObservableObject
         {
             if (Checks.Count == 0) return "";
             var (blocks, warns) = (Checks.Count(c => c.Blocks), Checks.Count(c => c.Warns));
-            return blocks > 0 ? $"Not ready · {blocks} check{(blocks == 1 ? "" : "s")} failed"
-                : warns > 0 ? $"Ready · {warns} warning{(warns == 1 ? "" : "s")}" : $"Ready · {Checks.Count}/{Checks.Count} checks";
+            return blocks > 0 ? $"Chưa sẵn sàng · {blocks} mục không đạt"
+                : warns > 0 ? $"Sẵn sàng · {warns} cảnh báo" : $"Sẵn sàng · đạt {Checks.Count}/{Checks.Count}";
         }
     }
 
@@ -549,7 +549,7 @@ public sealed partial class DeployViewModel : ObservableObject
         get
         {
             var n = Candidates.Count(c => c.IsSelected);
-            return n == 0 ? "Pick something to release" : $"Start batch · {n} item{(n == 1 ? "" : "s")}";
+            return n == 0 ? "Chọn thứ cần phát hành" : $"Bắt đầu lô · {n} mục";
         }
     }
 
@@ -559,11 +559,11 @@ public sealed partial class DeployViewModel : ObservableObject
         get
         {
             var parts = new List<string>();
-            if (Running is { } r) parts.Add($"1 batch running · {r.Percent}");
+            if (Running is { } r) parts.Add($"1 lô đang chạy · {r.Percent}");
             var ready = Candidates.Count;
-            if (ready > 0) parts.Add($"{ready} ready to release");
+            if (ready > 0) parts.Add($"{ready} bản sẵn sàng");
             var previews = Tools.Count(t => t.CanPromote);
-            if (previews > 0) parts.Add($"{previews} in preview");
+            if (previews > 0) parts.Add($"{previews} bản preview");
             return string.Join(" · ", parts);
         }
     }

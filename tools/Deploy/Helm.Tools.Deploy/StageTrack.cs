@@ -16,7 +16,7 @@ public sealed class StageTrack : Control
     public static readonly StyledProperty<MeterTone> ToneProperty = AvaloniaProperty.Register<StageTrack, MeterTone>(nameof(Tone));
     public static readonly StyledProperty<bool> CompactProperty = AvaloniaProperty.Register<StageTrack, bool>(nameof(Compact));
 
-    public static readonly string[] Steps = ["Queue", "Build", "Publish", "Verify", "Live"];
+    public static readonly string[] Steps = ["Xếp hàng", "Build", "Phát hành", "Kiểm tra", "Đã ra"];
 
     private static readonly Geometry Tick = Geometry.Parse("M-3.2,0.2 L-0.9,2.5 L3.4,-2.4");
 

@@ -22,7 +22,7 @@ public static class DeployDemo
 
     public static BatchProgress Batch(DeployDemoStage stage) => stage switch
     {
-        DeployDemoStage.Problem => new("Batch · 3 items", Now.AddMinutes(-21),
+        DeployDemoStage.Problem => new("Lô · 3 mục", Now.AddMinutes(-21),
         [
             new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Building, 5, 11, "Build Android (arm64)", TimeSpan.FromMinutes(9),
                 Usual: TimeSpan.FromMinutes(4), StepFor: TimeSpan.FromMinutes(11)),
@@ -30,13 +30,13 @@ public static class DeployDemo
                 Note: "Helm không tự duyệt: workflow trên GitHub khác bản Anh đã xem lúc vẽ hình. Mở run để xem rồi tạo lô mới."),
             new("keyboard:stable", "Keyboard 0.1.4 → stable", ItemKind.Promote, ItemStage.Done, 4, 4, null, TimeSpan.Zero),
         ]),
-        DeployDemoStage.Finished => new("Batch · 3 items", Now.AddMinutes(-26),
+        DeployDemoStage.Finished => new("Lô · 3 mục", Now.AddMinutes(-26),
         [
             new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Done, 11, 11, null, TimeSpan.Zero),
             new("flow", "Flow 0.2.0", ItemKind.Tool, ItemStage.Done, 9, 9, null, TimeSpan.Zero),
             new("keyboard:stable", "Keyboard 0.1.4 → stable", ItemKind.Promote, ItemStage.Done, 4, 4, null, TimeSpan.Zero),
         ]),
-        _ => new("Batch · 3 items", Now.AddMinutes(-7),
+        _ => new("Lô · 3 mục", Now.AddMinutes(-7),
         [
             new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Building, 4, 11, "Build Android (arm64)", TimeSpan.FromMinutes(8),
                 Usual: TimeSpan.FromMinutes(4), StepFor: TimeSpan.FromMinutes(2)),
@@ -62,8 +62,8 @@ public static class DeployDemo
 
     public static IReadOnlyList<PreCheck> Checks(bool problem = false) =>
     [
-        new("On main", true, "main = develop = 7c41e2a"),
-        new("CI green", !problem, problem ? "CI trên 7c41e2a đang đỏ: Helm.Ui.Tests (2 lỗi)." : "Build và test đều qua trên commit này."),
+        new("Ở nhánh main", true, "main = develop = 7c41e2a"),
+        new("CI xanh", !problem, problem ? "CI trên 7c41e2a đang đỏ: Helm.Ui.Tests (2 lỗi)." : "Build và test đều qua trên commit này."),
         new("Changelog", true, "CHANGELOG có mục 0.112.0."),
         new("Workflows", false, "release.yml đổi từ lần duyệt trước (2 dòng): sẽ hiện khi vẽ hình.", Blocking: false),
         new("Token", true, "Còn 61 ngày (hết hạn 10/02/2027)."),

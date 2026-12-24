@@ -56,15 +56,15 @@ public sealed record ItemProgress(string Key, string Title, ItemKind Kind, ItemS
     /// <summary>The stage in a word or two (English, a term).</summary>
     public string StageText => Stage switch
     {
-        ItemStage.Waiting => "Waiting",
-        ItemStage.Queued => "Queued",
-        ItemStage.Building => "Building",
-        ItemStage.Publishing => "Publishing",
-        ItemStage.Checking => "Checking",
-        ItemStage.Done => "Done",
-        ItemStage.Failed => "Failed",
-        ItemStage.Cancelled => "Cancelled",
-        _ => "Needs a look",
+        ItemStage.Waiting => "Đang đợi",
+        ItemStage.Queued => "Xếp hàng",
+        ItemStage.Building => "Đang build",
+        ItemStage.Publishing => "Đang phát hành",
+        ItemStage.Checking => "Đang kiểm tra",
+        ItemStage.Done => "Xong",
+        ItemStage.Failed => "Lỗi",
+        ItemStage.Cancelled => "Đã hủy",
+        _ => "Cần xem",
     };
 
     /// <summary>"Build Android · 4/9".</summary>
@@ -110,10 +110,10 @@ public sealed record BatchProgress(string Title, DateTimeOffset StartedAt, IRead
     {
         get
         {
-            var left = Remaining is { } r && !IsOver ? $" · ~{Minutes(r)} left" : "";
-            return $"{DoneCount}/{Items.Count} done{left}";
+            var left = Remaining is { } r && !IsOver ? $" · còn ~{Minutes(r)}" : "";
+            return $"{DoneCount}/{Items.Count} xong{left}";
         }
     }
 
-    public static string Minutes(TimeSpan t) => t.TotalMinutes < 1 ? "<1 min" : $"{Math.Ceiling(t.TotalMinutes):0} min";
+    public static string Minutes(TimeSpan t) => t.TotalMinutes < 1 ? "<1 phút" : $"{Math.Ceiling(t.TotalMinutes):0} phút";
 }
