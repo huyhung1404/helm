@@ -16,6 +16,7 @@ public partial class ReleaseSetupView : UserControl
     {
         DataContext = model;
         InitializeComponent();
+        PortColours.Tint(this);
         if (model is null) return;
         Pattern.Started += (_, _) =>
         {

@@ -1,3 +1,5 @@
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Helm.Core.Deploy;
 
@@ -8,11 +10,14 @@ public sealed class ReleaseApprovalLine(ReleasePromptLine line)
 {
     public string Title => line.Item.Title;
 
+    /// <summary>The item's colour on the Deploy page.</summary>
+    public IBrush Paint { get; } = new ImmutableSolidColorBrush(PortColours.Of(line.Item.Key));
+
     public string Kind => line.Item.Kind switch
     {
         ReleaseItemKind.Helm => "Helm",
         ReleaseItemKind.ToolPublish => "Tool",
-        _ => "Promote",
+        _ => "Lên stable",
     };
 
     public string Detail => line.Item.Tag is { } tag
@@ -37,9 +42,12 @@ public sealed partial class ReleaseApprovalModel(ReleasePromptRequest request) :
 
     public IReadOnlyList<ReleaseApprovalLine> Lines { get; } = request.Lines.Select(l => new ReleaseApprovalLine(l)).ToList();
 
-    public string Eyebrow => (Request.Sandbox ? "RELEASE · TEST REPO · " : "RELEASE · ") + Request.Plan.Repository.ToUpperInvariant();
+    /// <summary>A ship per item, in the picture above.</summary>
+    public IReadOnlyList<string> Ships { get; } = request.Lines.Select(l => l.Item.Key).ToList();
 
-    public string Title => Request.Plan.Items.Count == 1 ? $"Approve {Request.Plan.Items[0].Title}?" : $"Approve batch · {Request.Plan.Items.Count} items";
+    public string Eyebrow => (Request.Sandbox ? "PHÁT HÀNH · REPO THỬ · " : "PHÁT HÀNH · ") + Request.Plan.Repository.ToUpperInvariant();
+
+    public string Title => Request.Plan.Items.Count == 1 ? $"Duyệt {Request.Plan.Items[0].Title}?" : $"Duyệt lô · {Request.Plan.Items.Count} mục";
 
     public bool Sandbox => Request.Sandbox;
 

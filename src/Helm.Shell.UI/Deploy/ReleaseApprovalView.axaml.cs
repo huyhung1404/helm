@@ -28,6 +28,7 @@ public partial class ReleaseApprovalView : UserControl
         _guard = guard;
         DataContext = model;
         InitializeComponent();
+        PortColours.Tint(this);
         model?.SayDefault();
         CloseButton.Click += (_, _) => Finish(null);
         Pattern.Started += (_, _) =>

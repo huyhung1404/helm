@@ -7,29 +7,42 @@
              x:DataType="d:ReleaseSetupModel">
 
     <!-- One gate's token (General → Releases): set up, details, change the pattern, forget. -->
-    <Border Classes="glass" Padding="18,16">
-        <StackPanel Spacing="12">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2">
-                    <TextBlock Classes="head" Text="{Binding Heading}" />
-                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Repository}" />
-                </StackPanel>
-                <Border Grid.Column="1" Classes="tag" VerticalAlignment="Top" IsVisible="{Binding IsReady}">
-                    <TextBlock Text="Locked" ToolTip.Tip="Token đã khoá bằng hình 9 chấm" />
-                </Border>
-            </Grid>
+    <Border Classes="glass" Padding="0" CornerRadius="16" BorderBrush="Transparent" Background="{DynamicResource HelmSheetBackground}">
+        <Panel>
+        <Border CornerRadius="0,0,15,15" ClipToBounds="True" Height="40" VerticalAlignment="Bottom" IsHitTestVisible="False"><d:Swell /></Border>
+        <StackPanel>
+            <!-- Sealed: the harbour's boom is locked and its light is on. Always dusk, so the words are light. -->
+            <ThemeVariantScope RequestedThemeVariant="Dark">
+                <Panel>
+                    <Border CornerRadius="15,15,0,0" ClipToBounds="True"><d:HarbourScene x:Name="Harbour" IsClosed="{Binding !IsSetup}" /></Border>
+                    <Grid ColumnDefinitions="*,Auto" Margin="20,106,20,14">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="head" Text="{Binding Heading}" Foreground="White" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted" FontSize="12" Text="{Binding Repository}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Classes="tag" Margin="10,0,0,0" Padding="10,4" CornerRadius="12" VerticalAlignment="Center" IsVisible="{Binding IsReady}"
+                                ToolTip.Tip="Token đã khoá bằng hình 9 chấm">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:SymbolIcon Symbol="LockClosed" FontSize="14" Foreground="{DynamicResource HelmEyebrow}" />
+                                <TextBlock Text="Đã khóa" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Panel>
+            </ThemeVariantScope>
+        <StackPanel Spacing="12" Margin="20,14,20,38">
 
             <!-- Ready: details and actions -->
             <StackPanel Spacing="12" IsVisible="{Binding IsReady}">
                 <TextBlock Classes="muted" Text="{Binding Details}" TextWrapping="Wrap" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Change pattern"
+                    <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Đổi hình"
                             Command="{Binding StartChangeCommand}" />
                     <Button Grid.Column="1" Classes="ghost danger" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Command="{Binding ForgetCommand}" ToolTip.Tip="Xoá token khỏi máy này">
                         <Panel>
-                            <TextBlock Text="Remove token" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmForget}" />
-                            <TextBlock Text="Press again to remove" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmForget}" />
+                            <TextBlock Text="Xóa token" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding !ConfirmForget}" />
+                            <TextBlock Text="Bấm lần nữa để xóa" Foreground="{DynamicResource HelmDanger}" IsVisible="{Binding ConfirmForget}" />
                         </Panel>
                     </Button>
                 </Grid>
@@ -47,13 +60,22 @@
             <!-- Setup or change: the grid -->
             <StackPanel Spacing="8" IsVisible="{Binding ShowsGrid}">
                 <TextBlock Text="{Binding Step}" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center" />
-                <core:PatternLock x:Name="Pattern" Width="220" Height="220" HorizontalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
-                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel"
+                <ThemeVariantScope RequestedThemeVariant="Dark">
+                    <Panel>
+                        <Border CornerRadius="14" ClipToBounds="True"><d:SeaChart /></Border>
+                        <core:PatternLock x:Name="Pattern" Width="220" Height="220" HorizontalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
+                        <Border CornerRadius="14" BorderThickness="1" BorderBrush="{DynamicResource HelmGlassStroke}" IsHitTestVisible="False" />
+                    </Panel>
+                </ThemeVariantScope>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Hủy"
                         Command="{Binding CancelCommand}" IsVisible="{Binding IsChange}" />
             </StackPanel>
 
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Classes.late="{Binding MessageIsProblem}" Classes.muted="{Binding !MessageIsProblem}" />
         </StackPanel>
+        </StackPanel>
+        <Border Margin="-1" CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource HelmGlassStroke}" IsHitTestVisible="False" />
+        </Panel>
     </Border>
 </UserControl>

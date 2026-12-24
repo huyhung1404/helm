@@ -36,7 +36,7 @@ public sealed partial class ReleaseSetupModel : ObservableObject
 
     public bool Sandbox => _gate.Sandbox;
 
-    public string Heading => Sandbox ? "Test repository token" : "Release token";
+    public string Heading => Sandbox ? "Token repo thử" : "Token phát hành";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsReady), nameof(IsChange), nameof(ShowsGrid))]

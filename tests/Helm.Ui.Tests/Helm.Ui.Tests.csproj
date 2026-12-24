@@ -42,6 +42,13 @@
     <ProjectReference Include="..\..\src\Helm.Modules.Vocab.UI\Helm.Modules.Vocab.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.Wallet.UI\Helm.Modules.Wallet.UI.csproj" />
     <ProjectReference Include="..\..\src\Helm.Modules.QuickCapture.UI\Helm.Modules.QuickCapture.UI.csproj" />
+    <!-- The tool packages the Gallery shows: ScrollBarRoomTests goes through every page of it. -->
+    <ProjectReference Include="..\..\tools\Flow\Helm.Tools.Flow\Helm.Tools.Flow.csproj" />
+    <ProjectReference Include="..\..\tools\Deploy\Helm.Tools.Deploy\Helm.Tools.Deploy.csproj" />
+    <ProjectReference Include="..\..\tools\ClaudeEnv\Helm.Tools.ClaudeEnv\Helm.Tools.ClaudeEnv.csproj" />
+    <ProjectReference Include="..\..\tools\Review\Helm.Tools.Review\Helm.Tools.Review.csproj" />
+    <ProjectReference Include="..\..\tools\Spaces\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj" />
+    <ProjectReference Include="..\..\tools\Keyboard\Helm.Tools.Keyboard.UI\Helm.Tools.Keyboard.UI.csproj" />
   </ItemGroup>
 
   <!-- The Gallery's in-memory stand-ins, so a page runs with its real view model here too. -->
@@ -61,6 +68,12 @@
     <Compile Include="..\..\src\Helm.Gallery\DeployDemo.cs" Link="DeployDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\QuickCaptureDemo.cs" Link="QuickCaptureDemo.cs" />
     <Compile Include="..\..\src\Helm.Gallery\ShellDemo.cs" Link="ShellDemo.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\GalleryPage.cs" Link="GalleryPage.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\ClaudeEnvToolDemo.cs" Link="ClaudeEnvToolDemo.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\DeployToolDemo.cs" Link="DeployToolDemo.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\SpacesToolDemo.cs" Link="SpacesToolDemo.cs" />
+    <Compile Include="..\..\src\Helm.Gallery\Pages\ControlsPage.axaml.cs" Link="Pages\ControlsPage.axaml.cs" />
+    <AvaloniaXaml Include="..\..\src\Helm.Gallery\Pages\ControlsPage.axaml" Link="Pages\ControlsPage.axaml" />
   </ItemGroup>
 
 </Project>
