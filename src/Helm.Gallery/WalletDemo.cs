@@ -169,13 +169,19 @@ internal static class WalletDemo
                 break;
             case WalletStage.Details:
                 while (vm.TransactionPager.HasMore) vm.TransactionPager.ShowMoreCommand.Execute(null);
-                vm.Days.SelectMany(d => d.Rows).First(r => r.HasOriginal && r.IsCategorized && !r.IsDebt).OpenCommand.Execute(null);
+                bool Filed(TransactionRow r) => r.HasOriginal && r.IsCategorized && !r.IsDebt;
+                // On the first morning of a month nothing is filed yet: the month before.
+                if (!vm.Days.SelectMany(d => d.Rows).Any(Filed)) vm.PreviousMonthCommand.Execute(null);
+                while (vm.TransactionPager.HasMore) vm.TransactionPager.ShowMoreCommand.Execute(null);
+                vm.Days.SelectMany(d => d.Rows).First(Filed).OpenCommand.Execute(null);
                 break;
             case WalletStage.DebtForm:
-                vm.ToCategorize.First(r => r.Title.Contains("NGUYEN VAN NAM", StringComparison.Ordinal)).OpenDebtFormCommand.Execute(null);
+                // Nam's transfer comes at 10:05: before that, whatever waits.
+                (vm.ToCategorize.FirstOrDefault(r => r.Title.Contains("NGUYEN VAN NAM", StringComparison.Ordinal)) ?? vm.ToCategorize[0]).OpenDebtFormCommand.Execute(null);
                 break;
             case WalletStage.Fund:
-                vm.Funds!.Rows.First(r => r.IsOver).OpenCommand.Execute(null);
+                // Early in the month no fund is over yet.
+                (vm.Funds!.Rows.FirstOrDefault(r => r.IsOver) ?? vm.Funds.Rows[0]).OpenCommand.Execute(null);
                 break;
             case WalletStage.FundForm:
                 vm.Funds!.OpenAddCommand.Execute(null);

@@ -56,6 +56,26 @@ public sealed class WalletViewTests
     /// <summary>The wall's box of a card.</summary>
     private static Control Box(Window window, OverviewCard card) => Wall(window).Children.Single(c => ReferenceEquals(c.DataContext, card));
 
+    /// <summary>The Gallery reads the real clock: a page of it must open early in the day and early in the month too.</summary>
+    [AvaloniaTheory]
+    [InlineData("2026-12-01 00:05")]
+    [InlineData("2026-12-03 07:00")]
+    [InlineData("2026-12-24 09:50")]
+    [InlineData("2026-12-31 23:55")]
+    public void Every_demo_page_opens_at_any_time(string now)
+    {
+        foreach (var stage in Enum.GetValues<WalletStage>())
+        {
+            var failed = Record.Exception(() =>
+            {
+                var (window, _, _) = Show(_module, stage, now: now);
+                for (var i = 0; i < 5 && Sheet.CloseTopmost(); i++) { }
+                window.Close();
+            });
+            Assert.True(failed is null, $"{stage}: {failed}");
+        }
+    }
+
     [AvaloniaFact]
     public void The_overview_shows_the_money_there_is_now_with_each_account()
     {
