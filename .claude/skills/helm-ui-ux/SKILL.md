@@ -5,8 +5,47 @@ description: Helm's look and feel for every UI change in Helm (Avalonia pages in
 
 # Helm UI/UX
 
-One look for every tool, on Windows, Android, macOS and iOS. Built once in Avalonia (see the repo's CLAUDE.md for where
-code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the reference page: copy its patterns.
+One frame, one world per tool, on Windows, Android, macOS and iOS. Every tool shares Helm's background, layout, controls,
+type sizes and motion rules; on top of them **each tool has a theme of its own** (section 0). Built once in Avalonia (see
+the repo's CLAUDE.md for where code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the reference for
+flow, spacing and controls; Env Switch, Deploy and Novel Reader (`tools/`) are the references for a themed tool.
+
+## 0. Each tool's own theme
+Where this section and a later one differ, this one wins.
+- **One theme per tool, never another tool's.** Taken: Env Switch = space (projects are planets, a switch is a ship's
+  flight), Deploy = a port (a release is a cargo ship sailing to the Live lighthouse), Novel Reader = an ink-wash library
+  pavilion (books on a shelf, misty peaks, a seal). A new or restyled tool picks a new one and is added to this list.
+- **The theme tells the tool's story.** Its pictures show real state (which profile, which step, how far read), not
+  wallpaper. Rich colour, pictures and movement are wanted; a plain page of grey cards is not enough.
+- It must sit well on Helm's graphite background (and the light one): the shared backdrop stays, the theme lives in a scene, the
+  cards and the accents. Reading areas (a chapter's text, a log, a form) stay calm.
+- **Every popup wears the tool's theme too**: sheets, settings, confirmations, forms, the panel beside the text, menus,
+  floating bars and their collapsed pills. A themed page that opens a plain Helm card is unfinished. When a tool is
+  restyled, open each of its popups, on PC and phone, dark and light.
+- How to dress a popup without touching Helm.Ui: `InkSheet` (Novel Reader) and `SpaceSheet` (Env Switch), called right
+  after `Sheet.Show` and after a `GlassDialogs` question opens. They set the theme's own keys (`HelmSheetBackground`,
+  `HelmEyebrow`, `HelmGlassStroke`, `HelmGlassStrokeStrong`, `HelmPillBackground/Foreground`, check box and slider keys) on the
+  card for Dark and Light, and lay the picture behind the content. A switch needs a style on its template part
+  `SwitchKnobBounds`: `BackdropTint` sets its colours on each switch. Open sheets through one helper of the view, so none is
+  missed. A window of its own (Deploy's floating bar) takes the same keys in its resources.
+- **A picture never covers a card's corners or stroke.** Clip it in an inner `Border` whose `CornerRadius` is the card's
+  minus 1 (only the top corners when it is a header) with `ClipToBounds`; the card itself keeps its stroke. In code
+  bind that radius to the card's, never read it once: a sheet just opened still has radius 0 (its corners come from the
+  theme a moment later). Draw the stroke **over** the picture (a `Border` on top with only the stroke; the card's own is
+  off): under it, the picture eats into the corners and they look thinner than the plain ones. Zoom into all four corners of the screenshot, on PC and phone.
+- A big shadow (`HelmHeroShadow`) needs free page around the card: with another card right under it, it is cut at the page's
+  edge and shows as a dark band between the two. Then use `HelmGlassShadow`.
+- What can be done with a thing sits **on** the thing (a book's buttons on its cover), not in a loose row under it.
+- Pictures never sit under a button or text they make harder to read, and never take clicks (`IsHitTestVisible="False"`).
+- **Text to read stays plain**: the painted part of a reading page is its head (title, chapter); the text, its colours and
+  its background are Helm's own, easy on the eyes.
+- A theme's colours are named in one place of the tool (its drawing or sheet class), each with a dark and a light value;
+  pages still use only theme keys. Text keeps a contrast of 4.5 : 1 on the scene.
+- Art is drawn in code (a small `Control` with `Render`): no bitmaps to ship, sharp at every scale. Movement runs on
+  `MotionClock.Run` and **comes to rest** (a few seconds after the page opens, a change or a hover); see section 6.
+- Labels stay plain: a theme never renames a thing so that its meaning has to be guessed (the button says "Release", not
+  "Set sail").
+- A file made from a Lucian UX/UI element keeps its licence comment.
 
 ## 1. Flow first
 - A page reads top to bottom in the order the user works: **where** (which list / item) → **add** → **do** → **done**
@@ -15,7 +54,8 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
   "Add a task").
 - First run: one wide card that shows the steps (1 · 2 · 3), only step 1 active, one button.
 - Empty states say what to do next and point at it ("Add the first task above" with an arrow).
-- No decorative "featured" cards when items are equal (no "Up next" hero for an unordered list).
+- No decorative "featured" cards when items are equal (no "Up next" hero for an unordered list). A hero is right when one item
+  really comes first (Novel Reader's "Continue reading").
 - Tabs replace everything under them, from the page title down, and scroll to the top.
 - Content page ↔ settings: a gear on the content page opens the tool's settings as a **sheet over the page** (no
   navigating away; Done / X closes it). Tracker: `TrackerSettingsView`. A tool that has moved has **no separate
@@ -23,7 +63,7 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
   the tool's on/off switch as its first card.
 - Confirmations (delete…) are `GlassDialogs` (a `Sheet`): the question, what happens, Cancel + the action as a pill. A
   view model gets it through `IDialogService`; the view swaps it in (`viewModel.UseDialogs(new GlassDialogs(() => this))`).
-  Never the OS dialog.
+  Never the OS dialog. A themed tool dresses it like its other sheets (section 0).
 
 ## 2. Surface
 - Background: `core:Backdrop` behind every glass page (spec: `Helm.Core/Ui/BackdropSpec.cs`, the only place for its
@@ -44,6 +84,11 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
 - **A scrolling list keeps room for its scrollbar and shadows**: a `ScrollViewer` inside a column has `Padding="0,0,14,14"`,
   so the bar never touches the cards and the last card's shadow is not cut off. (A page-wide scroller needs it only
   when the page margin is under 16.)
+- **A scrollbar never lies on what it scrolls** (this bug came back many times). The bar floats over the right edge of the
+  content, so every scroller inside a card or sheet leaves it a lane: `Padding="0,0,14,0"` on the `ScrollViewer`, or on
+  the `ListBox` itself (its rows, their hover and selection end before the bar). `ScrollBarRoomTests` (Helm.Ui.Tests) opens
+  every Gallery page at phone and PC width and fails when a bar touches a row, a card or text: add a new list or sheet to
+  the Gallery **with enough rows to scroll**, so the test sees it.
 - **One slim scrollbar everywhere** (`HelmTheme` styles every `ScrollBar`): a 10 px lane with a 4 px rounded thumb in
   `HelmSecondaryText` at 35 % opacity (70 % on hover, 90 % pressed), a see-through track, no auto-hide. Never Fluent's
   expanding bar (it grows a wide dark track under the pointer, which looks heavy on a glass page) and never a per-page
@@ -57,7 +102,7 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
   floats in the empty gap under the bar.
 - Colours only from HelmTheme keys: `HelmGlass`, `HelmGlassHover`, `HelmGlassStroke`, `HelmGlassStrokeStrong` (the
   chosen thing), `HelmEyebrow` (teal accent text), `HelmPillBackground/Foreground`, `HelmSecondaryText`,
-  `HelmDanger`, `HelmSuccess`. Never a raw hex in a page.
+  `HelmDanger`, `HelmSuccess`. Never a raw hex in a page: a tool's own colours come from its theme class (section 0).
 
 ## 3. Type
 - `TextBlock.eyebrow`: the small-caps accent line above a title (date, "START HERE", a field's name), via
@@ -118,7 +163,8 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
   - Motion a control draws itself (a jar's water, a goal's fill, confetti) asks `MotionClock.Run` for frames and says
     when it rests; never a fast `DispatcherTimer`. Keep it in a small control of its own (only that control is drawn
     again) and let it come to rest (a jar's waves move ~2.5 s after a change, then stop).
-  - Never animate the backdrop or anything behind content, and no effect (blur, shadow growth) over a large area. A big
+  - Never animate the backdrop or anything large behind content (a tool's scene is a small control of its own that comes to
+    rest), and no effect (blur, shadow growth) over a large area. A big
     layer that fades (a page) is a `BitmapCache` while it fades (`Motion.EnterPage` does it), and only then.
   - Moving things use `RenderTransform`, never `Canvas.Left/Top` or margins (no layout while they move).
   - Check it: Ctrl+Alt+Shift+R (or General › Help & troubleshooting › Show what is redrawn) flashes what each frame
@@ -179,7 +225,15 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
 - **Insights**: numbers in `stat` (26 semibold) in glass cards, then bars in the accent colour.
 
 ## 8. Writing
-- English UI text in sentence case (Settings, Add a task), short. The eyebrow line is upper case via `core:UpperCase`.
+- **Tools speak Vietnamese** (since 2026-12-24): every word a tool shows (buttons, tips, accessible names, empty states,
+  messages, errors a person can meet, notifications, file pickers, demo data). Short, sentence case, no pronoun for the user.
+  Older English pages (and the English examples in this file) are turned when the page is next worked on. The eyebrow line is
+  upper case via `core:UpperCase`.
+- Stays as it is: tool names (Novel Reader, Env Switch), words the user knows as terms (build, commit, repo, preview, stable,
+  token, pinyin), file names, logs, and **what agents read over MCP** (descriptions, codes: send the enum, never the screen's word).
+- Same thing, same word: tủ sách, chương, mục lục, tên riêng, tải từ web, nghe đọc, bìa; lô, bến, phát hành, lên stable; Hủy, Đóng,
+  Xong, Lưu, Xóa, Cài đặt, Thử lại. "Xóa" deletes for good, "Bỏ" takes away something that can be put back.
+- Vietnamese is longer than English: check Phone 390 again after turning a page.
 - Placeholders say the action and the key ("Add a task — press Enter"). Empty states say what to do next and point at it.
 - A question names the thing ("Delete this task?"), then one sentence says what is removed and what stays.
 - Vietnamese typing must work in every text field (Helm Keyboard): use the shared `TextBox`, never a custom one.
@@ -194,6 +248,8 @@ code goes). Tracker (`src/Helm.Modules.Tracker.UI/TrackerView.axaml`) is the ref
 - Popups are drawn inside the page (`OverlayPopups`); the view scrolls itself.
 
 ## 10. Demo and check
+- Show the demo and wait for the user's OK before committing a UI change.
+- Every popup is a Gallery page too, so `--shot` checks its corners, stroke and colours.
 - Demo in Helm.Gallery (`scripts/gallery.cmd`): the real view with fake data, never an HTML mock-up or a demo-only
   copy. Check Phone 390, Tablet 800, PC; dark and light; tool off.
 - Then in a test Helm (`Helm.exe --no-elevate --allow-multiple --data-dir <scratch>`) to see it with the whole app.
