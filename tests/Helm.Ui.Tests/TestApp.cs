@@ -3,6 +3,9 @@ using Avalonia.Headless;
 using Helm.Core.Ui;
 
 [assembly: AvaloniaTestApplication(typeof(Helm.Ui.Tests.TestApp))]
+// One app for all tests. The default sets up a new one per test, and work an earlier test left on another thread could
+// take the new UI thread first: the next test then failed before its first line ("a different thread owns it").
+[assembly: AvaloniaTestIsolation(AvaloniaTestIsolationLevel.PerAssembly)]
 
 namespace Helm.Ui.Tests;
 
