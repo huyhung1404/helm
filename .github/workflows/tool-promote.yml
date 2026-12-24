@@ -15,8 +15,11 @@ on:
 permissions:
   contents: write
 
+# A queue per promotion, not one for all: GitHub keeps only one waiting run in a queue and cancels the one before it.
+# Runs that write tool-index.json together do it in turn: a refused push starts again from the newest index
+# (tool-release.yml does the same).
 concurrency:
-  group: tool-index
+  group: tool-promote-${{ github.event.inputs.id }}-${{ github.event.inputs.version }}
   cancel-in-progress: false
 
 jobs:
@@ -47,12 +50,21 @@ jobs:
           git -C store config core.autocrlf false
           Set-Location store
           git remote add origin "https://x-access-token:$env:GH_TOKEN@github.com/$env:REPO.git"
-          git fetch -q --depth 1 origin tool-packages
-          if ($LASTEXITCODE -ne 0) { throw "no branch tool-packages yet: release a tool first" }
-          git checkout -q -b tool-packages FETCH_HEAD
-          dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id "${{ github.event.inputs.id }}" --version "${{ github.event.inputs.version }}"
-          if ($LASTEXITCODE -ne 0) { throw "promote failed" }
-          git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "tool: ${{ github.event.inputs.id }} ${{ github.event.inputs.version }} (stable)"
-          git push -q origin tool-packages
-          if ($LASTEXITCODE -ne 0) { throw "push to tool-packages failed" }
+          $attempts = 8
+          for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+            git fetch -q --depth 1 origin tool-packages
+            if ($LASTEXITCODE -ne 0) { throw "no branch tool-packages yet (release a tool first), or the fetch failed" }
+            git checkout -q -f -B tool-packages FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) { throw "checkout of tool-packages failed" }
+            dotnet ../out/toolpack/helm-toolpack.dll index-promote --index tool-index.json --id "${{ github.event.inputs.id }}" --version "${{ github.event.inputs.version }}"
+            if ($LASTEXITCODE -ne 0) { throw "promote failed" }
+            git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "tool: ${{ github.event.inputs.id }} ${{ github.event.inputs.version }} (stable)"
+            if ($LASTEXITCODE -ne 0) { throw "commit to tool-packages failed" }
+            # Never forced: refused when another run pushed since the fetch, and then the promotion is made again on top.
+            git push -q origin tool-packages
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq $attempts) { throw "push to tool-packages failed $attempts times" }
+            Write-Host "tool-packages moved on (attempt $attempt): starting again from the newest index."
+            Start-Sleep -Seconds (Get-Random -Minimum 2 -Maximum 9)
+          }
