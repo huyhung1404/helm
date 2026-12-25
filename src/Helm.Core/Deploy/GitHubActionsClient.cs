@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Helm.Core.Deploy;
 
@@ -20,7 +21,8 @@ public sealed record ActionsRun(
     [property: JsonPropertyName("run_started_at")] DateTimeOffset? StartedAt,
     [property: JsonPropertyName("html_url")] string HtmlUrl,
     [property: JsonPropertyName("actor")] ActionsUser? Actor,
-    [property: JsonPropertyName("triggering_actor")] ActionsUser? TriggeringActor)
+    [property: JsonPropertyName("triggering_actor")] ActionsUser? TriggeringActor,
+    [property: JsonPropertyName("run_attempt")] int Attempt = 1)
 {
     /// <summary>"tool-release.yml" from ".github/workflows/tool-release.yml" (or "...@refs/tags/x").</summary>
     public string WorkflowFile => System.IO.Path.GetFileName(Path.Split('@')[0]);
@@ -63,7 +65,7 @@ public sealed class GitHubApiException(HttpStatusCode status, string message) : 
 /// The few GitHub Actions calls a release needs, for one repository. Without a token it reads only (public repo,
 /// 60 calls an hour); with one it can also approve, cancel and start runs. The token is never logged or shown.
 /// </summary>
-public sealed class GitHubActionsClient
+public sealed partial class GitHubActionsClient
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
@@ -130,6 +132,26 @@ public sealed class GitHubActionsClient
         using var _ = await SendAsync(HttpMethod.Post, Api($"actions/runs/{runId}/cancel"), null, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Runs the failed jobs (and those that need them) of a finished run again: its next attempt.</summary>
+    public async Task RerunFailedJobsAsync(long runId, CancellationToken ct = default)
+    {
+        RequireToken();
+        using var _ = await SendAsync(HttpMethod.Post, Api($"actions/runs/{runId}/rerun-failed-jobs"), null, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>What a release may read by path: nothing private, nothing that leaves the repository.</summary>
+    [GeneratedRegex(@"^(releases(/tags/[\w.+-]+)?|actions/(runs/\d+(/jobs)?|workflows/[\w.-]+/runs)|check-runs/\d+/annotations|contents/tool-index\.json)(\?[\w.=&%-]*)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Readable();
+
+    /// <summary>The JSON at a path under the repository, only those <see cref="Readable"/> names (a file: its content).</summary>
+    public async Task<string> ReadAsync(string path, CancellationToken ct = default)
+    {
+        if (!Readable().IsMatch(path)) throw new ArgumentException($"A batch does not read '{path}'.", nameof(path));
+        var accept = path.StartsWith("contents/", StringComparison.Ordinal) ? "application/vnd.github.raw+json" : null;
+        using var response = await SendAsync(HttpMethod.Get, Api(path), null, ct, accept).ConfigureAwait(false);
+        return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>Starts a workflow by hand ("Run workflow") on <paramref name="gitRef"/>.</summary>
     public async Task DispatchAsync(string workflowFile, string gitRef, IReadOnlyDictionary<string, string> inputs, CancellationToken ct = default)
     {
@@ -158,10 +180,10 @@ public sealed class GitHubActionsClient
         return (await response.Content.ReadFromJsonAsync<T>(Json, ct).ConfigureAwait(false))!;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, CancellationToken ct, string? accept = null)
     {
         using var request = new HttpRequestMessage(method, url);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept ?? "application/vnd.github+json"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Helm", "1.0"));
         if (HasToken) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);

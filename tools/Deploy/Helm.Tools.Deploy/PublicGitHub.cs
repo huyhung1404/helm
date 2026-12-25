@@ -5,19 +5,44 @@ namespace Helm.Tools.Deploy;
 
 /// <summary>
 /// What Deploy reads from GitHub without a token (the repository is public; 60 calls an hour, so it reads little):
-/// CI of a commit, Helm's releases, the tools index, a run after its batch closed.
+/// CI of a commit, Helm's releases, the tools index, a run after its batch closed. While a batch is open it reads through
+/// the batch instead (<see cref="Reader"/>), which has 5000 calls an hour.
 /// </summary>
 public sealed class PublicGitHub(HttpClient http, string repository)
 {
+    /// <summary>The title of the workflow's warning for a test that failed, then passed when run again (scripts/test-retry.ps1).</summary>
+    public const string FlakyTitle = "Passed on retry";
+
     public string Repository { get; } = repository;
+
+    /// <summary>Reads a path under the repository with Helm's token (an open batch's ReadAsync); null: without one.</summary>
+    public Func<string, CancellationToken, Task<string>>? Reader { get; set; }
 
     /// <param name="raw">An API file read: the file itself, not its JSON description.</param>
     private async Task<JsonDocument> GetAsync(string url, CancellationToken ct, bool raw = false)
     {
+        var api = $"https://api.github.com/repos/{Repository}/";
+        if (Reader is { } reader && url.StartsWith(api, StringComparison.Ordinal))
+        {
+            try
+            {
+                return JsonDocument.Parse(await reader(url[api.Length..], ct).ConfigureAwait(false));
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // The batch just closed, or its token may not read this: the public way below.
+            }
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("Helm-Deploy", "1.0"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(raw ? "application/vnd.github.raw" : "application/vnd.github+json"));
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
+        if (response.Headers.TryGetValues("x-ratelimit-remaining", out var left) && left.First() == "0" && !response.IsSuccessStatusCode)
+        {
+            var until = response.Headers.TryGetValues("x-ratelimit-reset", out var reset) && long.TryParse(reset.First(), out var unix)
+                ? $", đọc lại được lúc {DateTimeOffset.FromUnixTimeSeconds(unix).ToLocalTime():HH:mm}" : "";
+            throw new HttpRequestException($"GitHub hết lượt đọc không token (60 lần/giờ cho cả máy){until}.", null, response.StatusCode);
+        }
         if (!response.IsSuccessStatusCode) throw new HttpRequestException($"GitHub {(int)response.StatusCode} cho {url}", null, response.StatusCode);
         return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
     }
@@ -45,18 +70,41 @@ public sealed class PublicGitHub(HttpClient http, string repository)
         var problems = new List<string>();
         foreach (var run in failedRuns)
         {
-            using var jobs = await GetAsync($"https://api.github.com/repos/{Repository}/actions/runs/{run}/jobs?per_page=50", ct).ConfigureAwait(false);
-            foreach (var job in jobs.RootElement.GetProperty("jobs").EnumerateArray().Where(j => j.GetProperty("conclusion").GetString() == "failure"))
-            {
-                using var notes = await GetAsync($"https://api.github.com/repos/{Repository}/check-runs/{job.GetProperty("id").GetInt64()}/annotations?per_page=50", ct)
-                    .ConfigureAwait(false);
-                var found = FailureNotes(notes.RootElement);
-                problems.AddRange(found.Count > 0 ? found : [FailedStep(job)]);
-            }
+            problems.AddRange((await RunNotesAsync(run, ct).ConfigureAwait(false)).Failures);
             if (problems.Count > 0) break; // one failed run says enough (the other branch runs the same commit)
         }
         return problems.Distinct().Take(max).ToList();
     }
+
+    /// <summary>
+    /// What a run's last attempt says about itself: why each failed job failed (its failure annotations: a test's name and
+    /// message, a build error; else the failed step), and the tests that passed only when run again.
+    /// </summary>
+    public async Task<RunNotes> RunNotesAsync(long run, CancellationToken ct = default)
+    {
+        using var jobs = await GetAsync($"https://api.github.com/repos/{Repository}/actions/runs/{run}/jobs?per_page=50", ct).ConfigureAwait(false);
+        var (failures, flaky) = (new List<string>(), new List<string>());
+        foreach (var job in jobs.RootElement.GetProperty("jobs").EnumerateArray())
+        {
+            var failed = job.GetProperty("conclusion").GetString() == "failure";
+            if (!failed && job.GetProperty("conclusion").GetString() != "success") continue;
+            using var notes = await GetAsync($"https://api.github.com/repos/{Repository}/check-runs/{job.GetProperty("id").GetInt64()}/annotations?per_page=50", ct)
+                .ConfigureAwait(false);
+            flaky.AddRange(FlakyTests(notes.RootElement));
+            if (!failed) continue;
+            var found = FailureNotes(notes.RootElement);
+            failures.AddRange(found.Count > 0 ? found : [FailedStep(job)]);
+        }
+        return new RunNotes(failures.Distinct().ToList(), flaky.Distinct().ToList());
+    }
+
+    /// <summary>The tests that failed and then passed when run again, by name.</summary>
+    public static IReadOnlyList<string> FlakyTests(JsonElement annotations) =>
+        annotations.EnumerateArray()
+            .Where(a => a.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == FlakyTitle)
+            .Select(a => (a.GetProperty("message").GetString() ?? "").Split('\n')[0].Trim())
+            .Where(m => m.Length > 0)
+            .ToList();
 
     /// <summary>The failure annotations, without GitHub's own "Process completed with exit code" line.</summary>
     public static IReadOnlyList<string> FailureNotes(JsonElement annotations) =>

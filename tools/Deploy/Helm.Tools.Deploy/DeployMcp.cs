@@ -40,6 +40,11 @@ public static class DeployMcp
             Schema(("items", "array", "Candidate keys to release together, e.g. [\"helm\"] or [\"helm\", \"spaces\"].", true),
                 ("stable", "array", "Tool keys among items that also go stable in the same run (else they go out as preview).", false)),
             (args, ct) => StartAsync(holder, args, ct)),
+
+        new("deploy_rerun",
+            "Runs what failed in the last batch again, in the same GitHub runs (only their failed jobs; what passed is kept). Nothing is committed, tagged or pushed. Helm opens Deploy and asks the user to draw their 9-dot pattern first. Use it when deploy_status shows the batch over with items whose can_rerun is true; read their note first: a real failure needs a fix and a new release, not a re-run.",
+            Schema(),
+            (_, ct) => RerunAsync(holder, ct)),
     ];
 
     private static async Task<object?> StatusAsync(DeployHolder holder, bool progressOnly, CancellationToken ct)
@@ -86,27 +91,47 @@ public static class DeployMcp
             .Select(c => new CandidateRow(c) { IsSelected = true, Stable = c.Kind == ItemKind.Tool ? stable.Contains(c.Key) : c.Stable })
             .ToList();
 
-        // On the UI thread: Deploy comes to the front, then the batch asks for the pattern there.
-        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        post(async () =>
-        {
-            try
-            {
-                holder.OpenPage?.Invoke();
-                done.TrySetResult(await backend.StartAsync(picked));
-            }
-            catch (Exception e)
-            {
-                done.TrySetException(e);
-            }
-        });
-        var said = await done.Task.WaitAsync(ct).ConfigureAwait(false);
+        var said = await AskAsync(holder, post, () => backend.StartAsync(picked), ct).ConfigureAwait(false);
         return said switch
         {
             null => new { started = true, title = backend.Running?.Title, items = picked.Select(p => p.Candidate.Key) },
             "" => new { started = false, reason = "Người dùng đã huỷ hình: không có gì được commit hay đẩy lên." },
             _ => new { started = false, reason = said },
         };
+    }
+
+    private static async Task<object?> RerunAsync(DeployHolder holder, CancellationToken ct)
+    {
+        if (holder.Backend is not { } backend || holder.Post is not { } post) return NotRunning;
+        if (backend.IsRunning) return new { started = false, reason = "Một lô đang chạy: theo dõi nó bằng deploy_status." };
+        if (backend.Progress is not { CanRerun: true } last) return new { started = false, reason = "Không có phần nào hỏng để chạy lại." };
+        var items = last.Items.Where(i => i.CanRerun).Select(i => i.Key).ToList();
+        var said = await AskAsync(holder, post, backend.RerunAsync, ct).ConfigureAwait(false);
+        return said switch
+        {
+            null => new { started = true, title = backend.Running?.Title, items },
+            "" => new { started = false, reason = "Người dùng đã huỷ hình: không chạy lại gì." },
+            _ => new { started = false, reason = said },
+        };
+    }
+
+    /// <summary>On the UI thread: Deploy comes to the front, then the batch asks for the pattern there.</summary>
+    private static async Task<string?> AskAsync(DeployHolder holder, Action<Action> post, Func<Task<string?>> start, CancellationToken ct)
+    {
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        post(async () =>
+        {
+            try
+            {
+                holder.OpenPage?.Invoke();
+                done.TrySetResult(await start());
+            }
+            catch (Exception e)
+            {
+                done.TrySetException(e);
+            }
+        });
+        return await done.Task.WaitAsync(ct).ConfigureAwait(false);
     }
 
     private static object? Running(IDeployBackend backend) => backend.Progress is not { } p ? null : new
@@ -126,6 +151,7 @@ public static class DeployMcp
             steps = $"{i.StepsDone}/{i.StepsTotal}",
             remaining_min = i.Remaining is { } r ? (int?)Math.Ceiling(r.TotalMinutes) : null,
             slow = i.Stalled,
+            can_rerun = i.CanRerun,
             note = i.Note,
         }),
     };

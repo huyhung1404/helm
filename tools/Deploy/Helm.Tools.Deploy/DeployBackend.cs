@@ -68,6 +68,8 @@ public sealed class DeployBackend : IDeployBackend
     public Task<string?> StartAsync(IReadOnlyList<CandidateRow> picked) =>
         RepoFolder is { } folder ? _runner.StartAsync(new ProcessGit(folder), picked) : Task.FromResult<string?>("Chọn thư mục repo Helm trước.");
 
+    public Task<string?> RerunAsync() => _runner.RerunAsync();
+
     public void Stop() => _runner.Stop();
 
     public void ShowOverlay() => _overlay.Show();

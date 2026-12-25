@@ -51,14 +51,40 @@ and approves a run only when all of the following hold:
   (line ends are ignored);
 - the run's environment is one this token may approve.
 
-An item is bound to the first run approved for it. Any other run, a re-run included, needs a new batch. The batch
-closes when every item is approved, when it is stopped, after **2 hours**, or when Helm quits; the token is then
-dropped. Malware that reads Helm's memory during a batch could take the token. Such malware could already read
+An item is bound to the first run approved for it. Any other run needs a new batch, and so does running one again (below).
+Once every item is approved the batch has nothing left to approve, but it keeps the token to **read** the runs to their
+end: without it GitHub allows 60 reads an hour for the whole PC, which ran out during a release (403, 2026-12-24). It
+closes when the Deploy tool says the batch is over, when it is stopped, after **2 hours**, or when Helm quits; the token
+is then dropped. The tool may read through the batch (`IReleaseBatch.ReadAsync`), only the paths a release needs
+(`GitHubActionsClient.Readable`). Malware that reads Helm's memory during a batch could take the token. Such malware could already read
 Hùng's git credentials, so the batch adds little to that risk.
 
 Only one prompt can be open at a time. A stroke drawn while any injected mouse input was seen (SendInput, scripts,
 UI Automation moving the pointer) is refused before it is tried, so it costs no try. Touch input reaches Avalonia
 through WM_POINTER and is not checked this way.
+
+### Running a failed part again (SDK 1.6)
+
+"Chạy lại phần hỏng" in Deploy (or MCP `deploy_rerun`) opens a **new batch, with a new pattern**, whose items name the
+runs of the last one (`ReleaseLine.RerunOf`). No commit, tag or push. The prompt says "· chạy lại" after each title. For
+such an item the session:
+
+- is bound to that run id from the start, and checks everything above except the run's age;
+- checks the workflow file too before it runs anything (a job may run again without waiting for approval);
+- runs the run's **failed jobs** again (`rerun-failed-jobs`; what passed is kept), once; a run that still waits for
+  approval, such as a tool held for a Helm that failed, is not run again but simply approved in its turn;
+- ignores the old attempt until GitHub shows the new one, and approves the run at most once.
+
+Offered for runs that failed, were cancelled or were never approved; not for one that succeeded, nor for one Helm refused
+to approve. Deploy keeps the last batch in memory only: after a restart of Helm, run it again on GitHub.
+
+### Tests that fail now and then
+
+`release.yml` and `tool-release.yml` run the tests through `scripts/test-retry.ps1`: a failed test runs once more by
+itself. If it passes, the release goes on and the item says "Test chập chờn, chạy lại mới qua: …" (the log too); if it
+fails again, the release stops and the item names it. Build errors, crashes, errors outside a test and more than 20
+failures stop it at once. `ci.yml` has no second try: a flaky test stays red there, or nobody mends it. The messages are
+annotations of the job, so Deploy reads them without the job's log.
 
 ## Developer mode
 
@@ -81,7 +107,8 @@ Helm's own repository.
 `tests/Helm.Tests/Deploy/ReleaseGateTests.cs`: pattern rules, the token store (seal, wrong patterns, waits, wipe,
 change of pattern) and the session against a fake GitHub (approves a matching run once; refuses another commit,
 another person, another tag, another workflow, an old run or a changed workflow file; an item stays bound to its run;
-the batch closes after its lifetime; a promotion is approved only after the batch started it).
+the batch stays open to read after the last approval and closes after its lifetime; a re-run runs only the named, failed
+run again, once; a promotion is approved only after the batch started it).
 `tests/Helm.Ui.Tests/DeployViewTests.cs`: the grid (dots, a stroke over a free dot, no automation peer) and the prompt
 (a wrong pattern, then the right one opens the batch; a short stroke is never tried; the changed workflow is shown).
 Gallery: Deploy · Batch prompt / One item / General · token setup / General · token ready.
@@ -114,7 +141,8 @@ repository is the first P1 check.
      pattern is cancelled, the commit is undone (`reset --keep`).
   5. Starts promotions (`DispatchAsync`), then reads each run every 8 s through the batch and approves it when it
      waits. **A tool is held until Helm is published** when both are in the batch.
-  6. Once the batch is closed (everything approved), it reads without a token every 90 s.
+  6. Reads through the batch until every item is over; if the batch closed before (2 hours), without a token every 90 s.
+     A tool whose Helm failed is let go ("Chưa duyệt vì Helm chưa ra"): its run stays waiting for a re-run of both.
   7. Checks the result: Helm's release is published with `Helm-win-Setup.exe` and `Helm-android.apk`, each with a
      SHA-256 digest; the tool index lists the version.
   8. Writes the log (`history.json`) and learns how long each step takes (`step-times.json`) to estimate the time
@@ -123,7 +151,8 @@ repository is the first P1 check.
   batch (`progress_only` for the batch alone, no git or GitHub reads); `deploy_start(items, stable?)` brings Deploy to
   the front and starts a batch of the named candidate keys ("helm", a tool id, "keyboard:stable"). Helm asks before
   the call (it changes something), and the batch still asks for the 9-dot pattern: nothing is committed, tagged or
-  pushed without it, and a cancelled pattern returns `started=false`.
+  pushed without it, and a cancelled pattern returns `started=false`. `deploy_rerun` runs the failed part again, with the
+  same question and pattern.
 - **Overlay** (`OverlayHost`): an Avalonia window of the tool. It is topmost, not activated when shown, and not in the
   taskbar. It is placed at the bottom right the first time, then where it was left (and moved back if that monitor is
   gone). It moves by dragging or with the ⋯ menu (a corner), opens and collapses with a double click, and shows Close

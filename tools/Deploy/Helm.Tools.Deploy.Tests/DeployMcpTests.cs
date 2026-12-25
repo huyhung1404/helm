@@ -40,6 +40,21 @@ public sealed class DeployMcpTests
             return Task.FromResult(Answer);
         }
 
+        public Task<string?> RerunAsync()
+        {
+            Reruns++;
+            return Task.FromResult(Answer);
+        }
+
+        public int Reruns { get; private set; }
+
+        /// <summary>A batch that is over, Helm failed.</summary>
+        public void Fail() => Last = new BatchProgress("Helm v0.113.0", DateTimeOffset.Now,
+            [new ItemProgress("helm", "Helm v0.113.0", ItemKind.Helm, ItemStage.Failed, 2, 9, null, null, Note: "Hỏng: FooTests.Bar", CanRerun: true)]);
+
+        private BatchProgress? Last { get; set; }
+        public BatchProgress? Progress => Last ?? Running?.Progress;
+
         public void Stop() { }
         public void ShowOverlay() { }
         public void OpenTokenSettings() { }
@@ -105,6 +120,25 @@ public sealed class DeployMcpTests
     }
 
     [Fact]
+    public async Task Rerun_opens_deploy_and_needs_a_failure()
+    {
+        var (holder, backend) = Make();
+        Assert.False(Json(await Call(holder, "deploy_rerun", "{}")).GetProperty("started").GetBoolean());
+        Assert.Equal(0, backend.Reruns);
+
+        backend.Fail();
+        var item = Json(await Call(holder, "deploy_status", """{"progress_only":true}""")).GetProperty("running").GetProperty("items")[0];
+        Assert.Equal((true, "Hỏng: FooTests.Bar"), (item.GetProperty("can_rerun").GetBoolean(), item.GetProperty("note").GetString()));
+        var result = Json(await Call(holder, "deploy_rerun", "{}"));
+        Assert.True(result.GetProperty("started").GetBoolean());
+        Assert.Equal("helm", result.GetProperty("items")[0].GetString());
+        Assert.Equal((1, 1), (backend.Reruns, backend.Opened));
+
+        backend.Answer = "";
+        Assert.Contains("huỷ", Json(await Call(holder, "deploy_rerun", "{}")).GetProperty("reason").GetString());
+    }
+
+    [Fact]
     public async Task An_unknown_item_is_refused_with_what_can_go()
     {
         var (holder, backend) = Make();
@@ -120,5 +154,6 @@ public sealed class DeployMcpTests
         var tools = DeployMcp.Tools(new DeployHolder());
         Assert.True(tools.Single(t => t.Name == "deploy_status").ReadOnly);
         Assert.False(tools.Single(t => t.Name == "deploy_start").ReadOnly);
+        Assert.False(tools.Single(t => t.Name == "deploy_rerun").ReadOnly);
     }
 }

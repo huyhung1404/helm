@@ -21,7 +21,15 @@ public enum ReleaseKind
 /// <param name="WorkflowText">The workflow file at that commit (git cat-file): Helm shows what changed since its last approval.</param>
 /// <param name="Inputs">For a promotion: its inputs ("id", "version").</param>
 public sealed record ReleaseLine(string Key, ReleaseKind Kind, string Title, string? Tag, string CommitSha, string WorkflowText,
-    IReadOnlyDictionary<string, string>? Inputs = null);
+    IReadOnlyDictionary<string, string>? Inputs = null)
+{
+    /// <summary>
+    /// The line goes on with a run that exists already (from an earlier batch: it failed, was cancelled, or still waits)
+    /// instead of a new one: the line is bound to this run id, and <see cref="IReleaseBatch.RerunAsync"/> starts it
+    /// again. Null: a new run, as before. Since SDK 1.6.
+    /// </summary>
+    public long? RerunOf { get; init; }
+}
 
 /// <summary>A GitHub Actions run as a batch reads it.</summary>
 /// <param name="Id">The run's id.</param>
@@ -76,7 +84,10 @@ public interface IReleaseGate
     Task<IReleaseBatch?> BeginAsync(IReadOnlyList<ReleaseLine> lines, CancellationToken ct = default);
 }
 
-/// <summary>An open batch. Close it when done; it also closes by itself after two hours or once every line is approved.</summary>
+/// <summary>
+/// An open batch. Close it when done; it also closes by itself after two hours. Once every line is approved it only
+/// reads (until Helm 0.115 it closed then).
+/// </summary>
 public interface IReleaseBatch : IDisposable
 {
     IReadOnlyList<ReleaseLine> Lines { get; }
@@ -105,6 +116,21 @@ public interface IReleaseBatch : IDisposable
 
     /// <summary>Cancels the line's run.</summary>
     Task CancelAsync(string key, long runId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Runs a <see cref="ReleaseLine.RerunOf"/> line's failed jobs again, once; a run that still waits for approval is
+    /// left as it is (approve it as usual). Until the new attempt shows, <see cref="FindRunAsync"/> gives null. Since SDK 1.6.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The run is not the line's, or the batch is closed.</exception>
+    Task RerunAsync(string key, CancellationToken ct = default) => throw new NotSupportedException("This Helm cannot run a release again.");
+
+    /// <summary>
+    /// Reads GitHub's API with the batch's token (5000 calls an hour; without one 60, shared by the whole PC): the
+    /// answer's JSON. <paramref name="path"/> is under the repository and one of the few a release needs: releases,
+    /// workflow runs, a job's annotations ("check-runs/&lt;id&gt;/annotations"), tool-index.json. Since SDK 1.6.
+    /// </summary>
+    /// <exception cref="ArgumentException">Another path.</exception>
+    Task<string> ReadAsync(string path, CancellationToken ct = default) => throw new NotSupportedException("This Helm does not read for a batch.");
 
     /// <summary>Ends the batch now: nothing more is approved.</summary>
     void Close();

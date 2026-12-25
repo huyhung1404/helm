@@ -132,6 +132,9 @@ public sealed partial class BatchModel : ObservableObject
 
     public bool IsOver => Progress.IsOver;
 
+    /// <summary>Over, with runs that failed: they can run again.</summary>
+    public bool CanRerun => Progress.CanRerun;
+
     public void Update(BatchProgress progress)
     {
         Progress = progress;
@@ -145,7 +148,7 @@ public sealed partial class BatchModel : ObservableObject
             foreach (var item in progress.Items) Rows.Add(new ItemRow(item));
         }
         Voyage = progress.Items.Select(Deploy.Voyage.Of).ToList();
-        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started), nameof(IsOver), nameof(Phase) })
+        foreach (var name in new[] { nameof(Title), nameof(Summary), nameof(Fraction), nameof(Percent), nameof(Tone), nameof(Headline), nameof(Started), nameof(IsOver), nameof(Phase), nameof(CanRerun) })
             OnPropertyChanged(name);
     }
 }
@@ -323,6 +326,9 @@ public interface IDeployBackend
     /// <summary>Starts a batch; what went wrong, "" when cancelled, null when it runs.</summary>
     Task<string?> StartAsync(IReadOnlyList<CandidateRow> picked);
 
+    /// <summary>Runs what failed in the last batch again (a new pattern); answers like <see cref="StartAsync"/>.</summary>
+    Task<string?> RerunAsync() => Task.FromResult<string?>("Không có phần nào hỏng để chạy lại.");
+
     void Stop();
 
     void ShowOverlay();
@@ -356,6 +362,7 @@ public sealed partial class DeployViewModel : ObservableObject
             Running = backend.Running;
             OnPropertyChanged(nameof(CanStart));
             OnPropertyChanged(nameof(IsRunningNow));
+            OnPropertyChanged(nameof(CountsLine));
         };
     }
 
@@ -559,7 +566,7 @@ public sealed partial class DeployViewModel : ObservableObject
         get
         {
             var parts = new List<string>();
-            if (Running is { } r) parts.Add($"1 lô đang chạy · {r.Percent}");
+            if (Running is { IsOver: false } r) parts.Add($"1 lô đang chạy · {r.Percent}");
             var ready = Candidates.Count;
             if (ready > 0) parts.Add($"{ready} bản sẵn sàng");
             var previews = Tools.Count(t => t.CanPromote);
@@ -576,16 +583,28 @@ public sealed partial class DeployViewModel : ObservableObject
     public event EventHandler? OverlayRequested;
 
     [RelayCommand]
-    private async Task StartAsync()
+    private Task StartAsync()
     {
         StartRequested?.Invoke(this, EventArgs.Empty);
-        if (Backend is null) return;
+        return RunAsync("Đang tạo commit release, rồi Helm hỏi hình…", b => b.StartAsync(Candidates.Where(c => c.IsSelected).ToList()),
+            "Đã huỷ: không có gì được đẩy lên.");
+    }
+
+    /// <summary>What failed runs again, in the same runs on GitHub: Helm asks for the pattern, nothing is committed or pushed.</summary>
+    [RelayCommand]
+    private Task RerunAsync() =>
+        RunAsync("Helm hỏi hình để chạy lại phần hỏng…", b => b.RerunAsync(), "Đã huỷ: không chạy lại gì.");
+
+    /// <summary>Starts a batch through the backend and says how it went.</summary>
+    private async Task RunAsync(string asking, Func<IDeployBackend, Task<string?>> start, string cancelled)
+    {
+        if (Backend is null || IsBusy) return;
         IsBusy = true;
-        Say("Đang tạo commit release, rồi Helm hỏi hình…", false);
+        Say(asking, false);
         string? problem;
         try
         {
-            problem = await Backend.StartAsync(Candidates.Where(c => c.IsSelected).ToList());
+            problem = await start(Backend);
         }
         finally
         {
@@ -600,7 +619,7 @@ public sealed partial class DeployViewModel : ObservableObject
         }
         else
         {
-            Say(problem.Length == 0 ? "Đã huỷ: không có gì được đẩy lên." : problem, problem.Length > 0);
+            Say(problem.Length == 0 ? cancelled : problem, problem.Length > 0);
         }
     }
 

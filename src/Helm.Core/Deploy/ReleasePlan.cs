@@ -28,8 +28,9 @@ public enum ReleaseItemKind
 /// <param name="CommitSha">The full commit the run must be on.</param>
 /// <param name="WorkflowText">The workflow file at that commit, as the caller read it from git; Helm shows what changed since its last approval.</param>
 /// <param name="Inputs">For a promotion: its inputs (id, version).</param>
+/// <param name="RerunOf">A run of an earlier batch to go on with (its failed jobs run again), instead of a new run.</param>
 public sealed record ReleaseItem(string Key, ReleaseItemKind Kind, string Title, string Workflow, string? Tag, string CommitSha,
-    string WorkflowText, IReadOnlyDictionary<string, string>? Inputs = null)
+    string WorkflowText, IReadOnlyDictionary<string, string>? Inputs = null, long? RerunOf = null)
 {
     public const string HelmWorkflow = "release.yml";
     public const string ToolWorkflow = "tool-release.yml";

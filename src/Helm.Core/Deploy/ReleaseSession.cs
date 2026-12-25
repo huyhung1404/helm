@@ -22,8 +22,9 @@ public sealed record ApprovalResult(ApprovalState State, string? Reason = null)
 
 /// <summary>
 /// One batch after Hùng drew the pattern: it holds the opened token in memory and approves only the runs its plan
-/// names, each once. It closes when told, when every item is approved, or after <see cref="Lifetime"/>; then the
-/// token is dropped. Nothing outside it ever sees the token.
+/// names, each once. Once every item is approved the token has nothing left to approve and only reads the runs to
+/// their end (without it, 60 reads an hour for the whole PC run out before a release does). It closes when told (the
+/// batch is over) or after <see cref="Lifetime"/>; then the token is dropped. Nothing outside it ever sees the token.
 /// </summary>
 public sealed class ReleaseSession : IDisposable
 {
@@ -38,6 +39,8 @@ public sealed class ReleaseSession : IDisposable
     private readonly ConcurrentDictionary<string, long> _boundRuns = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _approved = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _dispatched = new(StringComparer.Ordinal);
+    /// <summary>For a <see cref="ReleaseItem.RerunOf"/> item once <see cref="RerunAsync"/> ran: the first attempt that is this batch's.</summary>
+    private readonly ConcurrentDictionary<string, int> _fromAttempt = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <param name="approver">The token owner's login: the runs must have been started by them.</param>
@@ -54,6 +57,8 @@ public sealed class ReleaseSession : IDisposable
         _now = clock ?? (() => DateTimeOffset.UtcNow);
         StartedAt = _now();
         ExpiresAt = StartedAt + Lifetime;
+        foreach (var item in plan.Items)
+            if (item.RerunOf is { } run) _boundRuns[item.Key] = run;
     }
 
     public ReleasePlan Plan { get; }
@@ -81,7 +86,12 @@ public sealed class ReleaseSession : IDisposable
     public async Task<ActionsRun?> FindRunAsync(string key, CancellationToken ct = default)
     {
         var item = Item(key);
-        if (RunOf(key) is { } bound) return await Reader.GetRunAsync(bound, ct).ConfigureAwait(false);
+        if (RunOf(key) is { } bound)
+        {
+            var run = await Reader.GetRunAsync(bound, ct).ConfigureAwait(false);
+            // A run being run again shows its old, failed attempt for a moment: that is not the batch's.
+            return item.RerunOf is null || (_fromAttempt.TryGetValue(key, out var from) && run.Attempt >= from) ? run : null;
+        }
         var runs = item.Kind == ReleaseItemKind.ToolPromote
             ? await Reader.ListRunsAsync(item.Workflow, "main", "workflow_dispatch", 5, ct).ConfigureAwait(false)
             : await Reader.ListRunsAsync(item.Workflow, item.Tag, "push", 5, ct).ConfigureAwait(false);
@@ -92,7 +102,7 @@ public sealed class ReleaseSession : IDisposable
     public async Task DispatchAsync(string key, CancellationToken ct = default)
     {
         var item = Item(key);
-        if (item.Kind != ReleaseItemKind.ToolPromote) throw new InvalidOperationException($"{item.Title} is started by its tag.");
+        if (item.Kind != ReleaseItemKind.ToolPromote || item.RerunOf is not null) throw new InvalidOperationException($"{item.Title} is started by its tag.");
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -108,9 +118,51 @@ public sealed class ReleaseSession : IDisposable
     }
 
     /// <summary>
+    /// Goes on with the run a <see cref="ReleaseItem.RerunOf"/> item names, once per batch: a finished run gets its failed
+    /// jobs run again; one that still waits for approval (or runs) is left as it is. The run must be the item's, and its
+    /// workflow file the one Hùng was shown: the jobs run again without another approval when their approval stands.
+    /// </summary>
+    public async Task RerunAsync(string key, CancellationToken ct = default)
+    {
+        var item = Item(key);
+        if (item.RerunOf is not { } runId) throw new InvalidOperationException($"{item.Title}: không phải lần chạy lại.");
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsOpen) throw new InvalidOperationException("The batch is closed.");
+            if (_fromAttempt.ContainsKey(key)) return;
+            var client = _client!;
+            var run = await client.GetRunAsync(runId, ct).ConfigureAwait(false);
+            if (Mismatch(item, run) is { } why) throw new InvalidOperationException(why);
+            if (run.Status != "completed")
+            {
+                _fromAttempt[key] = run.Attempt;
+                return;
+            }
+            if (run.Conclusion == "success") throw new InvalidOperationException($"{item.Title}: run đã xong, không có phần nào hỏng.");
+            var text = System.Text.Encoding.UTF8.GetString(await client.ReadFileAtAsync(run.HeadSha, item.WorkflowPath, ct).ConfigureAwait(false));
+            if (WorkflowHashes.Of(text) != item.WorkflowHash) throw new InvalidOperationException($"{item.Title}: workflow trên GitHub khác bản Anh đã xem.");
+            _fromAttempt[key] = run.Attempt + 1;
+            try
+            {
+                await client.RerunFailedJobsAsync(runId, ct).ConfigureAwait(false);
+            }
+            catch (GitHubApiException)
+            {
+                _fromAttempt.TryRemove(key, out _);
+                throw;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
     /// Approves the run for the item when it waits for a reviewer and matches the plan exactly: the workflow, the
     /// commit, the tag, how and by whom it was started, when, and the workflow file's text. An item binds to the first
-    /// run approved for it; a different run (a re-run included) is refused.
+    /// run approved for it; a different run is refused, and so is a run's old attempt when the item is a re-run.
     /// </summary>
     public async Task<ApprovalResult> TryApproveAsync(string key, long runId, CancellationToken ct = default)
     {
@@ -125,6 +177,7 @@ public sealed class ReleaseSession : IDisposable
             var run = await client.GetRunAsync(runId, ct).ConfigureAwait(false);
             if (Mismatch(item, run) is { } why) return new ApprovalResult(ApprovalState.Refused, why);
             if (run.Status != "waiting") return ApprovalResult.NotWaiting;
+            if (item.RerunOf is not null && (!_fromAttempt.TryGetValue(key, out var from) || run.Attempt < from)) return ApprovalResult.NotWaiting;
 
             var text = System.Text.Encoding.UTF8.GetString(await client.ReadFileAtAsync(run.HeadSha, item.WorkflowPath, ct).ConfigureAwait(false));
             if (WorkflowHashes.Of(text) != item.WorkflowHash)
@@ -138,7 +191,6 @@ public sealed class ReleaseSession : IDisposable
             await client.ApproveAsync(runId, mine, $"Helm: lô {StartedAt.ToLocalTime():dd/MM HH:mm}, {item.Title}", ct).ConfigureAwait(false);
             _approved[key] = true;
             _approvals.Record(item.WorkflowPath, text);
-            if (Plan.Items.All(i => _approved.ContainsKey(i.Key))) CloseLocked();
             return new ApprovalResult(ApprovalState.Approved);
         }
         finally
@@ -151,10 +203,11 @@ public sealed class ReleaseSession : IDisposable
     public async Task CancelAsync(string key, long runId, CancellationToken ct = default)
     {
         var item = Item(key);
-        if (!IsOpen) throw new InvalidOperationException("The batch is closed.");
-        var run = await _client!.GetRunAsync(runId, ct).ConfigureAwait(false);
+        // Kept here: stopping a batch cancels its runs and closes it at once, and the cancel must still go out.
+        var client = Reader;
+        var run = await client.GetRunAsync(runId, ct).ConfigureAwait(false);
         if (Mismatch(item, run) is { } why) throw new InvalidOperationException(why);
-        await _client.CancelAsync(runId, ct).ConfigureAwait(false);
+        await client.CancelAsync(runId, ct).ConfigureAwait(false);
     }
 
     /// <summary>Why the run is not one the item allows; null when it is.</summary>
@@ -170,12 +223,12 @@ public sealed class ReleaseSession : IDisposable
         if (item.Kind == ReleaseItemKind.ToolPromote)
         {
             if (run.Event != "workflow_dispatch" || run.HeadBranch != "main") return $"{item.Title}: run không phải lần chạy tay trên main.";
-            if (!_dispatched.TryGetValue(item.Key, out var at) || run.CreatedAt < at - Skew) return $"{item.Title}: run có trước khi Helm chạy nó.";
+            if (item.RerunOf is null && (!_dispatched.TryGetValue(item.Key, out var at) || run.CreatedAt < at - Skew)) return $"{item.Title}: run có trước khi Helm chạy nó.";
         }
         else
         {
             if (run.Event != "push" || run.HeadBranch != item.Tag) return $"{item.Title}: run không phải từ tag {item.Tag}.";
-            if (run.CreatedAt < StartedAt - Skew) return $"{item.Title}: run có từ trước khi mở lô.";
+            if (item.RerunOf is null && run.CreatedAt < StartedAt - Skew) return $"{item.Title}: run có từ trước khi mở lô.";
         }
         if (RunOf(item.Key) is { } bound && bound != run.Id) return $"{item.Title}: đã gắn với run khác.";
         return null;

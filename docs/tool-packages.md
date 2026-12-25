@@ -479,6 +479,10 @@ workload): CI builds it. Note: CI has no API-compat check of `Helm.Sdk` yet (§1
 `IToolPlatform.Releases` (a PC). In developer mode it is the test repository's gate. Design, threat model and tests:
 docs/deploy.md.
 
+**SDK 1.6** (2026-12-25, add-only): `ReleaseLine.RerunOf` and `IReleaseBatch.RerunAsync` (a failed run again, with a new
+pattern), `IReleaseBatch.ReadAsync` (GitHub reads with the batch's token, only the paths a release needs). An open batch no
+longer closes at its last approval (docs/deploy.md). Release order: a Helm with SDK 1.6 first, then Deploy 0.1.7.
+
 ## Developer mode over MCP (2026-12-10)
 
 `ToolDevMcpTools` (registered where developer mode exists, a PC): `tools_list` (read: each tool's version, developer

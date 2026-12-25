@@ -32,7 +32,7 @@ public enum ItemStage
 /// <param name="StepFor">How long the running step has run.</param>
 /// <param name="Note">A Vietnamese sentence for a problem or a wait; null when none.</param>
 public sealed record ItemProgress(string Key, string Title, ItemKind Kind, ItemStage Stage, int StepsDone, int StepsTotal, string? Step,
-    TimeSpan? Remaining, TimeSpan? Usual = null, TimeSpan StepFor = default, string? Note = null)
+    TimeSpan? Remaining, TimeSpan? Usual = null, TimeSpan StepFor = default, string? Note = null, bool CanRerun = false)
 {
     /// <summary>0–1: finished steps, the running one counted by its usual time.</summary>
     public double Fraction
@@ -49,7 +49,8 @@ public sealed record ItemProgress(string Key, string Title, ItemKind Kind, ItemS
     /// <summary>The running step has taken more than twice its usual time (and at least a minute).</summary>
     public bool Stalled => Step is not null && Usual is { } usual && StepFor > usual * 2 && StepFor > TimeSpan.FromMinutes(1);
 
-    public bool IsOver => Stage is ItemStage.Done or ItemStage.Failed or ItemStage.Cancelled;
+    /// <summary>Nothing more happens to it in this batch (one that needs a look waits for Hùng, not for the batch).</summary>
+    public bool IsOver => Stage is ItemStage.Done or ItemStage.Failed or ItemStage.Cancelled or ItemStage.NeedsLook;
 
     public bool IsProblem => Stage is ItemStage.Failed or ItemStage.NeedsLook || Stalled;
 
@@ -91,6 +92,9 @@ public sealed record BatchProgress(string Title, DateTimeOffset StartedAt, IRead
     public bool IsOver => Items.All(i => i.IsOver);
 
     public bool HasProblem => Items.Any(i => i.IsProblem);
+
+    /// <summary>The batch is over and part of it can run again (its failed runs, a new pattern).</summary>
+    public bool CanRerun => IsOver && Items.Any(i => i.CanRerun);
 
     /// <summary>The longest of the items' times left (they run side by side), plus what waiting items will need.</summary>
     public TimeSpan? Remaining

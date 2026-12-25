@@ -177,7 +177,16 @@
                                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0">
                                             <Run Text="{Binding Summary}" /><Run Text=" · " /><Run Text="{Binding Started}" />
                                         </TextBlock>
-                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+                                        <!-- On its own line: beside another button it ran over the quay's edge -->
+                                        <Button x:Name="RerunButton" Classes="pill" HorizontalAlignment="Left" Margin="0,16,0,0" IsVisible="{Binding CanRerun}" AutomationProperties.Name="Chạy lại phần hỏng"
+                                                ToolTip.Tip="Chạy lại đúng các job hỏng trên GitHub, giữ phần đã xong. Helm hỏi hình trước."
+                                                Command="{Binding $parent[UserControl].((d:DeployViewModel)DataContext).RerunCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="16" />
+                                                <TextBlock Text="Chạy lại phần hỏng" />
+                                            </StackPanel>
+                                        </Button>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
                                             <Button Classes="ghost" ToolTip.Tip="Hiện thanh tiến độ nổi trên màn hình" AutomationProperties.Name="Hiện thanh nổi"
                                                     Command="{Binding $parent[UserControl].((d:DeployViewModel)DataContext).ShowOverlayCommand}">
                                                 <StackPanel Orientation="Horizontal" Spacing="6">

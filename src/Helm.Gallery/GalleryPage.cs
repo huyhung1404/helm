@@ -200,6 +200,8 @@ internal sealed record GalleryPage(string Group, string Name, string Title, Func
         new("Env Switch", "Switch a group", "Env Switch", _ => ClaudeEnvToolDemo.GroupSwitch(), Framed: false),
         new("Deploy", "Page · running", "Deploy", _ => new Helm.Tools.Deploy.DeployView(Helm.Tools.Deploy.DeployDemo.Page(Helm.Tools.Deploy.DeployDemoStage.Running)), Framed: false),
         new("Deploy", "Page · next batch", "Deploy", _ => new Helm.Tools.Deploy.DeployView(Helm.Tools.Deploy.DeployDemo.Page(Helm.Tools.Deploy.DeployDemoStage.Next)), Framed: false),
+        new("Deploy", "Page · failed", "Deploy", _ => new Helm.Tools.Deploy.DeployView(Helm.Tools.Deploy.DeployDemo.Page(Helm.Tools.Deploy.DeployDemoStage.Failed)), Framed: false),
+        new("Deploy", "Page · finished", "Deploy", _ => new Helm.Tools.Deploy.DeployView(Helm.Tools.Deploy.DeployDemo.Page(Helm.Tools.Deploy.DeployDemoStage.Finished)), Framed: false),
         new("Deploy", "Page · versions", "Deploy", _ => DeployToolDemo.Page(Helm.Tools.Deploy.DeployTab.Versions), Framed: false),
         new("Deploy", "Page · history", "Deploy", _ => DeployToolDemo.Page(Helm.Tools.Deploy.DeployTab.History), Framed: false),
         new("Deploy", "Overlay · running", "Deploy", _ => DeployToolDemo.Overlay(Helm.Tools.Deploy.DeployDemoStage.Running, false), Framed: false),

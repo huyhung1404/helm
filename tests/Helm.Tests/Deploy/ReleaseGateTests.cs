@@ -125,15 +125,15 @@ public class ReleaseSessionTests : IDisposable
     private ReleaseSession Session(params ReleaseItem[] items) =>
         new(new ReleasePlan(Repo, items), new GitHubActionsClient(new HttpClient(_github), Repo, "tok"), "hung", new WorkflowApprovals(Path.Combine(_dir, "wf.json")), () => _now);
 
-    private void Run(long id, string workflow, string tag, string status = "waiting", string sha = Sha, string actor = "hung", string ev = "push", int minutesAfter = 1) =>
+    private void Run(long id, string workflow, string tag, string status = "waiting", string sha = Sha, string actor = "hung", string ev = "push", int minutesAfter = 1, string? conclusion = null, int attempt = 1) =>
         _github.Runs[id] = new
         {
-            id, name = "x", path = ".github/workflows/" + workflow, head_branch = tag, head_sha = sha, @event = ev, status, conclusion = (string?)null,
+            id, name = "x", path = ".github/workflows/" + workflow, head_branch = tag, head_sha = sha, @event = ev, status, conclusion, run_attempt = attempt,
             created_at = _now.AddMinutes(minutesAfter), html_url = "u", actor = new { login = actor }, triggering_actor = new { login = actor },
         };
 
     [Fact]
-    public async Task Approves_a_matching_waiting_run_once_and_closes_when_all_are_approved()
+    public async Task Approves_a_matching_waiting_run_once_and_keeps_reading_until_it_is_closed()
     {
         _github.Files[$"{Sha}/.github/workflows/release.yml"] = Workflow;
         _github.Files[$"{Sha}/.github/workflows/tool-release.yml"] = Workflow.Replace("\n", "\r\n");
@@ -148,8 +148,16 @@ public class ReleaseSessionTests : IDisposable
 
         Run(2, "tool-release.yml", "tool/flow/v0.2.0");
         Assert.Equal(ApprovalState.Approved, (await session.TryApproveAsync("flow", 2)).State);
+        // Nothing is left to approve: the token only reads the runs to their end.
+        Assert.True(session.IsOpen);
+        Assert.Equal(ApprovalState.NotWaiting, (await session.TryApproveAsync("flow", 2)).State);
+        Assert.Equal([1L, 2L], _github.Approved);
+        Assert.Equal(2, (await session.FindRunAsync("flow"))!.Id);
+
+        session.Close();
         Assert.False(session.IsOpen);
         Assert.Equal(ApprovalState.Closed, (await session.TryApproveAsync("flow", 2)).State);
+        Assert.Throws<InvalidOperationException>(() => session.Reader);
     }
 
     [Theory]
@@ -205,6 +213,104 @@ public class ReleaseSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_re_run_runs_the_named_run_again_once_and_waits_for_its_new_attempt()
+    {
+        _github.Files[$"{Sha}/.github/workflows/release.yml"] = Workflow;
+        Run(1, "release.yml", "v1.2.3", status: "completed", minutesAfter: -300, conclusion: "failure");
+        using var session = Session(HelmItem() with { RerunOf = 1 });
+        Assert.Null(await session.FindRunAsync("helm"));
+        await session.RerunAsync("helm");
+        await session.RerunAsync("helm");
+        Assert.Equal([1L], _github.Reruns);
+        // GitHub still shows the failed attempt for a moment: not this batch's.
+        Assert.Null(await session.FindRunAsync("helm"));
+        Run(1, "release.yml", "v1.2.3", minutesAfter: -300, attempt: 2);
+        Assert.Equal(2, (await session.FindRunAsync("helm"))!.Attempt);
+        Assert.Equal(ApprovalState.Approved, (await session.TryApproveAsync("helm", 1)).State);
+        Assert.Equal(ApprovalState.NotWaiting, (await session.TryApproveAsync("helm", 1)).State);
+        Assert.Equal([1L], _github.Approved);
+    }
+
+    [Fact]
+    public async Task A_run_that_still_waits_goes_on_without_being_run_again()
+    {
+        _github.Files[$"{Sha}/.github/workflows/tool-release.yml"] = Workflow;
+        Run(2, "tool-release.yml", "tool/flow/v0.2.0", minutesAfter: -300);
+        using var session = Session(ToolItem() with { RerunOf = 2 });
+        // Not before the batch asked to go on with it.
+        Assert.Equal(ApprovalState.NotWaiting, (await session.TryApproveAsync("flow", 2)).State);
+        await session.RerunAsync("flow");
+        Assert.Empty(_github.Reruns);
+        Assert.Equal(ApprovalState.Approved, (await session.TryApproveAsync("flow", 2)).State);
+    }
+
+    [Theory]
+    [InlineData("other-sha")]
+    [InlineData("other-actor")]
+    [InlineData("other-tag")]
+    [InlineData("other-workflow")]
+    [InlineData("changed-file")]
+    [InlineData("succeeded")]
+    [InlineData("not-a-re-run")]
+    public async Task Never_runs_anything_else_again(string what)
+    {
+        _github.Files[$"{Sha}/.github/workflows/release.yml"] = what == "changed-file" ? Workflow + "  evil: true\n" : Workflow;
+        Run(1, what == "other-workflow" ? "ci.yml" : "release.yml", what == "other-tag" ? "v9.9.9" : "v1.2.3", status: "completed",
+            sha: what == "other-sha" ? new string('f', 40) : Sha, actor: what == "other-actor" ? "mallory" : "hung", minutesAfter: -300,
+            conclusion: what == "succeeded" ? "success" : "failure");
+        using var session = Session(HelmItem() with { RerunOf = what == "not-a-re-run" ? null : 1 });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.RerunAsync("helm"));
+        Assert.Empty(_github.Reruns);
+    }
+
+    [Fact]
+    public async Task A_re_run_is_bound_to_its_run()
+    {
+        _github.Files[$"{Sha}/.github/workflows/release.yml"] = Workflow;
+        Run(1, "release.yml", "v1.2.3", status: "completed", minutesAfter: -300, conclusion: "failure");
+        Run(9, "release.yml", "v1.2.3");
+        using var session = Session(HelmItem() with { RerunOf = 1 });
+        await session.RerunAsync("helm");
+        Assert.Equal(ApprovalState.Refused, (await session.TryApproveAsync("helm", 9)).State);
+        Assert.Empty(_github.Approved);
+    }
+
+    [Fact]
+    public async Task Stopping_a_batch_still_cancels_its_run_though_it_closes_at_once()
+    {
+        Run(1, "release.yml", "v1.2.3", status: "in_progress");
+        var session = Session(HelmItem());
+        _github.Hold = new TaskCompletionSource();
+        var cancel = session.CancelAsync("helm", 1);
+        session.Close();
+        _github.Hold.SetResult();
+        await cancel;
+        Assert.Equal([1L], _github.Cancelled);
+    }
+
+    [Theory]
+    [InlineData("releases?per_page=8", true)]
+    [InlineData("releases/tags/v1.2.3", true)]
+    [InlineData("actions/runs/12", true)]
+    [InlineData("actions/runs/12/jobs?per_page=50", true)]
+    [InlineData("actions/workflows/ci.yml/runs?head_sha=ab&per_page=5", true)]
+    [InlineData("check-runs/7/annotations?per_page=50", true)]
+    [InlineData("contents/tool-index.json?ref=tool-packages", true)]
+    [InlineData("actions/secrets", false)]
+    [InlineData("actions/runs/12/logs", false)]
+    [InlineData("contents/other.json", false)]
+    [InlineData("../../user", false)]
+    [InlineData("releases/../actions/secrets", false)]
+    [InlineData("releases#/../x", false)]
+    [InlineData("", false)]
+    public async Task Reads_only_the_paths_a_release_needs(string path, bool allowed)
+    {
+        using var session = Session(HelmItem());
+        if (allowed) Assert.Equal("read " + path, await session.Reader.ReadAsync(path));
+        else await Assert.ThrowsAsync<ArgumentException>(() => session.Reader.ReadAsync(path));
+    }
+
+    [Fact]
     public async Task A_promotion_is_approved_only_after_Helm_started_it()
     {
         _github.Files[$"{Sha}/.github/workflows/tool-promote.yml"] = Workflow;
@@ -231,6 +337,9 @@ public class ReleaseSessionTests : IDisposable
         public readonly Dictionary<string, string> Files = [];
         public readonly List<long> Approved = [];
         public readonly List<string> Dispatches = [];
+        public readonly List<long> Reruns = [];
+        public readonly List<long> Cancelled = [];
+        public TaskCompletionSource? Hold;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -243,6 +352,18 @@ public class ReleaseSessionTests : IDisposable
             Assert.Equal("Bearer tok", request.Headers.Authorization?.ToString());
             var path = url.AbsolutePath;
             var parts = path.Split('/');
+            if (Hold is { } hold) await hold.Task;
+            if (path.EndsWith("/rerun-failed-jobs"))
+            {
+                Assert.Equal(HttpMethod.Post, request.Method);
+                Reruns.Add(long.Parse(parts[^2]));
+                return new HttpResponseMessage(HttpStatusCode.Created);
+            }
+            if (path.EndsWith("/cancel"))
+            {
+                Cancelled.Add(long.Parse(parts[^2]));
+                return new HttpResponseMessage(HttpStatusCode.Accepted);
+            }
             if (path.EndsWith("/pending_deployments"))
             {
                 var id = long.Parse(parts[^2]);
@@ -261,8 +382,8 @@ public class ReleaseSessionTests : IDisposable
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }
             if (parts[^2] == "runs" && long.TryParse(parts[^1], out var runId))
-                return Runs.TryGetValue(runId, out var r) ? Json(r) : new HttpResponseMessage(HttpStatusCode.NotFound);
-            return new HttpResponseMessage(HttpStatusCode.NotFound);
+                return Runs.TryGetValue(runId, out var r) ? Json(r) : Text("read " + url.PathAndQuery["/repos/o/helm/".Length..]);
+            return Text("read " + url.PathAndQuery["/repos/o/helm/".Length..]);
         }
 
         private static HttpResponseMessage Json(object value) =>

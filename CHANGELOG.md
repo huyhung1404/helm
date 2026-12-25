@@ -5,7 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer]
 
 ## [Unreleased]
 
+### Added
+- Releases: what failed can run again from Deploy, with a new pattern, without a new version (SDK 1.6, for the next Deploy).
+- A release gives a failed test one more try: it goes on when the test passes, and names it either way.
+
 ### Fixed
+- A release is followed with the release token to its end. Until now the token was dropped after the last approval, and
+  GitHub's 60 reads an hour could run out before the release was done ("403" in Deploy).
+- Stopping a batch cancels its runs on GitHub: the batch closed before the cancel went out.
 - Sync no longer waits longer than its short pause while changes keep coming: a change made at the very moment a sync was
   due set its timer again, and a steady stream could hold the sync back time after time.
 

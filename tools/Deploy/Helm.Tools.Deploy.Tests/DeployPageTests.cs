@@ -97,11 +97,27 @@ public sealed class DeployPageTests
     }
 
     [AvaloniaTheory]
+    [InlineData(DeployDemoStage.Running, false)]
+    [InlineData(DeployDemoStage.Problem, false)]
+    [InlineData(DeployDemoStage.Finished, false)]
+    [InlineData(DeployDemoStage.Failed, true)]
+    public void Running_again_is_offered_only_once_a_batch_is_over_with_a_failure(DeployDemoStage stage, bool offered)
+    {
+        var (window, view, model) = Show(stage);
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "RerunButton");
+        Assert.Equal(offered, button.IsEffectivelyVisible);
+        Assert.Same(model.RerunCommand, button.Command);
+        Assert.Equal(stage is DeployDemoStage.Running or DeployDemoStage.Problem, model.CountsLine.Contains("đang chạy"));
+        Assert.Equal(stage is DeployDemoStage.Finished or DeployDemoStage.Failed, model.Running!.IsOver);
+        window.Close();
+    }
+
+    [AvaloniaTheory]
     [InlineData(390)]
     [InlineData(1000)]
     public void Nothing_runs_out_of_the_page(double width)
     {
-        foreach (var stage in new[] { DeployDemoStage.Next, DeployDemoStage.Running })
+        foreach (var stage in new[] { DeployDemoStage.Next, DeployDemoStage.Running, DeployDemoStage.Failed, DeployDemoStage.Finished })
         {
             var (window, view, _) = Show(stage, width);
             foreach (var c in view.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is TextBlock or Button or StageTrack))

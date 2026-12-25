@@ -17,6 +17,18 @@ internal sealed class RunningItem(Candidate candidate, ReleaseLine line, string 
     public IReadOnlyList<StepView> Steps { get; set; } = [];
     public string? Note { get; set; }
 
+    /// <summary>The run waits for approval, but the batch let it go because its Helm did not come out.</summary>
+    public bool Held { get; set; }
+
+    /// <summary>Said about an item that is done: tests that passed only when run again.</summary>
+    public string? Unsteady { get; set; }
+
+    /// <summary>
+    /// Its run can go on in a new batch: it failed, was cancelled or was never approved. Not one that succeeded (its result
+    /// is what is missing), nor one Helm refused to approve (it would again).
+    /// </summary>
+    public bool CanRerun => RunId is not null && Run?.Conclusion != "success" && (Held || Phase is ItemPhase.Failed or ItemPhase.Cancelled);
+
     /// <summary>When the run finished and the check of the published result began.</summary>
     public DateTimeOffset? CheckingSince { get; set; }
 
@@ -29,8 +41,9 @@ internal sealed class RunningItem(Candidate candidate, ReleaseLine line, string 
 /// <summary>
 /// Runs one batch at a time: the release commit (versions, CHANGELOG, tool.json), the pattern (Helm's prompt through
 /// <see cref="IReleaseGate"/>), tags and push, then follows each item's run and lets the batch approve it when it waits.
-/// A tool waits for Helm when both are in the batch. While the batch is open its token reads the runs (every 8 s);
-/// after it closed (all approved) public reads take over, every 90 s. Lives as long as the tool is on.
+/// A tool waits for Helm when both are in the batch. While the batch is open its token reads the runs (every 8 s); should
+/// it close early (two hours) public reads take over, every 90 s. What failed can run again with a new pattern
+/// (<see cref="RerunAsync"/>). Lives as long as the tool is on.
 /// </summary>
 public sealed class BatchRunner : IToolBackground
 {
@@ -193,16 +206,7 @@ public sealed class BatchRunner : IToolBackground
             }
         }
 
-        _batch = batch;
-        _items = items;
-        _started = DateTimeOffset.Now;
-        _title = items.Count == 1 ? items[0].Line.Title : $"Lô · {items.Count} mục";
-        _finishing = 0;
-        _cts = new CancellationTokenSource();
-        foreach (var item in items) item.Phase = ItemPhase.Running;
-        Publish();
-        _shell.Post(() => Started?.Invoke(this, EventArgs.Empty));
-        _ = FollowAsync(_cts.Token);
+        Begin(batch, items, items.Count == 1 ? items[0].Line.Title : $"Lô · {items.Count} mục");
         return null;
 
         async Task<string> Undo(string why)
@@ -212,6 +216,46 @@ public sealed class BatchRunner : IToolBackground
             else if (changed.Count > 0) await git.RunAsync(CancellationToken.None, ["checkout", "--", .. changed]).ConfigureAwait(false);
             return why;
         }
+    }
+
+    /// <summary>
+    /// Runs what failed in the last batch again, in a new batch with a new pattern: the same runs, their failed jobs only
+    /// (what passed is kept), with no commit, tag or push. What went wrong, "" when the pattern was cancelled, or null
+    /// once it runs.
+    /// </summary>
+    public async Task<string?> RerunAsync(CancellationToken ct = default)
+    {
+        if (IsRunning) return "Một lô đang chạy.";
+        var again = _items.Where(i => i.CanRerun)
+            .Select(i => new RunningItem(i.Candidate, i.Line with { RerunOf = i.RunId }, i.Workflow) { RunId = i.RunId }).ToList();
+        if (again.Count == 0) return "Không có phần nào hỏng để chạy lại.";
+        IReleaseBatch? batch;
+        try
+        {
+            batch = await _gate.BeginAsync(again.Select(i => i.Line).ToList(), ct).ConfigureAwait(false);
+        }
+        catch (ArgumentException e)
+        {
+            return e.Message;
+        }
+        if (batch is null) return "";
+        Begin(batch, again, again.Count == 1 ? "Chạy lại " + again[0].Line.Title : $"Chạy lại · {again.Count} mục");
+        return null;
+    }
+
+    private void Begin(IReleaseBatch batch, List<RunningItem> items, string title)
+    {
+        _batch = batch;
+        _github.Reader = batch.ReadAsync;
+        _items = items;
+        _started = DateTimeOffset.Now;
+        _title = title;
+        _finishing = 0;
+        _cts = new CancellationTokenSource();
+        foreach (var item in items) item.Phase = ItemPhase.Running;
+        Publish();
+        _shell.Post(() => Started?.Invoke(this, EventArgs.Empty));
+        _ = FollowAsync(_cts.Token);
     }
 
     /// <summary>Stops the batch: no more approvals; runs still going are cancelled while the batch can.</summary>
@@ -235,17 +279,18 @@ public sealed class BatchRunner : IToolBackground
     private async Task FollowAsync(CancellationToken ct)
     {
         var times = _store.Times();
-        // Promotions start now (their workflow runs on main).
-        foreach (var item in _items.Where(i => i.Line.Kind == ReleaseKind.ToolPromote))
+        // Promotions start now (their workflow runs on main), and so do the runs to run again.
+        foreach (var item in _items.Where(i => i.Line.Kind == ReleaseKind.ToolPromote || i.Line.RerunOf is not null))
         {
+            var again = item.Line.RerunOf is not null;
             try
             {
-                await _batch!.DispatchAsync(item.Line.Key, ct).ConfigureAwait(false);
+                await (again ? _batch!.RerunAsync(item.Line.Key, ct) : _batch!.DispatchAsync(item.Line.Key, ct)).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 item.Phase = ItemPhase.Failed;
-                item.Note = "Không chạy được tool-promote.yml: " + e.Message;
+                item.Note = (again ? "Không chạy lại được: " : "Không chạy được tool-promote.yml: ") + e.Message;
             }
         }
         while (!ct.IsCancellationRequested && _items.Any(i => !i.IsOver))
@@ -317,6 +362,14 @@ public sealed class BatchRunner : IToolBackground
                 var helm = _items.FirstOrDefault(i => i.Line.Kind == ReleaseKind.Helm);
                 if (item.Line.Kind != ReleaseKind.Helm && helm is not null && helm.Phase != ItemPhase.Done)
                 {
+                    if (helm.IsOver)
+                    {
+                        // Its Helm did not come out: the tool's run stays waiting on GitHub, for a re-run of both.
+                        item.Held = true;
+                        item.Phase = ItemPhase.Refused;
+                        item.Note = "Chưa duyệt vì Helm chưa ra. Chạy lại phần hỏng sẽ làm tiếp mục này.";
+                        return;
+                    }
                     item.Phase = ItemPhase.HeldForHelm;
                     return;
                 }
@@ -360,16 +413,37 @@ public sealed class BatchRunner : IToolBackground
                 // GitHub's list of jobs can lag behind the run: a run that ended has every step done.
                 item.Steps = [.. item.Steps.Select(s => s.Status == "completed" ? s
                     : s with { Status = "completed", Conclusion = s.Conclusion ?? "success", CompletedAt = s.CompletedAt ?? DateTimeOffset.Now })];
-                times.Learn(item.Workflow, item.Steps);
+                // A re-run's jobs that passed before keep their old times: nothing to learn twice.
+                if (item.Line.RerunOf is null) times.Learn(item.Workflow, item.Steps);
+                item.Unsteady = (await NotesAsync(done.Id, ct).ConfigureAwait(false))?.Unsteady;
                 item.Phase = ItemPhase.Checking;
             }
             else
             {
-                item.Phase = done.Conclusion == "cancelled" ? ItemPhase.Cancelled : ItemPhase.Failed;
-                item.Note = done.Conclusion == "cancelled" ? null : $"Run kết thúc: {done.Conclusion}. Mở run để xem bước lỗi.";
+                var cancelled = done.Conclusion == "cancelled";
+                item.Note = cancelled ? null : (await NotesAsync(done.Id, ct).ConfigureAwait(false))?.Why ?? FailedStep(item.Steps)
+                    ?? $"Run kết thúc: {done.Conclusion}. Mở run để xem bước lỗi.";
+                item.Phase = cancelled ? ItemPhase.Cancelled : ItemPhase.Failed;
             }
         }
     }
+
+    /// <summary>What the finished run says (failed tests, flaky ones); null when it could not be read: the result stands without it.</summary>
+    private async Task<RunNotes?> NotesAsync(long run, CancellationToken ct)
+    {
+        try
+        {
+            return await _github.RunNotesAsync(run, ct).ConfigureAwait(false);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            _log.LogInformation("Deploy: run {Run}'s notes not read: {Why}", run, e.Message);
+            return null;
+        }
+    }
+
+    private static string? FailedStep(IReadOnlyList<StepView> steps) =>
+        steps.FirstOrDefault(s => s.Conclusion == "failure") is { } s ? $"Hỏng: {s.Job}, bước \"{s.Name}\"." : null;
 
     private const string IndexLag = "tool-index.json chưa có";
 
@@ -409,7 +483,10 @@ public sealed class BatchRunner : IToolBackground
         var times = _store.Times();
         var now = DateTimeOffset.Now;
         var progress = new BatchProgress(_title, _started, _items.Select(i => ItemTracker.Describe(i.Line.Key, i.Line.Title,
-            i.Candidate.Kind, i.Workflow, i.Phase, i.Run, i.Steps, times, now, i.Note)).ToList());
+            i.Candidate.Kind, i.Workflow, i.Phase, i.Run, i.Steps, times, now, i.Phase == ItemPhase.Done ? i.Unsteady : i.Note) with
+            {
+                CanRerun = i.CanRerun,
+            }).ToList());
         _latest = progress;
         _shell.Post(() =>
         {
@@ -425,9 +502,10 @@ public sealed class BatchRunner : IToolBackground
         if (_cts is null || Interlocked.Exchange(ref _finishing, 1) == 1) return;
         Publish();
         var ok = _items.All(i => i.Phase == ItemPhase.Done);
-        var detail = string.Join(" · ", _items.Select(i => $"{i.Line.Title}: {(i.Phase switch { ItemPhase.Done => "xong", ItemPhase.Failed => "lỗi", ItemPhase.Cancelled => "đã hủy", _ => "chưa xong" })}"));
+        var detail = string.Join(" · ", _items.Select(i => $"{i.Line.Title}: {(i.Phase switch { ItemPhase.Done => "xong", ItemPhase.Failed => "lỗi", ItemPhase.Cancelled => "đã hủy", _ => "chưa xong" })}{(i.Phase == ItemPhase.Done && i.Unsteady is not null ? " (có test chập chờn)" : "")}"));
         _store.Add(new HistoryEntry(_started, _title == "" ? "Lô" : _title + " (" + string.Join(", ", _items.Select(i => i.Line.Title)) + ")", ok,
             detail, DateTimeOffset.Now - _started));
+        _github.Reader = null;
         _batch?.Close();
         _shell.Notify(ok ? "Deploy: lô đã xong" : "Deploy: lô có mục chưa xong", detail);
         _cts = null;

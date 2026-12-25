@@ -11,6 +11,9 @@ public enum DeployDemoStage
     /// <summary>A batch with a problem: a slow step and a refused approval.</summary>
     Problem,
 
+    /// <summary>Over with a failure: Helm's test failed, Flow was not approved without it; both can run again.</summary>
+    Failed,
+
     /// <summary>Every item done.</summary>
     Finished,
 }
@@ -30,9 +33,18 @@ public static class DeployDemo
                 Note: "Helm không tự duyệt: workflow trên GitHub khác bản Anh đã xem lúc vẽ hình. Mở run để xem rồi tạo lô mới."),
             new("keyboard:stable", "Keyboard 0.1.4 → stable", ItemKind.Promote, ItemStage.Done, 4, 4, null, TimeSpan.Zero),
         ]),
+        DeployDemoStage.Failed => new("Lô · 3 mục", Now.AddMinutes(-34),
+        [
+            new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Failed, 8, 11, null, TimeSpan.Zero, CanRerun: true,
+                Note: "Hỏng 2 chỗ:\n•\u00A0WalletViewTests.A_goal_shows_its_ring: The calling thread cannot access this object because a different thread owns it.\n•\u00A0SyncEngineTests.Continuous_changes_do_not_starve_the_sync: Assert.True() Failure"),
+            new("flow", "Flow 0.2.0", ItemKind.Tool, ItemStage.NeedsLook, 6, 9, null, null, CanRerun: true,
+                Note: "Chưa duyệt vì Helm chưa ra. Chạy lại phần hỏng sẽ làm tiếp mục này."),
+            new("keyboard:stable", "Keyboard 0.1.4 → stable", ItemKind.Promote, ItemStage.Done, 4, 4, null, TimeSpan.Zero),
+        ]),
         DeployDemoStage.Finished => new("Lô · 3 mục", Now.AddMinutes(-26),
         [
-            new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Done, 11, 11, null, TimeSpan.Zero),
+            new("helm", "Helm v0.112.0", ItemKind.Helm, ItemStage.Done, 11, 11, null, TimeSpan.Zero,
+                Note: "Test chập chờn, chạy lại mới qua: SyncEngineTests.Continuous_changes_do_not_starve_the_sync"),
             new("flow", "Flow 0.2.0", ItemKind.Tool, ItemStage.Done, 9, 9, null, TimeSpan.Zero),
             new("keyboard:stable", "Keyboard 0.1.4 → stable", ItemKind.Promote, ItemStage.Done, 4, 4, null, TimeSpan.Zero),
         ]),

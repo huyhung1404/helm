@@ -39,12 +39,12 @@ internal sealed class ToolReleaseGate(Func<ReleaseGate?> gate, bool sandbox, Act
             ReleaseKind.Helm => ReleaseItemKind.Helm,
             ReleaseKind.ToolPublish => ReleaseItemKind.ToolPublish,
             _ => ReleaseItemKind.ToolPromote,
-        }, line.Title, line.Kind switch
+        }, line.RerunOf is null ? line.Title : line.Title + " · chạy lại", line.Kind switch
         {
             ReleaseKind.Helm => ReleaseItem.HelmWorkflow,
             ReleaseKind.ToolPublish => ReleaseItem.ToolWorkflow,
             _ => ReleaseItem.PromoteWorkflow,
-        }, line.Tag, line.CommitSha, line.WorkflowText, line.Inputs);
+        }, line.Tag, line.CommitSha, line.WorkflowText, line.Inputs, line.RerunOf);
 }
 
 internal sealed class ToolReleaseBatch : IReleaseBatch
@@ -95,6 +95,10 @@ internal sealed class ToolReleaseBatch : IReleaseBatch
     public Task DispatchAsync(string key, CancellationToken ct = default) => _session.DispatchAsync(key, ct);
 
     public Task CancelAsync(string key, long runId, CancellationToken ct = default) => _session.CancelAsync(key, runId, ct);
+
+    public Task RerunAsync(string key, CancellationToken ct = default) => _session.RerunAsync(key, ct);
+
+    public Task<string> ReadAsync(string path, CancellationToken ct = default) => _session.Reader.ReadAsync(path, ct);
 
     public void Close() => _session.Close();
 

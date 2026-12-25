@@ -14,6 +14,7 @@ public sealed class BatchRunnerTests : IDisposable
     private readonly ProcessGit _git;
     private readonly FakeShell _shell = new();
     private readonly FakeGate _gate = new();
+    private bool _flaky;
 
     public BatchRunnerTests()
     {
@@ -61,7 +62,7 @@ public sealed class BatchRunnerTests : IDisposable
     static BatchRunnerTests() => BatchRunner.CheckEvery = TimeSpan.Zero;
 
     private BatchRunner Runner(int indexLag = 0) => new(_gate, _shell, new DeployStore(Path.Combine(_root, "store")),
-        new PublicGitHub(new HttpClient(new FakeGitHub(indexLag)), "o/helm"), TimeSpan.FromMilliseconds(20));
+        new PublicGitHub(new HttpClient(new FakeGitHub(indexLag, () => _gate.HelmFails, () => _flaky)), "o/helm"), TimeSpan.FromMilliseconds(20));
 
     private async Task<IReadOnlyList<CandidateRow>> Picked()
     {
@@ -164,6 +165,98 @@ public sealed class BatchRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task What_failed_says_why_and_runs_again_in_the_same_runs_without_a_push()
+    {
+        _gate.HelmFails = true;
+        var runner = Runner();
+        Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+
+        var helm = runner.Latest!.Items.Single(i => i.Key == "helm");
+        Assert.Equal((ItemStage.Failed, true), (helm.Stage, helm.CanRerun));
+        Assert.Equal("Hỏng: FooTests.Bar: Assert.True() Failure", helm.Note);
+        // Flow was built and waits on GitHub: never approved without its Helm, and it does not keep the batch going.
+        var flow = runner.Latest.Items.Single(i => i.Key == "flow");
+        Assert.Equal((ItemStage.NeedsLook, true), (flow.Stage, flow.CanRerun));
+        Assert.Equal(["helm"], _gate.Batch!.Approved);
+        Assert.True(runner.Latest.CanRerun);
+
+        var head = Git("rev-parse", "HEAD");
+        var tags = Git("tag", "--list");
+        _gate.Lines.Clear();
+        _gate.HelmFails = false;
+        Assert.Null(await runner.RerunAsync(TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+
+        Assert.Equal([1L, 2L], _gate.Lines.Select(l => l.RerunOf!.Value));
+        Assert.Equal(["helm", "flow"], _gate.Batch!.Rerun);
+        Assert.Equal((head, tags), (Git("rev-parse", "HEAD"), Git("tag", "--list")));
+        Assert.All(runner.Latest!.Items, i => Assert.Equal(ItemStage.Done, i.Stage));
+        Assert.True(_gate.Batch.FlowApprovedAfterHelmDone);
+        Assert.False(runner.Latest.CanRerun);
+        Assert.StartsWith("Không có phần nào hỏng", await runner.RerunAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_cancelled_pattern_runs_nothing_again()
+    {
+        _gate.HelmFails = true;
+        var runner = Runner();
+        Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+        var failed = _gate.Batch;
+        _gate.Cancel = true;
+        Assert.Equal("", await runner.RerunAsync(TestContext.Current.CancellationToken));
+        Assert.Same(failed, _gate.Batch);
+        Assert.True(runner.Latest!.CanRerun);
+    }
+
+    [Fact]
+    public async Task A_test_that_passed_only_when_run_again_is_named_on_the_finished_item()
+    {
+        _flaky = true;
+        var runner = Runner();
+        Assert.Null(await runner.StartAsync(_git, await Picked(), TestContext.Current.CancellationToken));
+        await Until(() => !runner.IsRunning);
+        Assert.All(runner.Latest!.Items, i => Assert.Equal((ItemStage.Done, "Test chập chờn, chạy lại mới qua: FooTests.Bar"), (i.Stage, i.Note)));
+        var entry = new DeployStore(Path.Combine(_root, "store")).History().Single();
+        Assert.True(entry.Ok);
+        Assert.Contains("chập chờn", entry.Detail);
+    }
+
+    [Fact]
+    public async Task An_open_batch_reads_GitHub_for_the_page_and_a_refused_read_falls_back()
+    {
+        var github = new PublicGitHub(new HttpClient(new FakeGitHub()), "o/helm");
+        var asked = new List<string>();
+        github.Reader = (path, _) =>
+        {
+            asked.Add(path);
+            return Task.FromResult("""{"tools":{"flow":{"windows":{"preview":{"version":"9.9.9"}}}}}""");
+        };
+        Assert.Equal("9.9.9", (await github.ToolsAsync(TestContext.Current.CancellationToken, fresh: true)).Single().Preview);
+        Assert.Equal(["contents/tool-index.json?ref=tool-packages"], asked);
+        github.Reader = (_, _) => throw new InvalidOperationException("closed");
+        Assert.Equal("0.1.0", (await github.ToolsAsync(TestContext.Current.CancellationToken, fresh: true)).Single().Preview);
+    }
+
+    [Theory]
+    [InlineData("Helm.Ui.Tests.Tools.FooTests.Bar: Assert.True() Failure", "FooTests.Bar: Assert.True() Failure")]
+    [InlineData("Helm.Tests.FooTests.Bar(width: 390.5): x", "FooTests.Bar(width: 390.5): x")]
+    [InlineData("Helm.Tests.FooTests.Bar", "FooTests.Bar")]
+    [InlineData("release: bước \"Test\" hỏng", "release: bước \"Test\" hỏng")]
+    [InlineData("CS1002: ; expected", "CS1002: ; expected")]
+    public void A_failure_leaves_out_the_namespace(string text, string shown) => Assert.Equal(shown, RunNotes.Short(text));
+
+    [Fact]
+    public void Many_failures_are_a_short_list()
+    {
+        var why = new RunNotes(["a", "b", "c", "d", "e", "f"], []).Why!;
+        Assert.Equal("Hỏng 6 chỗ:\n•\u00A0a\n•\u00A0b\n•\u00A0c\n•\u00A0d\n… và 2 chỗ nữa", why);
+        Assert.Null(new RunNotes([], []).Why);
+    }
+
+    [Fact]
     public async Task Cancelling_the_pattern_leaves_the_repository_as_it_was()
     {
         _gate.Cancel = true;
@@ -229,6 +322,7 @@ public sealed class BatchRunnerTests : IDisposable
     private sealed class FakeGate : IReleaseGate
     {
         public bool Cancel { get; set; }
+        public bool HelmFails { get; set; }
         public List<ReleaseLine> Lines { get; } = [];
         public FakeBatch? Batch { get; private set; }
         public bool IsSupported => true;
@@ -244,7 +338,7 @@ public sealed class BatchRunnerTests : IDisposable
         {
             Lines.AddRange(lines);
             if (Cancel) return Task.FromResult<IReleaseBatch?>(null);
-            Batch = new FakeBatch(lines);
+            Batch = new FakeBatch(lines, HelmFails);
             return Task.FromResult<IReleaseBatch?>(Batch);
         }
     }
@@ -253,7 +347,7 @@ public sealed class BatchRunnerTests : IDisposable
     /// Runs as GitHub would play them: Helm waits for approval at once, then runs and succeeds; a tool builds first,
     /// then waits, then publishes. Each read moves a run one step.
     /// </summary>
-    private sealed class FakeBatch(IReadOnlyList<ReleaseLine> lines) : IReleaseBatch
+    private sealed class FakeBatch(IReadOnlyList<ReleaseLine> lines, bool helmFails) : IReleaseBatch
     {
         private readonly Dictionary<string, int> _tick = [];
         private readonly HashSet<string> _approved = [];
@@ -261,6 +355,7 @@ public sealed class BatchRunnerTests : IDisposable
         private bool _helmCompleted;
 
         public List<string> Approved { get; } = [];
+        public List<string> Rerun { get; } = [];
         public bool FlowApprovedAfterHelmDone { get; private set; }
         public IReadOnlyList<ReleaseLine> Lines { get; } = lines;
         public DateTimeOffset ExpiresAt => DateTimeOffset.Now.AddHours(2);
@@ -286,7 +381,7 @@ public sealed class BatchRunnerTests : IDisposable
                 else
                 {
                     status = "completed";
-                    conclusion = "success";
+                    conclusion = helm && helmFails ? "failure" : "success";
                 }
                 if (helm && status == "completed") _helmCompleted = true;
                 return Task.FromResult<ReleaseRun?>(new ReleaseRun(helm ? 1 : 2, status, conclusion, "u", DateTimeOffset.Now, DateTimeOffset.Now));
@@ -308,6 +403,12 @@ public sealed class BatchRunnerTests : IDisposable
             }
         }
 
+        public Task RerunAsync(string key, CancellationToken ct = default)
+        {
+            Rerun.Add(key);
+            return Task.CompletedTask;
+        }
+
         public Task DispatchAsync(string key, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task CancelAsync(string key, long runId, CancellationToken ct = default) => Task.CompletedTask;
@@ -323,7 +424,7 @@ public sealed class BatchRunnerTests : IDisposable
     }
 
     /// <param name="indexLag">How many reads of the tool index still serve the old one (GitHub's cache).</param>
-    private sealed class FakeGitHub(int indexLag = 0) : HttpMessageHandler
+    private sealed class FakeGitHub(int indexLag = 0, Func<bool>? helmFails = null, Func<bool>? flaky = null) : HttpMessageHandler
     {
         private int _indexReads;
 
@@ -338,6 +439,11 @@ public sealed class BatchRunnerTests : IDisposable
                     """{"draft":false,"assets":[{"name":"Helm-win-Setup.exe","digest":"sha256:aa"},{"name":"Helm-android.apk","digest":"sha256:bb"}]}""",
                 _ when url.Contains("/tool-index.json", StringComparison.Ordinal) =>
                     """{"tools":{"flow":{"windows":{"preview":{"version":"0.1.0"}}}}}""",
+                _ when url.Contains("/jobs?", StringComparison.Ordinal) =>
+                    $$"""{"jobs":[{"id":7,"name":"release","conclusion":"{{(helmFails?.Invoke() == true ? "failure" : "success")}}","steps":[]}]}""",
+                _ when url.Contains("/check-runs/7/annotations", StringComparison.Ordinal) => helmFails?.Invoke() == true
+                    ? """[{"annotation_level":"failure","title":"Failed test","message":"Helm.Tests.FooTests.Bar: Assert.True() Failure\nExpected: True"},{"annotation_level":"failure","title":"","message":"Process completed with exit code 1."}]"""
+                    : flaky?.Invoke() == true ? """[{"annotation_level":"warning","title":"Passed on retry","message":"Helm.Tests.FooTests.Bar"},{"annotation_level":"warning","title":"","message":"Node.js 20 is deprecated"}]""" : "[]",
                 _ => null,
             };
             return Task.FromResult(body is null
