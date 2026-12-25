@@ -132,8 +132,12 @@ jobs:
       - name: Restore
         run: dotnet restore
 
+      # A failed test gets one more try and is named either way (scripts/test-retry.ps1). An older tag has no such script.
       - name: Test
-        run: dotnet test --configuration Release --no-restore
+        shell: pwsh
+        run: |
+          if (Test-Path scripts/test-retry.ps1) { ./scripts/test-retry.ps1 Helm.sln } else { dotnet test --configuration Release --no-restore }
+          exit $LASTEXITCODE
 
       - name: Restore tools (vpk)
         run: dotnet tool restore

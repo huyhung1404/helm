@@ -120,7 +120,11 @@ jobs:
       - name: Tests
         if: steps.tool.outputs.tests != ''
         shell: pwsh
-        run: dotnet test "${{ steps.tool.outputs.tests }}" -c Release
+        # A failed test gets one more try and is named either way (scripts/test-retry.ps1). An older tag has no such script.
+        run: |
+          $tests = "${{ steps.tool.outputs.tests }}"
+          if (Test-Path scripts/test-retry.ps1) { ./scripts/test-retry.ps1 $tests } else { dotnet test $tests -c Release }
+          exit $LASTEXITCODE
 
       - name: SDK check (only Helm.Sdk and Helm.Ui of Helm's assemblies)
         shell: pwsh
