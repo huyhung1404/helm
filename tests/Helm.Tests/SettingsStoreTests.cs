@@ -48,6 +48,49 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Closing_waits_for_a_write_under_way()
+    {
+        // The timer's write is held inside its error log (its temporary file is taken): closing must not overtake it.
+        var path = Path.Combine(_dir, "sample.json");
+        Directory.CreateDirectory(_dir);
+        using var log = new HeldLog();
+        var store = new SettingsStore<SampleSettings>(path, log, TimeSpan.FromMilliseconds(1));
+        Task closing;
+        using (new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            store.Update(s => s.Count = 1);
+            Assert.True(log.Entered.Wait(TimeSpan.FromSeconds(10)));
+            closing = Task.Run(store.Dispose);
+            Assert.NotSame(closing, await Task.WhenAny(closing, Task.Delay(300)));
+        }
+        log.Release.Set();
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private sealed class HeldLog : Microsoft.Extensions.Logging.ILogger, IDisposable
+    {
+        public ManualResetEventSlim Entered { get; } = new();
+        public ManualResetEventSlim Release { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Entered.Set();
+            Release.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        public void Dispose()
+        {
+            Entered.Dispose();
+            Release.Dispose();
+        }
+    }
+
+    [Fact]
     public void Update_raises_changed_and_debounces_write()
     {
         var path = Path.Combine(_dir, "sample.json");

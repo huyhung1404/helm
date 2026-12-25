@@ -22,6 +22,8 @@ public static class HelmJson
 public sealed class SettingsStore<T> : ISettingsStore<T>, IDisposable where T : class, IVersionedSettings, new()
 {
     private readonly object _gate = new();
+    /// <summary>One write at a time, taken before <see cref="_gate"/>: the timer and a Flush share the same temporary file.</summary>
+    private readonly object _writing = new();
     private readonly ILogger _logger;
     private readonly TimeSpan _debounce;
     private readonly Func<bool> _writesSuspended;
@@ -65,7 +67,13 @@ public sealed class SettingsStore<T> : ISettingsStore<T>, IDisposable where T : 
         Changed?.Invoke(this, Current);
     }
 
+    /// <summary>Writes what changed; when another write is under way it waits for it, so the file is whole and newest afterwards.</summary>
     public void Flush()
+    {
+        lock (_writing) Write();
+    }
+
+    private void Write()
     {
         string json;
         lock (_gate)

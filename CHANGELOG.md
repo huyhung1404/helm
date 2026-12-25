@@ -3,6 +3,11 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- A settings change is no longer lost now and then when two saves of the same file met (the timed one and one at closing).
+
 ## [0.116.0] - 2026-12-25
 
 ### Added
