@@ -3,7 +3,7 @@
 All notable changes to Helm. The top section is used as the GitHub release body and as the Velopack release notes.
 Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
-## [Unreleased]
+## [0.116.0] - 2026-12-25
 
 ### Added
 - Releases: what failed can run again from Deploy, with a new pattern, without a new version (SDK 1.6, for the next Deploy).
