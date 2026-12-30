@@ -318,6 +318,29 @@ public sealed class NovelScraperTests
             L("点击阅读", "https://www.piaotia.com/html/15/15400/"),
         ]));
         Assert.Null(ChapterLinks.CatalogLink("https://www.piaotia.com/bookinfo/15/15400.html", [L("目录", "https://www.piaotia.com/top/allvisit.html")]));
+        // timotxt: "開始閱讀" opens chapter 1, the list is "查看目錄" after it.
+        Assert.Equal("https://www.timotxt.com/0603614213/dir", ChapterLinks.CatalogLink("https://www.timotxt.com/0603614213/",
+        [
+            L("開始閱讀", "https://www.timotxt.com/0603614213/1.html"),
+            L("查看目錄", "https://www.timotxt.com/0603614213/dir"),
+            L("第205章 他想看，那就演給他", "https://www.timotxt.com/0603614213/205.html"),
+        ]));
+    }
+
+    [Fact]
+    public void Timotxts_own_characters_are_turned_back_only_with_its_font()
+    {
+        Assert.Equal(149, TimotxtText.Length);
+        // Chapter 1 of 罵得臟但我能裝，暴君每天都破防 as the page holds it.
+        const string page = "她就\uB186謀害太子殿下的刺客。謀害\uB166\uB186要誅\uAE47族的，沈尚書又不傻，怎會讓自\uAEE7的女兒動手。" +
+            "被\uADF8推了一把，被\uAD9D手八腳架著來\uB204正殿。\uAF89官極其柔和，跟方\uAEB3怪異的聲音如\uB215一轍。";
+        Assert.True(TimotxtText.IsScrambled(page));
+        Assert.Equal("她就是謀害太子殿下的刺客。謀害可是要誅九族的，沈尚書又不傻，怎會讓自己的女兒動手。" +
+            "被人推了一把，被七手八腳架著來到正殿。五官極其柔和，跟方才怪異的聲音如出一轍。", TimotxtText.Decode(page));
+        Assert.False(TimotxtText.IsScrambled("第1章 跟暴君一起被雷劈"));
+        Assert.True(TimotxtText.KnowsFont("https://i1.timotxt.com/min/read.38.css https://www.timotxt.com/fonts/f24092.woff2"));
+        Assert.False(TimotxtText.KnowsFont("https://www.timotxt.com/fonts/f24093.woff2"));
+        Assert.True(TimotxtText.IsTimotxt(new Uri("https://www.timotxt.com/0603614213/1.html")));
     }
 
     [Fact]

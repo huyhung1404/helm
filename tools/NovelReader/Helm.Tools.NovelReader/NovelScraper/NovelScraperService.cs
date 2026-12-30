@@ -445,10 +445,13 @@ public sealed partial class NovelScraperService
         if (ChapterLinks.Pick(first.Href, list.Links).Count < 30 && ChapterLinks.CatalogLink(first.Href, list.Links) is { } catalog)
         {
             _logger.LogInformation("Scraper follows the chapter list link {Url}", catalog);
-            var cover = list.Cover;
+            // The information page names the book and shows its cover; a list page often does neither (timotxt's
+            // title "罵得臟但我能裝，暴君每天都破防章節列表" would be cut at its comma).
+            var (cover, bookName) = (list.Cover, list.BookName);
             first = await LoadAsync(browser, browser.Tab, catalog, quiet, progress, ct);
             list = await ReadListAsync(browser.Tab, ct);
             if (string.IsNullOrEmpty(list.Cover)) list = list with { Cover = cover };
+            if (string.IsNullOrEmpty(list.BookName)) list = list with { BookName = bookName };
         }
         var tocUrl = first.Href;
         var links = new List<WebLink>(list.Links);
@@ -757,15 +760,16 @@ public sealed partial class NovelScraperService
             await pace.WaitTurnAsync(ct);
             var state = await LoadAsync(browser, Current(), pageUrl, quiet: false, progress, ct);
             var read = await Current().EvaluateAsync<ChapterJson>(ChapterJs, ct) ?? new ChapterJson();
-            var text = read.Text ?? "";
-            if (FanqieText.IsScrambled(text))
+            var timotxt = Uri.TryCreate(state.Href, UriKind.Absolute, out var at) && TimotxtText.IsTimotxt(at);
+            // timotxt's font shows among the loaded files only once it has come: read again for a moment.
+            for (var wait = 0; timotxt && wait < 6 && TimotxtText.IsScrambled(read.Text ?? "") && !TimotxtText.KnowsFont(read.Fonts ?? ""); wait++)
             {
-                // Fanqie's own characters: decoded with the table made for its font, never with another one.
-                if (!FanqieText.KnowsFont(read.Fonts ?? ""))
-                    throw new InvalidOperationException("Fanqie đổi phông chữ xáo trộn; Helm chưa đọc được cho đến khi được cập nhật.");
-                text = FanqieText.Decode(text);
+                await Task.Delay(500, ct);
+                read = await Current().EvaluateAsync<ChapterJson>(ChapterJs, ct) ?? new ChapterJson();
             }
-            heading ??= string.IsNullOrWhiteSpace(read.Heading) ? null : FanqieText.Decode(read.Heading.Trim());
+            var fonts = read.Fonts ?? "";
+            var text = Unscramble(read.Text ?? "", fonts, timotxt);
+            heading ??= string.IsNullOrWhiteSpace(read.Heading) ? null : Unscramble(read.Heading.Trim(), fonts, timotxt);
             parts.Add(text);
             pageText = read.Page ?? "";
             var next = ChapterLinks.Continuation(state.Href, link.Url, read.Next ?? [], chapterUrls, seen);
@@ -779,6 +783,26 @@ public sealed partial class NovelScraperService
         // A chapter page with no text and no lock: what a site that limits how often it is asked gives instead.
         if (paragraphs.Count == 0 && !locked) throw new TooBusyException(FirstLine(pageText));
         return new ChapterPage(new ScrapedChapter(title, paragraphs), locked);
+    }
+
+    /// <summary>
+    /// The text with the characters a site draws through a scrambling font of its own turned back, decoded only with the
+    /// table made for that very font (another one gives wrong text).
+    /// </summary>
+    private static string Unscramble(string text, string fonts, bool timotxt)
+    {
+        if (FanqieText.IsScrambled(text))
+        {
+            if (!FanqieText.KnowsFont(fonts))
+                throw new InvalidOperationException("Fanqie đổi phông chữ xáo trộn; Helm chưa đọc được cho đến khi được cập nhật.");
+            text = FanqieText.Decode(text);
+        }
+        if (TimotxtText.IsScrambled(text))
+        {
+            if (TimotxtText.KnowsFont(fonts)) text = TimotxtText.Decode(text);
+            else if (timotxt) throw new InvalidOperationException("timotxt đổi phông chữ xáo trộn; Helm chưa đọc được cho đến khi được cập nhật.");
+        }
+        return text;
     }
 
     private static string Name(WebLink link, string? heading, int index) =>
@@ -1224,8 +1248,11 @@ public sealed partial class NovelScraperService
           }
           var h1 = document.querySelector('h1');
           var page = document.body ? document.body.innerText || '' : '';
-          // The fonts the page names (Fanqie draws its common characters with one of its own).
-          var fonts = Array.from(document.querySelectorAll('style')).map(function(s) { return (s.textContent || '').match(/[^\s'"()]+\.(woff2?|otf|ttf)/g) || []; }).flat().join(' ');
+          // The fonts the page names or has loaded (Fanqie and timotxt draw common characters with one of their own;
+          // timotxt names its font in a style sheet of another host, which the page may not read).
+          var fonts = Array.from(document.querySelectorAll('style')).map(function(s) { return (s.textContent || '').match(/[^\s'"()]+\.(woff2?|otf|ttf)/g) || []; }).flat()
+            .concat(performance.getEntriesByType('resource').map(function(e) { return e.name; }).filter(function(n) { return /\.(woff2?|otf|ttf)(\?|#|$)/.test(n); }))
+            .join(' ');
           return JSON.stringify({ heading: h1 ? h1.innerText.trim() : '', text: best ? best.innerText || '' : '',
             page: page.slice(0, 2000), next: next, fonts: fonts });
         })()
