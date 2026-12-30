@@ -14,8 +14,8 @@ namespace Helm.Tools.NovelReader;
 /// Novel Reader for AI agents over MCP, so an AI on the user's own PC (Claude Code, Claude Desktop…) finds a novel's
 /// character names: list the novels, read the possible names (each with how often it appears, its Hán Việt reading,
 /// what the logic scan thinks, and sentences where it is used), add the real ones to the novel's names (marked as found,
-/// never over a name the user saved, never one the user deleted), and set aside words that are not names. Nothing is
-/// deleted through here. The candidates of a novel are worked out once per scan (offset 0) and paged from there.
+/// never over a name the user saved, never one the user deleted), set aside words that are not names, and remove found
+/// names that were wrong. Nothing the user saved is deleted through here. The candidates of a novel are worked out once per scan (offset 0) and paged from there.
 /// </summary>
 /// <param name="dictionariesOf">The dictionaries; null where there are none (Fairy's connector): names are looked for in
 /// Helm then.</param>
@@ -61,6 +61,12 @@ public sealed class NovelReaderMcpTools(Func<NovelStore> storeOf, Func<Dictionar
                 ("novel", McpArgs.Text("The novel's id or title."), true),
                 ("words", McpArgs.List("The Chinese words that are not names."), true)),
             (args, _) => Task.FromResult<object?>(IgnoreNames(args))),
+        new("novel_remove_names",
+            "Remove names a scan added to a novel that turn out wrong (a word with a particle stuck to it, 冷著 of 冷著脸): only names marked as found, never one the user saved or edited (the reply says which were skipped). A removed word is set aside, so later scans leave it out.",
+            McpArgs.Schema(
+                ("novel", McpArgs.Text("The novel's id or title."), true),
+                ("words", McpArgs.List("The Chinese words of the found names to remove."), true)),
+            (args, _) => Task.FromResult<object?>(RemoveNames(args))),
     ];
 
     private object List() => Store.Books().Select(b => new
@@ -179,7 +185,26 @@ public sealed class NovelReaderMcpTools(Func<NovelStore> storeOf, Func<Dictionar
         return new { novel = book.Title, set_aside = words.Count };
     }
 
-    /// <summary>A novel by id, exact title, or the one title that contains the text.</summary>
+    private object RemoveNames(JsonElement args)
+    {
+        var (id, book) = FindBook(Store, McpArgs.RequiredString(args, "novel"));
+        var removed = new List<string>();
+        var skipped = new List<object>();
+        foreach (var raw in McpArgs.Strings(args, "words"))
+        {
+            var word = ChineseText.NormalizeKey(raw);
+            string? reason = Store.GetEntry(id, EntryKind.Name, word) switch
+            {
+                null => "not a name of this novel",
+                { Auto: false } => "the user saved it",
+                _ => null,
+            };
+            if (reason is null && Store.RemoveEntry(id, word)) removed.Add(word);
+            else skipped.Add(new { word, reason = reason ?? "not removed" });
+        }
+        return new { novel = book.Title, removed, skipped };
+    }
+
     /// <summary>A novel by its id, its title, or a part of its title that only one novel has.</summary>
     /// <exception cref="ArgumentException">No novel, or several.</exception>
     internal static (string Id, NovelBook Book) FindBook(NovelStore store, string novel)

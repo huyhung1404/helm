@@ -55,7 +55,7 @@ public sealed class NovelPackageTests : IDisposable
         Assert.Equal("novel", tool.Info.Id);
         Assert.Equal("novel.", tool.Info.DataPrefix);
         var names = tool.McpTools.Select(t => t.Name).ToHashSet();
-        foreach (var name in new[] { "novel_list", "novel_names", "novel_name_candidates", "novel_add_names", "novel_ignore_names",
+        foreach (var name in new[] { "novel_list", "novel_names", "novel_name_candidates", "novel_add_names", "novel_ignore_names", "novel_remove_names",
                      "novel_translation_reports", "novel_suggest_translations" })
             Assert.Contains(name, names);
 

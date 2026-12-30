@@ -485,6 +485,14 @@ public sealed class NovelReaderTests : IDisposable
         var names = await Call("novel_names", $$"""{"novel":"{{id}}"}""");
         Assert.Contains(names.GetProperty("names").EnumerateArray(), n => n.GetProperty("word").GetString() == "林宛" && n.GetProperty("found").GetBoolean());
 
+        // A wrong found name goes and stays out of later scans; the reader's own name, and a word that is no name, stay.
+        var removed = await Call("novel_remove_names", $$"""{"novel":"{{id}}","words":["林宛","洛景桓","不存在"]}""");
+        Assert.Equal(["林宛"], removed.GetProperty("removed").EnumerateArray().Select(w => w.GetString()));
+        Assert.Equal(["the user saved it", "not a name of this novel"], removed.GetProperty("skipped").EnumerateArray().Select(s => s.GetProperty("reason").GetString()));
+        Assert.Null(page.Store.GetEntry(id, EntryKind.Name, "林宛"));
+        Assert.Contains("林宛", page.Store.GetBook(id)!.IgnoredNames);
+        Assert.Equal("Lạc Cảnh Hoàn Nhi", page.Store.GetEntry(id, EntryKind.Name, "洛景桓")!.Vietnamese);
+
         await Assert.ThrowsAsync<ArgumentException>(() => Call("novel_names", """{"novel":"no such novel"}"""));
     }
 
