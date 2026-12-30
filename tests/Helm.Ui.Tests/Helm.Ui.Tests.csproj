@@ -46,7 +46,6 @@
     <ProjectReference Include="..\..\tools\Flow\Helm.Tools.Flow\Helm.Tools.Flow.csproj" />
     <ProjectReference Include="..\..\tools\Deploy\Helm.Tools.Deploy\Helm.Tools.Deploy.csproj" />
     <ProjectReference Include="..\..\tools\ClaudeEnv\Helm.Tools.ClaudeEnv\Helm.Tools.ClaudeEnv.csproj" />
-    <ProjectReference Include="..\..\tools\Review\Helm.Tools.Review\Helm.Tools.Review.csproj" />
     <ProjectReference Include="..\..\tools\Spaces\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj" />
     <ProjectReference Include="..\..\tools\Keyboard\Helm.Tools.Keyboard.UI\Helm.Tools.Keyboard.UI.csproj" />
   </ItemGroup>

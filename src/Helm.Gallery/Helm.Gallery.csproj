@@ -33,7 +33,6 @@
     <ProjectReference Include="..\..\tools\Deploy\Helm.Tools.Deploy\Helm.Tools.Deploy.csproj" />
     <ProjectReference Include="..\..\tools\ClaudeEnv\Helm.Tools.ClaudeEnv\Helm.Tools.ClaudeEnv.csproj" />
     <ProjectReference Include="..\..\tools\Spaces\Helm.Tools.Spaces.UI\Helm.Tools.Spaces.UI.csproj" />
-    <ProjectReference Include="..\..\tools\Review\Helm.Tools.Review\Helm.Tools.Review.csproj" />
     <ProjectReference Include="..\Helm.Modules.Habits.UI\Helm.Modules.Habits.UI.csproj" />
     <ProjectReference Include="..\Helm.Modules.Missions.UI\Helm.Modules.Missions.UI.csproj" />
     <ProjectReference Include="..\..\tools\Keyboard\Helm.Tools.Keyboard.UI\Helm.Tools.Keyboard.UI.csproj" />

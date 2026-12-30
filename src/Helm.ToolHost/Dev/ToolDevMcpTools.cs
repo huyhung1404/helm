@@ -23,7 +23,7 @@ public sealed class ToolDevMcpTools(ToolDeveloper developer, ToolCatalog catalog
             ReadOnly = true,
         },
         new("tool_dev_on",
-            "Turns developer mode on for the tool package whose source is in a folder (the folder holding tool.json, e.g. <repo>/tools/Review): Helm builds it, runs that build instead of the installed version on a copy of the tool's data that never syncs (or, with real_data, on the real data), and rebuilds on every saved change. The user is asked first, every time.",
+            "Turns developer mode on for the tool package whose source is in a folder (the folder holding tool.json, e.g. <repo>/tools/Flow): Helm builds it, runs that build instead of the installed version on a copy of the tool's data that never syncs (or, with real_data, on the real data), and rebuilds on every saved change. The user is asked first, every time.",
             McpArgs.Schema(("folder", McpArgs.Text("The tool's source folder (full path)."), true),
                 ("real_data", McpArgs.Flag("Run the build on the tool's real data, settings and files instead of a copy (only when the user asked for it)."), false)),
             (args, ct) => OnAsync(args, ct))

@@ -454,6 +454,8 @@ Helm Keyboard does. The same run takes out of the index every tool whose source 
 under tools/ or samples/), with its packages (`helm-toolpack index-remove`, `ToolIndex.Without`); devices that have
 such a tool keep it until it is removed there (⋯ → Remove…). The Hello sample (samples/Helm.Tools.Hello) was removed
 this way with Helm Keyboard 0.1.4; the notes above that mention it are history.
+Review (tools/Review, Claude reports in Helm) left the same way on 2026-12-30 (Hùng: "không dùng tool đó nữa"):
+its source, its Gallery pages and docs/review-tool.md are gone; the notes below that mention it are history.
 
 ## SDK 1.3 (2026-12-09, `feat/review-tool`): what Review needs
 
