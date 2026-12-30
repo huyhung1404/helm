@@ -57,6 +57,12 @@ public sealed partial class NovelReaderViewModel
     /// <summary>A novel from the web was stored (its source address): the chapters kept while scraping it can go.</summary>
     public event EventHandler<string>? WebNovelSaved;
 
+    /// <summary>
+    /// A novel from the web was deleted (its source address): the chapters still kept on this device for it go too, or
+    /// the next start would put them back in the library as an unfinished novel.
+    /// </summary>
+    public event EventHandler<string>? WebNovelDeleted;
+
     /// <summary>The book that the open preview continues (its id), or null when the preview is of a new novel.</summary>
     public string? UpdatingBookId => _updateBookId;
 

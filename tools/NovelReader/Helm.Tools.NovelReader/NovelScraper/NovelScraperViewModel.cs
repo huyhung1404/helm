@@ -45,6 +45,11 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         PickCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsIndeterminate));
+        if (!value && _forgetAfterRun.Count > 0)
+        {
+            foreach (var source in _forgetAfterRun) _service.ForgetChapters(source);
+            _forgetAfterRun.Clear();
+        }
     }
     partial void OnChapterTotalChanged(int value) => OnPropertyChanged(nameof(IsIndeterminate));
 
@@ -64,6 +69,25 @@ public sealed partial class NovelScraperViewModel : ObservableObject, INovelWebS
         _novels = novels;
         _logger = logger;
         _novels.WebNovelSaved += (_, source) => _service.ForgetChapters(source);
+        _novels.WebNovelDeleted += (_, source) => ForgetDeleted(source);
+    }
+
+    /// <summary>Sources of deleted novels whose chapters go once the download running for them has stopped.</summary>
+    private readonly List<string> _forgetAfterRun = [];
+
+    /// <summary>
+    /// A deleted novel's chapters kept on this device go, so it does not come back at the next start. A download still
+    /// running for it would keep chapters again: it is stopped, and they go when it has.
+    /// </summary>
+    private void ForgetDeleted(string source)
+    {
+        if (IsRunning && RunningBookId is { } id && _novels.SourceUrlOf(id) is null)
+        {
+            _forgetAfterRun.Add(source);
+            _cts?.Cancel();
+            return;
+        }
+        _service.ForgetChapters(source);
     }
 
     /// <summary>

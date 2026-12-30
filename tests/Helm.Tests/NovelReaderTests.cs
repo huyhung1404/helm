@@ -290,6 +290,24 @@ public sealed class NovelReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_deleted_web_novel_lets_go_of_its_kept_chapters_whether_deleted_here_or_on_another_device()
+    {
+        var page = NewPage("a");
+        page.ViewModel.AutoScanNames = false;
+        var deleted = new List<string>();
+        page.ViewModel.WebNovelDeleted += (_, source) => deleted.Add(source);
+        var here = await page.ViewModel.AddFromWebNowAsync(new ScrapeResult("山寺", "https://x.com/book/123/", [WebChapter(1, ScrapeOutcome.Got)]), open: false);
+        var there = await page.ViewModel.AddFromWebNowAsync(new ScrapeResult("海边", "https://x.com/book/456/", [WebChapter(1, ScrapeOutcome.Got)]), open: false);
+
+        await page.ViewModel.DeleteBookCommand.ExecuteAsync(page.ViewModel.Books.Single(b => b.Id == here));
+        Assert.Equal(["https://x.com/book/123/"], deleted);
+
+        // Gone through sync, as when it was deleted on the phone.
+        page.Store.DeleteBook(there!);
+        Assert.Equal(["https://x.com/book/123/", "https://x.com/book/456/"], deleted);
+    }
+
+    [Fact]
     public async Task Read_now_opens_the_first_chapters_and_the_rest_go_into_the_open_novel_without_a_preview()
     {
         var page = NewPage("a");

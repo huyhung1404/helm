@@ -43,6 +43,9 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
     private readonly IProcessLauncher _launcher;
     private readonly ILogger<NovelReaderViewModel> _logger;
     private readonly Dictionary<string, BookCardViewModel> _cards = new(StringComparer.Ordinal);
+
+    /// <summary>Each shown novel's web source, still known once the novel is gone (<see cref="WebNovelDeleted"/>).</summary>
+    private readonly Dictionary<string, string> _sources = new(StringComparer.Ordinal);
     private IReadOnlyList<Chapter> _chapters = [];
     private Converter? _converter;
     private int _loadVersion;
@@ -1510,10 +1513,14 @@ public sealed partial class NovelReaderViewModel : ObservableObject, IReadAloudH
         {
             Books.Remove(_cards[gone]);
             _cards.Remove(gone);
+            // Deleted here or on another device: what this device kept for its source goes too.
+            if (_sources.Remove(gone, out var source)) WebNovelDeleted?.Invoke(this, source);
         }
         for (var i = 0; i < books.Count; i++)
         {
             var (id, book, _) = books[i];
+            if (string.IsNullOrWhiteSpace(book.SourceUrl)) _sources.Remove(id);
+            else _sources[id] = book.SourceUrl;
             if (!_cards.TryGetValue(id, out var card)) _cards[id] = card = new BookCardViewModel(id);
             var position = Books.IndexOf(card);
             if (position < 0) Books.Insert(Math.Min(i, Books.Count), card);
